@@ -274,5 +274,12 @@
 		"anecdotes": [
 			"Le solitaire klondike doit son nom au Klondike, région du Yukon, popularisé par Microsoft Windows 3.0 (1990). / Klondike solitaire is named after the Klondike region, popularized by Windows 3.0 (1990)."
 		]
+	},
+	"32": {
+		"god": "Mine, dieu des explosifs / Mine, god of explosives",
+		"domain": "démineur / minesweeper",
+		"anecdotes": [
+			"Le démineur est né en 1989 avec Microsoft Windows, inspiré de Mined-Out (1983, ZX Spectrum). / Minesweeper was born in 1989 with Windows, inspired by Mined-Out (1983, ZX Spectrum)."
+		]
 	}
 }
