@@ -281,5 +281,12 @@
 		"anecdotes": [
 			"Le démineur est né en 1989 avec Microsoft Windows, inspiré de Mined-Out (1983, ZX Spectrum). / Minesweeper was born in 1989 with Windows, inspired by Mined-Out (1983, ZX Spectrum)."
 		]
+	},
+	"33": {
+		"god": "Héli, dieu de l'hélicoptère / Heli, god of the helicopter",
+		"domain": "hélicoptère side-view / Shoplifter",
+		"anecdotes": [
+			"Shoplifter (1982, Artic) : voler dans un hélicoptère dans un entrepôt en évitant les murs. / Shoplifter (1982, Artic): fly a helicopter through a warehouse avoiding walls."
+		]
 	}
 }
