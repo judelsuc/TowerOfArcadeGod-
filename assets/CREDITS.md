@@ -5,6 +5,9 @@ libres de droit et seront listés ici au fur et à mesure de leur intégration.
 
 ## Sprites
 - **Ghosts (Pac-Man style)** — CC0 — auteur **nicubunu**, publié le 2010-01-20 sur OpenGameArt : https://opengameart.org/content/ghosts (récupéré via Tiddybub/2d-assets) — `assets/sprites/pacman/ghosts.png` (spritesheet 6×4, frames 40×48) + `ghosts.svg` + `SOURCE.md`
+- **Bomber Planet (block, tiles, player, enemy)** — CC0 — auteur **Bart** sur OpenGameArt : https://opengameart.org/content/bomber-planet-16x16-pixel-art-assets — `assets/sprites/bomber_*.png` (tiles 16×16)
+- **Explosion tileset 8×8** — CC0 — OpenGameArt : https://opengameart.org/content/explosion-tilesets — `assets/sprites/explosion.png` (feuille 2048×2048, tuiles 8×8)
+- **ADDA top-down assets (tileset, hero, enemy)** — CC0 — OpenGameArt : https://opengameart.org/content/top-down-game-assets — `assets/sprites/adda_*.png` (tiles 16×16)
 
 ## Musiques (par thème de niveau)
 Toutes de **Kevin MacLeod / Incompetech**, licence **CC-BY 4.0** — https://incompetech.com
