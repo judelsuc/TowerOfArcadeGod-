@@ -1,0 +1,83 @@
+{
+	"default": {
+		"god": "Le Dieu Anonyme / The Nameless God",
+		"domain": "arcade générique / generic arcade",
+		"anecdotes": [
+			"Épreuve du dieu de l'arcade. / Trial of the arcade god.",
+			"Nul ne connaît l'origine de ce style. / No one knows the origin of this style."
+		]
+	},
+	"0": {
+		"god": "Raiden, dieu du shoot'em up / Raiden, god of the shoot'em up",
+		"domain": "shmup horizontal",
+		"anecdotes": [
+			"Le shmup horizontal naît en 1978 avec Space Invaders de Tomohiro Nishikado chez Taito. / The horizontal shmup was born in 1978 with Space Invaders by Tomohiro Nishikado at Taito.",
+			"R-Type (1987, Irem) pousse le genre vers des vagues d'ennemis mémorables. / R-Type (1987, Irem) pushed the genre toward memorable enemy waves.",
+			"Gradius (1985, Konami) invente les « options » qui suivent le vaisseau. / Gradius (1985, Konami) invented the 'options' that follow the ship."
+		]
+	},
+	"1": {
+		"god": "Puck, dieu du labyrinthe / Puck, god of the maze",
+		"domain": "labyrinthe type Pac-Man",
+		"anecdotes": [
+			"Pac-Man est créé en 1980 par Toru Iwatani chez Namco, inspiré d'une pizza entamée. / Pac-Man was created in 1980 by Toru Iwatani at Namco, inspired by a partially eaten pizza.",
+			"Son nom vient du japonais « paku-paku », le bruit de manger. / His name comes from the Japanese 'paku-paku', the sound of eating.",
+			"Chaque fantôme de Pac-Man possède sa propre personnalité d'IA. / Each Pac-Man ghost has its own AI personality.",
+			"Ms. Pac-Man (1981) ajoute des labyrinthes variants et des bonus. / Ms. Pac-Man (1981) added maze variants and bonuses."
+		]
+	},
+	"2": {
+		"god": "Soko, dieu des entrepôts / Soko, god of warehouses",
+		"domain": "sokoban (pousser des caisses)",
+		"anecdotes": [
+			"Sokoban est créé en 1981 par Hiroyuki Imabayashi ; « sokoban » means « warehouse keeper » en japonais. / Sokoban was created in 1981 by Hiroyuki Imabayashi; 'sokoban' means 'warehouse keeper' in Japanese.",
+			"Le premier Sokoban est programmé en 1982 sur NEC PC-8801. / The first Sokoban was programmed in 1982 on the NEC PC-8801.",
+			"Sokoban est NP-difficile : chaque niveau est un vrai casse-tête. / Sokoban is NP-hard: every level is a real puzzle."
+		]
+	},
+	"3": {
+		"god": "K.O., dieu du combat / K.O., god of fighting",
+		"domain": "combat 2D",
+		"anecdotes": [
+			"Street Fighter II (1991, Capcom) popularise le versus fighting avec ses combos. / Street Fighter II (1991, Capcom) popularized versus fighting with its combos.",
+			"Mortal Kombat (1992, Midway) chocque avec son « Fatality ». / Mortal Kombat (1992, Midway) shocked the world with its 'Fatality'.",
+			"Yie Ar Kung-Fu (1985, Konami) est le premier vrai jeu de combat. / Yie Ar Kung-Fu (1985, Konami) is the first real fighting game."
+		]
+	},
+	"4": {
+		"god": "Jumpman, dieu des plateformes / Jumpman, god of platforms",
+		"domain": "plateforme 2D",
+		"anecdotes": [
+			"Donkey Kong (1981) de Shigeru Miyamoto inaugure le jeu de plateforme avec Mario, encore appelé Jumpman. / Donkey Kong (1981) by Shigeru Miyamoto launched the platformer with Mario, then called Jumpman.",
+			"Super Mario Bros. (1985, Nintendo) sauve la console de la crise du jeu vidéo de 1983. / Super Mario Bros. (1985, Nintendo) saved the console from the 1983 video game crash.",
+			"Les blocs ? de Super Mario Bros. cachent des bonus depuis 1985. / The ? blocks of Super Mario Bros. have hidden bonuses since 1985."
+		]
+	},
+	"5": {
+		"god": "Rambo, dieu de la mitraille / Rambo, god of gunfire",
+		"domain": "run & gun top-down",
+		"anecdotes": [
+			"Ikari Warriors (1986, SNK) popularise le run & gun en vue de dessus. / Ikari Warriors (1986, SNK) popularized the top-down run & gun.",
+			"Commando (1985, Capcom) ajoute le tir dans les 8 directions. / Commando (1985, Capcom) added 8-directional shooting.",
+			"Guerrilla War (1987, SNK) est le même jeu en coop. / Guerrilla War (1987, SNK) is the same game in co-op."
+		]
+	},
+	"6": {
+		"god": "Arkano, dieu de la raquette / Arkano, god of the paddle",
+		"domain": "breakout / casse-briques",
+		"anecdotes": [
+			"Breakout (1976, Atari) est codé par Steve Wozniak avant Apple. / Breakout (1976, Atari) was coded by Steve Wozniak before Apple.",
+			"Arkanoid (1986, Taito) ajoute power-ups, boss et 33 niveaux. / Arkanoid (1986, Taito) added power-ups, bosses and 33 levels.",
+			"Le nom Arkanoid vient d' Arkanoid + arcade. / The name Arkanoid comes from Arkanoid + arcade."
+		]
+	},
+	"7": {
+		"god": "Bille, dieu du flipper / Bille, god of pinball",
+		"domain": "flipper / pinball",
+		"anecdotes": [
+			"Les premiers flippers apparaissent dans les années 1930, d'abord sans ellos. / The first pinball flippers appeared in the 1930s, first without flippers.",
+			"Electric Counter (1933, Gottlieb) ajoute le compteur de score. / Electric Counter (1933, Gottlieb) added the score counter.",
+			"Les bumpers électromécaniques naissent avec Contact (1934, Harry Williams). / Electromechanical bumpers were born with Contact (1934, Harry Williams)."
+		]
+	}
+}

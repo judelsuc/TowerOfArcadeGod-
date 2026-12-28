@@ -1,0 +1,20 @@
+class_name StyleRegistry
+extends RefCounted
+
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball"]
+const SCENES := {
+	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
+	"maze": "res://styles/maze/maze.tscn",
+	"sokoban": "res://styles/sokoban/sokoban.tscn",
+	"fight": "res://styles/fighting/fighting.tscn",
+	"platformer": "res://styles/platformer/platformer.tscn",
+	"rungun": "res://styles/rungun/rungun.tscn",
+	"breakout": "res://styles/breakout/breakout.tscn",
+	"pinball": "res://styles/pinball/pinball.tscn",
+}
+
+static func family_of(style_id: int) -> String:
+	return FAMILIES[style_id % FAMILIES.size()]
+
+static func get_scene(style_id: int) -> PackedScene:
+	return load(SCENES[family_of(style_id)])
