@@ -6,6 +6,8 @@ var player_max_hp := 100.0
 var attack_cd := 0.0
 var hurt_cd := 0.0
 var walk_t := 0.0
+var pz := 0.0
+var vz := 0.0
 var finished := false
 var won := false
 
@@ -14,6 +16,8 @@ var held_hits := 0
 var held_max := 0
 var objects: Array = []
 var projectiles: Array = []
+var obstacles: Array = []
+var debris: Array = []
 
 var enemies: Array = []
 var total_to_spawn := 10
@@ -32,6 +36,9 @@ const FLOOR_TOP := 250.0
 const FLOOR_BOT := 470.0
 const ARENA_L := 60.0
 const ARENA_R := 900.0
+const GRAVITY := 1600.0
+const JUMP_V := 620.0
+const HURDLE_H := 34.0
 
 const WEAPONS := {
 	"pipe": {"dmg": 26.0, "range": 85.0, "hits": 3, "throw_dmg": 30.0, "color": "cccccc"},
@@ -50,9 +57,13 @@ func setup(data: LevelData) -> void:
 	round_time = data.params.get("beatnup_time", 90.0)
 	player.pos = Vector2(300, 360)
 	player.facing = 1
+	pz = 0.0
+	vz = 0.0
 	spawn_timer = 0.5
 	objects.clear()
 	projectiles.clear()
+	obstacles.clear()
+	debris.clear()
 	held = ""
 	var n_obj := 2 + rng.randi_range(0, 2)
 	var keys := WEAPONS.keys()
@@ -62,12 +73,22 @@ func setup(data: LevelData) -> void:
 			"type": keys[rng.randi_range(0, keys.size() - 1)],
 			"taken": false,
 		})
+	var n_obs := 3 + rng.randi_range(0, 4)
+	for i in n_obs:
+		var kind := "hurdle" if rng.randf() < 0.35 else ("barrel" if rng.randf() < 0.5 else "crate")
+		obstacles.append({
+			"kind": kind,
+			"rect": Rect2(rng.randf_range(ARENA_L + 60, ARENA_R - 140), rng.randf_range(FLOOR_TOP + 50, FLOOR_BOT - 60), 70, 44),
+			"hp": 30.0 if kind != "hurdle" else 1.0,
+			"dead": false,
+		})
 
 func _physics_process(delta: float) -> void:
 	if finished:
 		for e in enemies:
 			e.man.update(delta)
 		player.update(delta)
+		_update_debris(delta)
 		shake = max(0.0, shake - delta * 30.0)
 		queue_redraw()
 		return
@@ -82,12 +103,14 @@ func _physics_process(delta: float) -> void:
 	_handle_player(delta)
 	_handle_enemies(delta)
 	_update_projectiles(delta)
+	_update_debris(delta)
 	player.update(delta)
 	for e in enemies:
 		e.man.update(delta)
 	enemies = enemies.filter(func(e): return not e.get("remove", false))
 	objects = objects.filter(func(o): return not o.get("taken", false))
 	projectiles = projectiles.filter(func(p): return not p.get("remove", false))
+	obstacles = obstacles.filter(func(o): return not o.get("dead", false))
 	if player_hp <= 0.0:
 		_end(false)
 		return
@@ -122,6 +145,16 @@ func _spawn_enemy() -> void:
 		"dmg": rng.randf_range(6.0, 12.0),
 	})
 
+func _blocked_at(p: Vector2, radius: float, airborne_height: float) -> bool:
+	for o in obstacles:
+		if o.dead:
+			continue
+		if o.kind == "hurdle" and airborne_height >= HURDLE_H:
+			continue
+		if o.rect.grow(radius * 0.5).intersects(Rect2(p - Vector2(radius, radius), Vector2(radius * 2, radius * 2))):
+			return true
+	return false
+
 func _try_pickup() -> void:
 	if held != "":
 		return
@@ -137,6 +170,12 @@ func _try_pickup() -> void:
 			return
 
 func _handle_player(delta: float) -> void:
+	if pz > 0.0 or vz != 0.0:
+		vz -= GRAVITY * delta
+		pz += vz * delta
+		if pz <= 0.0:
+			pz = 0.0
+			vz = 0.0
 	var mv := Vector2.ZERO
 	if Input.is_action_pressed("ui_left"):
 		mv.x -= 1
@@ -148,7 +187,9 @@ func _handle_player(delta: float) -> void:
 		mv.y += 1
 	if mv.length() > 0.0:
 		mv = mv.normalized()
-		player.pos += mv * 200.0 * delta
+		var np := player.pos + mv * 200.0 * delta
+		if not _blocked_at(np, 14.0, pz):
+			player.pos = np
 		player.facing = 1 if mv.x >= 0 else -1
 		walk_t += delta * 10.0
 		player.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
@@ -158,6 +199,8 @@ func _handle_player(delta: float) -> void:
 		_try_pickup()
 	player.pos.x = clamp(player.pos.x, ARENA_L, ARENA_R)
 	player.pos.y = clamp(player.pos.y, FLOOR_TOP, FLOOR_BOT)
+	if Input.is_action_just_pressed("ui_cancel") and pz == 0.0:
+		vz = JUMP_V
 	if Input.is_action_just_pressed("ui_accept") and attack_cd <= 0.0:
 		attack_cd = 0.45
 		if held != "":
@@ -182,6 +225,34 @@ func _handle_player(delta: float) -> void:
 			player.set_pose(StickMan.KICK)
 			_attack(90.0, 20.0, Vector2(player.facing * 180, 0))
 
+func _hit_obstacles(center: Vector2, range_dist: float, damage: float) -> void:
+	for o in obstacles:
+		if o.dead or o.kind == "hurdle":
+			continue
+		if o.rect.grow(10).has_point(center) or o.rect.get_center().distance_to(center) < range_dist:
+			o.hp -= damage
+			shake = max(shake, 2.0)
+			if o.hp <= 0.0:
+				o.dead = true
+				GameManager.add_score(25)
+				_spawn_debris(o.rect.get_center(), o.kind)
+				if rng.randf() < 0.35:
+					var keys := WEAPONS.keys()
+					objects.append({"pos": o.rect.get_center(), "type": keys[rng.randi_range(0, keys.size() - 1)], "taken": false})
+
+func _spawn_debris(center: Vector2, kind: String) -> void:
+	var col := Color("cc9955") if kind == "crate" else Color("cc5533")
+	for i in 8:
+		debris.append({"pos": center + Vector2(rng.randf_range(-20, 20), rng.randf_range(-10, 10)), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-260, -60)), "rot": rng.randf_range(0, TAU), "vrot": rng.randf_range(-8, 8), "life": rng.randf_range(0.5, 0.9), "col": col, "size": rng.randf_range(4, 9)})
+
+func _update_debris(delta: float) -> void:
+	for d in debris:
+		d.vel.y += GRAVITY * 0.7 * delta
+		d.pos += d.vel * delta
+		d.rot += d.vrot * delta
+		d.life -= delta
+	debris = debris.filter(func(d): return d.life > 0.0)
+
 func _attack(range_dist: float, damage: float, knockback: Vector2) -> void:
 	var hit_any := false
 	for e in enemies:
@@ -200,6 +271,7 @@ func _attack(range_dist: float, damage: float, knockback: Vector2) -> void:
 				e.man.start_ragdoll(e.man.pos.y + 20, Vector2(player.facing * 260, -340))
 				GameManager.add_score(100)
 				shake = 6.0
+	_hit_obstacles(player.pos + Vector2(player.facing * range_dist * 0.5, -20), range_dist * 0.6, damage)
 	if hit_any:
 		shake = max(shake, 3.0)
 
@@ -210,6 +282,22 @@ func _update_projectiles(delta: float) -> void:
 		p.rot += 12.0 * delta
 		if p.pos.y > FLOOR_BOT + 10 or p.pos.x < 0 or p.pos.x > PW:
 			p.remove = true
+			continue
+		for o in obstacles:
+			if o.dead or o.kind == "hurdle":
+				continue
+			if o.rect.has_point(p.pos):
+				o.hp -= p.dmg
+				if o.hp <= 0.0:
+					o.dead = true
+					GameManager.add_score(25)
+					_spawn_debris(o.rect.get_center(), o.kind)
+					if rng.randf() < 0.35:
+						var keys := WEAPONS.keys()
+						objects.append({"pos": o.rect.get_center(), "type": keys[rng.randi_range(0, keys.size() - 1)], "taken": false})
+				p.remove = true
+				break
+		if p.get("remove", false):
 			continue
 		for e in enemies:
 			if e.hp <= 0.0:
@@ -240,9 +328,13 @@ func _handle_enemies(delta: float) -> void:
 		match e.state:
 			"walk":
 				if dist > 55.0:
-					m.pos += to_player.normalized() * e.speed * delta
-					m.facing = 1 if to_player.x >= 0 else -1
-					m.set_pose(StickMan.WALK_A if int(round_time * 8.0 + e.speed) % 2 == 0 else StickMan.WALK_B)
+					var step := to_player.normalized() * e.speed * delta
+					if not _blocked_at(m.pos + step, 14.0, 0.0):
+						m.pos += step
+						m.facing = 1 if to_player.x >= 0 else -1
+						m.set_pose(StickMan.WALK_A if int(round_time * 8.0 + e.speed) % 2 == 0 else StickMan.WALK_B)
+					else:
+						m.set_pose(StickMan.IDLE)
 				elif e.cd <= 0.0:
 					e.state = "attack"
 					e.cd = rng.randf_range(0.5, 1.0)
@@ -308,6 +400,31 @@ func _draw() -> void:
 	draw_rect(Rect2(0, FLOOR_BOT + 26, PW, 4), wall_col)
 	for x in range(120, PW, 120):
 		draw_line(Vector2(x, FLOOR_TOP - 30), Vector2(x, FLOOR_BOT + 26), Color(1, 1, 1, 0.05), 2.0)
+	for o in obstacles:
+		if o.dead:
+			continue
+		var r: Rect2 = o.rect
+		match o.kind:
+			"crate":
+				draw_rect(r, Color(0.55, 0.38, 0.2))
+				draw_rect(r, Color(0.35, 0.22, 0.1), false, 3.0)
+				draw_line(r.position + Vector2(0, r.size.y / 2), r.position + Vector2(r.size.x, r.size.y / 2), Color(0.35, 0.22, 0.1), 3.0)
+				draw_line(r.position + Vector2(r.size.x / 2, 0), r.position + Vector2(r.size.x / 2, r.size.y), Color(0.35, 0.22, 0.1), 3.0)
+			"barrel":
+				var cc := r.get_center()
+				draw_circle(cc + Vector2(0, -6), r.size.x * 0.32, Color(0.5, 0.2, 0.12))
+				draw_arc(cc + Vector2(0, -6), r.size.x * 0.32, 0, TAU, 24, Color(0.3, 0.1, 0.06), 3.0)
+				draw_line(cc + Vector2(-r.size.x * 0.3, -14), cc + Vector2(r.size.x * 0.3, -14), Color(0.25, 0.1, 0.05), 3.0)
+				draw_line(cc + Vector2(-r.size.x * 0.3, 2), cc + Vector2(r.size.x * 0.3, 2), Color(0.25, 0.1, 0.05), 3.0)
+			"hurdle":
+				draw_rect(Rect2(r.position.x, r.position.y + r.size.y - HURDLE_H, r.size.x, HURDLE_H), Color(0.4, 0.42, 0.5))
+				draw_rect(Rect2(r.position.x, r.position.y + r.size.y - HURDLE_H, r.size.x, HURDLE_H), wall_col, false, 2.0)
+				for px in range(int(r.position.x) + 8, int(r.position.x + r.size.x), 14):
+					draw_line(Vector2(px, r.position.y + r.size.y - HURDLE_H), Vector2(px, r.position.y + r.size.y), Color(0.25, 0.26, 0.32), 2.0)
+	for d in debris:
+		var p: Vector2 = d.pos
+		var s: float = d.size
+		draw_rect(Rect2(p.x - s / 2, p.y - s / 2, s, s), d.col)
 	for o in objects:
 		if o.taken:
 			continue
@@ -324,11 +441,14 @@ func _draw() -> void:
 	for item in draw_list:
 		if item.kind == "player":
 			draw_circle(player.pos + Vector2(0, 22), 18, Color(0, 0, 0, 0.35))
+			var saved_y := player.pos.y
+			player.pos.y = saved_y - pz
 			player.draw_on(self, player_col)
+			player.pos.y = saved_y
 			if held != "" and not player.ragdoll:
 				var joints := player.joints()
 				var hand: Vector2 = joints[6]
-				_draw_weapon_shape(self, hand + Vector2(player.facing * 14, -4), player.facing * 0.5, held, Color(WEAPONS[held]["color"]))
+				_draw_weapon_shape(self, hand + Vector2(player.facing * 14, -4) - Vector2(0, pz), player.facing * 0.5, held, Color(WEAPONS[held]["color"]))
 		else:
 			var e: Dictionary = item.e
 			var m: StickMan = e.man
@@ -344,4 +464,5 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 75), "Ennemis / Foes: %d/%d" % [foes_left, total_to_spawn], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
 	if held != "":
 		draw_string(ThemeDB.fallback_font, Vector2(30, 98), "Arme / Weapon: %s (%d/%d) — Shift: lancer" % [held, held_hits, held_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(WEAPONS[held]["color"]))
+	draw_string(ThemeDB.fallback_font, Vector2(PW - 320, 40), "Esc: sauter / jump", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
 	draw_string(ThemeDB.fallback_font, Vector2(PW - 130, 40), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
