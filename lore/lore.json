@@ -245,5 +245,12 @@
 		"anecdotes": [
 			"Spy Hunter (1983, Bally Midway) : voiture armée, gadgets (fumigène, huile, mitraillette) sur route infinie. / Spy Hunter (1983, Bally Midway): armed car, gadgets (smoke, oil, machine gun) on endless road."
 		]
+	},
+	"28": {
+		"god": "Harrier, dieu du vol arrière / Harrier, god of behind-the-back view",
+		"domain": "Space Harrier / pseudo-3D shooter",
+		"anecdotes": [
+			"Space Harrier (1985, Sega) : vue arrière pseudo-3D, le héros vole et tire sur des ennemis qui grandissent. / Space Harrier (1985, Sega): pseudo-3D behind view, hero flies and shoots enemies that grow bigger."
+		]
 	}
 }
