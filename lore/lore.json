@@ -144,5 +144,14 @@
 			"Les Pookas et Fygars creusent la terre pour rejoindre le joueur, plus lentement que dans les tunnels. / Pookas and Fygars dig through dirt to reach the player, slower than in tunnels.",
 			"Les rochers qui tombent écrasent les ennemis — un mécanisme devenu culte. / Falling rocks crush enemies — a mechanism that became cult."
 		]
+	},
+	"15": {
+		"god": "Randy, dieu des échelles / Randy, god of ladders",
+		"domain": "lode runner / plate-forme à trous",
+		"anecdotes": [
+			"Lode Runner (1983, Broderbund) est créé par Randy Bush : creuser des trous dans les briques pour piéger les gardes. / Lode Runner (1983, Broderbund) was created by Randy Bush: dig holes in bricks to trap the guards.",
+			"C'est l'un des premiers jeux avec un éditeur de niveaux intégré. / It is one of the first games with a built-in level editor.",
+			"Les gardes piégés remontent après quelques secondes et peuvent reprendre la poursuite. / Trapped guards climb back out after a few seconds and resume the chase."
+		]
 	}
 }
