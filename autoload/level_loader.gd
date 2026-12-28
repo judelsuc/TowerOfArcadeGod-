@@ -1,0 +1,43 @@
+extends Node
+
+var level_scene := preload("res://core/level.tscn")
+var main_scene := preload("res://ui/main.tscn")
+var credits_scene := preload("res://ui/credits.tscn")
+var current_level: Node = null
+
+func start_run(seed_value: int) -> void:
+	var menu := get_tree().root.get_node_or_null("Main")
+	if menu:
+		menu.queue_free()
+	TowerManager.new_run(seed_value)
+	GameManager.reset()
+	load_current_level()
+
+func show_menu() -> void:
+	if current_level:
+		current_level.queue_free()
+		current_level = null
+	get_tree().root.add_child(main_scene.instantiate())
+
+func show_credits() -> void:
+	if current_level:
+		current_level.queue_free()
+		current_level = null
+	get_tree().root.add_child(credits_scene.instantiate())
+
+func load_current_level() -> void:
+	if current_level:
+		current_level.queue_free()
+		var pick: Dictionary = TowerManager.current_pick()
+	var data := LevelGenerator.generate(pick.style_id, pick.seed, pick.floor)
+	MusicManager.play_theme(data.params.get("theme", "space"))
+	current_level = level_scene.instantiate()
+	get_tree().root.add_child(current_level)
+	current_level.start(data)
+
+func next_level() -> void:
+	GameManager.on_floor_cleared()
+	if TowerManager.advance():
+		load_current_level()
+	else:
+		GameManager.end_run()

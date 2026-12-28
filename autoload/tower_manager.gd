@@ -1,0 +1,30 @@
+extends Node
+
+const RUN_LENGTH := 100
+const TOTAL_STYLES := 100
+const SEEDS_PER_STYLE := 100
+
+var run_seed: int = 0
+var picks: Array = []
+var current_index: int = 0
+
+func new_run(seed_value: int) -> void:
+	run_seed = seed_value
+	picks.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed
+	for i in RUN_LENGTH:
+		var style_id: int = rng.randi_range(0, TOTAL_STYLES - 1)
+		var level_seed: int = rng.randi_range(0, SEEDS_PER_STYLE - 1)
+		picks.append({"style_id": style_id, "seed": level_seed, "floor": i + 1})
+	current_index = 0
+
+func current_pick() -> Dictionary:
+	return picks[current_index]
+
+func floors_cleared() -> int:
+	return current_index
+
+func advance() -> bool:
+	current_index += 1
+	return current_index < picks.size()

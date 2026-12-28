@@ -1,0 +1,79 @@
+class_name LevelGenerator
+extends RefCounted
+
+const STYLE_THEMES := ["space", "neon", "wood", "fight", "day", "war", "candy", "casino"]
+
+static func theme_for(style_id: int) -> String:
+	return STYLE_THEMES[style_id % STYLE_THEMES.size()]
+
+static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
+	var data := LevelData.new()
+	data.style_id = style_id
+	data.seed = level_seed
+	data.floor = floor
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:%d:%d" % [style_id, level_seed, floor])
+	var maze_cols := 15 + 2 * rng.randi_range(0, 13)
+	var maze_rows := 9 + 2 * rng.randi_range(0, 6)
+	var tunnels: Array = []
+	for i in rng.randi_range(0, 2):
+		tunnels.append(int(lerp(2.0, maze_rows - 3.0, rng.randf())))
+	var theme := theme_for(style_id)
+	data.params = {
+		"theme": theme,
+		"duration": 45.0,
+		"enemy_speed": 80.0 + rng.randf() * 140.0,
+		"spawn_interval": max(0.25, 1.4 - rng.randf() * 0.6),
+		"player_hits": 3,
+		"palette": _make_palette(rng, theme),
+		"maze_cols": maze_cols,
+		"maze_rows": maze_rows,
+		"tunnels": tunnels,
+		"soko_cols": 9 + 2 * rng.randi_range(0, 2),
+		"soko_rows": 7 + 2 * rng.randi_range(0, 2),
+		"boxes": 3 + rng.randi_range(0, 4),
+		"max_moves": 60 + rng.randi_range(0, 40),
+		"hp": 100.0,
+		"round_time": 60.0,
+		"plat_width": 60 + rng.randi_range(0, 60),
+		"rungun_time": 60.0,
+		"rungun_spawn": max(0.4, 1.6 - rng.randf() * 0.8),
+		"brick_cols": 10 + rng.randi_range(0, 5),
+		"brick_rows": 4 + rng.randi_range(0, 3),
+	}
+	var anecdotes := LoreDB.get_lore(style_id)
+	var god := LoreDB.god_name(rng)
+	data.god_name = "%s — %s" % [god, LoreDB.god_epithet(style_id)]
+	data.challenge = LoreDB.random_challenge(rng, god)
+	data.anecdote = "%s\n%s" % [anecdotes[rng.randi_range(0, anecdotes.size() - 1)], LoreDB.random_variant(rng)]
+	data.intro_text = "Étage %d\n%s\n%s\n%s" % [floor, data.god_name, data.challenge, data.anecdote]
+	return data
+
+static func _make_palette(rng: RandomNumberGenerator, theme: String) -> Dictionary:
+	var ghost_colors: Array = []
+	for i in 4:
+		ghost_colors.append(Color.from_hsv(rng.randf(), 1.0, 1.0).to_html())
+	var bg := Color.from_hsv(rng.randf(), 0.9, 0.05)
+	match theme:
+		"space":
+			bg = Color.from_hsv(0.6 + rng.randf() * 0.15, 0.8, 0.06)
+		"wood":
+			bg = Color.from_hsv(0.07, 0.55, 0.1)
+		"fight":
+			bg = Color.from_hsv(0.95 + rng.randf() * 0.05, 0.7, 0.07)
+		"day":
+			bg = Color.from_hsv(0.55 + rng.randf() * 0.08, 0.6, 0.85)
+		"war":
+			bg = Color.from_hsv(0.25 + rng.randf() * 0.06, 0.5, 0.08)
+		"candy":
+			bg = Color.from_hsv(0.8 + rng.randf() * 0.1, 0.7, 0.08)
+		"casino":
+			bg = Color.from_hsv(0.75 + rng.randf() * 0.08, 0.8, 0.06)
+	return {
+		"background": bg.to_html(),
+		"wall": Color.from_hsv(rng.randf(), 1.0, 1.0).to_html(),
+		"pellet": Color.from_hsv(rng.randf(), 0.4, 1.0).to_html(),
+		"player": Color.from_hsv(0.13 + rng.randf() * 0.06, 1.0, 1.0).to_html(),
+		"ghosts": ghost_colors,
+		"frightened": "2244ff",
+	}
