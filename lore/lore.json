@@ -178,5 +178,13 @@
 			"Bomberman (1983, Hudson Soft) naît sur NES : poser des bombes en croix pour ouvrir des blocs. / Bomberman (1983, Hudson Soft) was born on NES: drop bombs in a cross pattern to open blocks.",
 			"Les power-ups (portée, bombes, vitesse) cachés dans les blocs sont devenus iconiques. / Power-ups (range, bombs, speed) hidden in blocks became iconic."
 		]
+	},
+	"19": {
+		"god": "Vertical, dieu du shmup vertical / Vertical, god of the vertical shmup",
+		"domain": "shmup vertical",
+		"anecdotes": [
+			"Galaga (1981, Namco) est le roi du fixed shooter vertical. / Galaga (1981, Namco) is the king of the vertical fixed shooter.",
+			"1942 (1984, Capcom) et R-Type (1987, Irem) en vertical scroller. / 1942 (1984, Capcom) and R-Type (1987, Irem) as vertical scrollers."
+		]
 	}
 }
