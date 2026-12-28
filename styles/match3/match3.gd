@@ -19,6 +19,9 @@ var n_types := 6
 var clear_timer := 0.0
 var clearing: Array = []
 var flash := 0.0
+var combo := 0
+var combo_text := ""
+var combo_timer := 0.0
 
 const SHAPES := ["circle", "diamond", "square", "triangle", "star", "hex"]
 const LINE_H := 100
@@ -60,6 +63,7 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 	flash = max(0.0, flash - delta)
+	combo_timer = max(0.0, combo_timer - delta)
 	if clear_timer > 0.0:
 		clear_timer -= delta
 		if clear_timer <= 0.0:
@@ -111,6 +115,7 @@ func _after_swap(a: Vector2i, b: Vector2i) -> void:
 		_swap(a, b)
 		return
 	moves -= 1
+	combo = 0
 	var clear_set := {}
 	for m in matches:
 		clear_set[m] = true
@@ -187,8 +192,12 @@ func _resolve(matches: Array) -> void:
 	clearing = matches
 	clear_timer = 0.3
 	flash = 0.3
+	combo += 1
 	var n := matches.size()
-	var gained := n * 10 * (1 + n / 6)
+	var gained := n * 10 * combo
+	if combo > 1:
+		combo_text = "CHAÎNE x%d! / CHAIN x%d!" % [combo, combo]
+		combo_timer = 1.0
 	score += gained
 	GameManager.add_score(gained)
 
@@ -292,5 +301,8 @@ func _draw() -> void:
 	if selected:
 		draw_rect(Rect2(ox + cursor.x * cell + 5, oy + cursor.y * cell + 5, cell - 10, cell - 10), Color("66ffcc"), false, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(ox, 34), "Score %d / %d  |  Coups / Moves: %d" % [score, target, moves], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+	if combo_timer > 0.0:
+		var cs := 1.0 + combo_timer * 0.6
+		draw_string(ThemeDB.fallback_font, Vector2(ox + cols * cell + 30, oy + 60), combo_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * cs), Color("66ffcc"))
 	var hint := "Flèches: déplacer · Entrée: sélectionner/échanger · 4 = ligne, 5 = bombe" if SaveSystem.lang == "fr" else "Arrows: move · Enter: select/swap · 4 = line, 5 = bomb"
 	draw_string(ThemeDB.fallback_font, Vector2(ox, 540 - 8), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
