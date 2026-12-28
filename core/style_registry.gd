@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -41,6 +41,7 @@ const SCENES := {
 	"enduro": "res://styles/enduro/enduro.tscn",
 	"paperboy": "res://styles/paperboy/paperboy.tscn",
 	"bioniccommando": "res://styles/bioniccommando/bioniccommando.tscn",
+	"strider": "res://styles/strider/strider.tscn",
 }
 
 static func family_of(style_id: int) -> String:
