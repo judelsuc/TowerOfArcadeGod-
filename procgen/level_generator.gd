@@ -1,7 +1,7 @@
 class_name LevelGenerator
 extends RefCounted
 
-const STYLE_THEMES := ["space", "neon", "wood", "fight", "day", "war", "candy", "casino"]
+const STYLE_THEMES := ["space", "neon", "wood", "fight", "day", "war", "candy", "casino", "stage"]
 
 static func theme_for(style_id: int) -> String:
 	return STYLE_THEMES[style_id % STYLE_THEMES.size()]
@@ -40,6 +40,8 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"rungun_spawn": max(0.4, 1.6 - rng.randf() * 0.8),
 		"brick_cols": 10 + rng.randi_range(0, 5),
 		"brick_rows": 4 + rng.randi_range(0, 3),
+		"rhythm_bpm": 90.0 + rng.randf() * 70.0,
+		"rhythm_notes": 12 + rng.randi_range(0, 20),
 	}
 	var anecdotes := LoreDB.get_lore(style_id)
 	var god := LoreDB.god_name(rng)
@@ -69,6 +71,8 @@ static func _make_palette(rng: RandomNumberGenerator, theme: String) -> Dictiona
 			bg = Color.from_hsv(0.8 + rng.randf() * 0.1, 0.7, 0.08)
 		"casino":
 			bg = Color.from_hsv(0.75 + rng.randf() * 0.08, 0.8, 0.06)
+		"stage":
+			bg = Color.from_hsv(0.82 + rng.randf() * 0.08, 0.7, 0.07)
 	return {
 		"background": bg.to_html(),
 		"wall": Color.from_hsv(rng.randf(), 1.0, 1.0).to_html(),
