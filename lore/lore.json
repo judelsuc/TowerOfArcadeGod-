@@ -170,5 +170,13 @@
 			"Smash TV (1990, Williams) popularise le twin-stick shooter en arcade. / Smash TV (1990, Williams) popularized the twin-stick shooter in arcades.",
 			"Geometry Wars (2003, Bizarre Creations) en fait un classique moderne. / Geometry Wars (2003, Bizarre Creations) made it a modern classic."
 		]
+	},
+	"18": {
+		"god": "Boom, dieu des bombes / Boom, god of bombs",
+		"domain": "Bomberman / labyrinthe explosif",
+		"anecdotes": [
+			"Bomberman (1983, Hudson Soft) naît sur NES : poser des bombes en croix pour ouvrir des blocs. / Bomberman (1983, Hudson Soft) was born on NES: drop bombs in a cross pattern to open blocks.",
+			"Les power-ups (portée, bombes, vitesse) cachés dans les blocs sont devenus iconiques. / Power-ups (range, bombs, speed) hidden in blocks became iconic."
+		]
 	}
 }
