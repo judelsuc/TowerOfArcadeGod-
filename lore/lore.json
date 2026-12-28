@@ -252,5 +252,12 @@
 		"anecdotes": [
 			"Space Harrier (1985, Sega) : vue arrière pseudo-3D, le héros vole et tire sur des ennemis qui grandissent. / Space Harrier (1985, Sega): pseudo-3D behind view, hero flies and shoots enemies that grow bigger."
 		]
+	},
+	"29": {
+		"god": "Glove, dieu des gants / Glove, god of gloves",
+		"domain": "boxe / Punch-Out",
+		"anecdotes": [
+			"Punch-Out!! (1984, Nintendo) sur NES : lire les \"tells\" de l'adversaire pour esquiver au bon moment. / Punch-Out!! (1984, Nintendo) on NES: read the opponent's tells to dodge at the right time."
+		]
 	}
 }
