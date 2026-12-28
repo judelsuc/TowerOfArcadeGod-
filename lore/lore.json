@@ -186,5 +186,13 @@
 			"Galaga (1981, Namco) est le roi du fixed shooter vertical. / Galaga (1981, Namco) is the king of the vertical fixed shooter.",
 			"1942 (1984, Capcom) et R-Type (1987, Irem) en vertical scroller. / 1942 (1984, Capcom) and R-Type (1987, Irem) as vertical scrollers."
 		]
+	},
+	"20": {
+		"god": "Manfred, dieu des as / Manfred, god of aces",
+		"domain": "avion de combat WWI side-view",
+		"anecdotes": [
+			"Le Baron Rouge (Manfred von Richthofen) a remporté 80 victoires aériennes pendant la Première Guerre mondiale. / The Red Baron (Manfred von Richthofen) won 80 aerial victories in WWI.",
+			"Red Baron (1985, MicroProse) est le simulateur de combat aérien culte sur micro 8 bits. / Red Baron (1985, MicroProse) is the cult flight combat sim on 8-bit micros."
+		]
 	}
 }
