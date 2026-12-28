@@ -1,0 +1,16 @@
+THE TEMPLE OF ARCADE GODS
+
+a game by judelsuc
+
+engine: Godot 4 (GDScript)
+code license: MIT
+
+font: Press Start 2P (CodeMan38, OFL 1.1)
+ghost sprites: nicubunu (OpenGameArt 2010, CC0)
+music: Kevin MacLeod / Incompetech (CC-BY 4.0)
+
+see assets/CREDITS.md
+
+thanks for playing!
+
+ESC: stop scrolling

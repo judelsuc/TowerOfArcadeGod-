@@ -7,7 +7,7 @@ const SCROLL_SPEED := 70.0
 func _ready() -> void:
 	UiTheme.apply(label)
 	label.add_theme_color_override("font_color", Color("00ffff"))
-	var f := FileAccess.open("res://assets/credits.txt", FileAccess.READ)
+	var f := FileAccess.open("res://assets/credits_%s.txt" % SaveSystem.lang, FileAccess.READ)
 	label.text = f.get_as_text()
 	f.close()
 	label.position = Vector2(230, 540)

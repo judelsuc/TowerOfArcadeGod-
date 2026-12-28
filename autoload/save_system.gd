@@ -5,9 +5,19 @@ const LADDER_SIZE := 10
 
 var best_score: int = 0
 var ladder: Array = []
+var lang: String = "fr"
+var music_on: bool = true
 
 func _ready() -> void:
 	load_save()
+
+func set_lang(value: String) -> void:
+	lang = value
+	_write_save()
+
+func set_music_on(value: bool) -> void:
+	music_on = value
+	_write_save()
 
 func save_best(score: int) -> void:
 	if score > best_score:
@@ -27,7 +37,7 @@ func add_ladder_entry(score: int, floors: int, seed_value: int) -> void:
 
 func _write_save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"best_score": best_score, "ladder": ladder}, "  "))
+	f.store_string(JSON.stringify({"best_score": best_score, "ladder": ladder, "lang": lang, "music_on": music_on}, "  "))
 	f.close()
 
 func load_save() -> void:
@@ -38,3 +48,5 @@ func load_save() -> void:
 		if data:
 			best_score = data.get("best_score", 0)
 			ladder = data.get("ladder", [])
+			lang = data.get("lang", "fr")
+			music_on = data.get("music_on", true)

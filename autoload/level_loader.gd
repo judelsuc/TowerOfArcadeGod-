@@ -3,6 +3,7 @@ extends Node
 var level_scene := preload("res://core/level.tscn")
 var main_scene := preload("res://ui/main.tscn")
 var credits_scene := preload("res://ui/credits.tscn")
+var options_scene := preload("res://ui/options.tscn")
 var current_level: Node = null
 
 func start_run(seed_value: int) -> void:
@@ -24,6 +25,15 @@ func show_credits() -> void:
 		current_level.queue_free()
 		current_level = null
 	get_tree().root.add_child(credits_scene.instantiate())
+
+func show_options() -> void:
+	if current_level:
+		current_level.queue_free()
+		current_level = null
+	var menu := get_tree().root.get_node_or_null("Main")
+	if menu:
+		menu.queue_free()
+	get_tree().root.add_child(options_scene.instantiate())
 
 func load_current_level() -> void:
 	if current_level:
