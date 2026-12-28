@@ -1,0 +1,243 @@
+extends StyleBase
+
+var player := StickMan.new()
+var player_hp := 100.0
+var player_max_hp := 100.0
+var attack_cd := 0.0
+var hurt_cd := 0.0
+var walk_t := 0.0
+var finished := false
+var won := false
+
+var enemies: Array = []
+var total_to_spawn := 10
+var spawned := 0
+var spawn_timer := 0.0
+var spawn_interval := 1.2
+var max_alive := 4
+var round_time := 90.0
+var rng := RandomNumberGenerator.new()
+var palette: Dictionary = {}
+var shake := 0.0
+
+const PW := 960.0
+const PH := 540.0
+const FLOOR_TOP := 250.0
+const FLOOR_BOT := 470.0
+const ARENA_L := 60.0
+const ARENA_R := 900.0
+
+func setup(data: LevelData) -> void:
+	super.setup(data)
+	rng.seed = data.seed + 777
+	palette = data.params.get("palette", {})
+	player_max_hp = data.params.get("beatnup_hp", 100.0)
+	player_hp = player_max_hp
+	total_to_spawn = data.params.get("beatnup_enemies", 10)
+	spawn_interval = data.params.get("beatnup_spawn", 1.2)
+	round_time = data.params.get("beatnup_time", 90.0)
+	player.pos = Vector2(300, 360)
+	player.facing = 1
+	spawn_timer = 0.5
+
+func _physics_process(delta: float) -> void:
+	if finished:
+		for e in enemies:
+			e.man.update(delta)
+		player.update(delta)
+		shake = max(0.0, shake - delta * 30.0)
+		queue_redraw()
+		return
+	round_time -= delta
+	attack_cd = max(0.0, attack_cd - delta)
+	hurt_cd = max(0.0, hurt_cd - delta)
+	spawn_timer -= delta
+	shake = max(0.0, shake - delta * 30.0)
+	if spawn_timer <= 0.0 and spawned < total_to_spawn and _alive_count() < max_alive:
+		spawn_timer = spawn_interval * rng.randf_range(0.7, 1.3)
+		_spawn_enemy()
+	_handle_player(delta)
+	_handle_enemies(delta)
+	player.update(delta)
+	for e in enemies:
+		e.man.update(delta)
+	enemies = enemies.filter(func(e): return not e.get("remove", false))
+	if player_hp <= 0.0:
+		_end(false)
+		return
+	if spawned >= total_to_spawn and _alive_count() == 0:
+		_end(true)
+		return
+	if round_time <= 0.0:
+		_end(_alive_count() == 0)
+		return
+	queue_redraw()
+
+func _alive_count() -> int:
+	var n := 0
+	for e in enemies:
+		if e.hp > 0.0:
+			n += 1
+	return n
+
+func _spawn_enemy() -> void:
+	spawned += 1
+	var side := -1 if rng.randf() < 0.5 else 1
+	var m := StickMan.new()
+	m.pos = Vector2(ARENA_L - 30 if side < 0 else ARENA_R + 30, rng.randf_range(FLOOR_TOP + 30, FLOOR_BOT - 10))
+	m.facing = 1 if side < 0 else -1
+	enemies.append({
+		"man": m,
+		"hp": 30.0 + rng.randf() * 20.0,
+		"max_hp": 50.0,
+		"state": "walk",
+		"cd": rng.randf_range(0.5, 1.5),
+		"speed": rng.randf_range(70.0, 110.0),
+		"dmg": rng.randf_range(6.0, 12.0),
+	})
+
+func _handle_player(delta: float) -> void:
+	var mv := Vector2.ZERO
+	if Input.is_action_pressed("ui_left"):
+		mv.x -= 1
+	if Input.is_action_pressed("ui_right"):
+		mv.x += 1
+	if Input.is_action_pressed("ui_up"):
+		mv.y -= 1
+	if Input.is_action_pressed("ui_down"):
+		mv.y += 1
+	if mv.length() > 0.0:
+		mv = mv.normalized()
+		player.pos += mv * 200.0 * delta
+		player.facing = 1 if mv.x >= 0 else -1
+		walk_t += delta * 10.0
+		player.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
+	else:
+		player.set_pose(StickMan.IDLE)
+	player.pos.x = clamp(player.pos.x, ARENA_L, ARENA_R)
+	player.pos.y = clamp(player.pos.y, FLOOR_TOP, FLOOR_BOT)
+	if Input.is_action_just_pressed("ui_accept") and attack_cd <= 0.0:
+		attack_cd = 0.45
+		player.set_pose(StickMan.PUNCH)
+		_attack(70.0, 12.0, Vector2(player.facing * 120, 0))
+	elif Input.is_action_just_pressed("ui_select") and attack_cd <= 0.0:
+		attack_cd = 0.65
+		player.set_pose(StickMan.KICK)
+		_attack(90.0, 20.0, Vector2(player.facing * 180, 0))
+
+func _attack(range_dist: float, damage: float, knockback: Vector2) -> void:
+	var hit_any := false
+	for e in enemies:
+		if e.hp <= 0.0:
+			continue
+		var d := e.man.pos.distance_to(player.pos)
+		if d < range_dist and abs(e.man.pos.y - player.pos.y) < 50.0:
+			e.hp -= damage
+			e.man.set_pose(StickMan.HIT)
+			e.man.pos += knockback * 0.3
+			e.state = "hit"
+			e.cd = 0.6
+			hit_any = true
+			GameManager.add_score(10)
+			if e.hp <= 0.0:
+				e.man.start_ragdoll(e.man.pos.y + 20, Vector2(player.facing * 220, -320))
+				GameManager.add_score(100)
+				shake = 6.0
+	if hit_any:
+		shake = max(shake, 3.0)
+
+func _handle_enemies(delta: float) -> void:
+	for e in enemies:
+		if e.hp <= 0.0:
+			continue
+		var m: StickMan = e.man
+		e.cd -= delta
+		var to_player := player.pos - m.pos
+		var dist := to_player.length()
+		match e.state:
+			"walk":
+				if dist > 55.0:
+					m.pos += to_player.normalized() * e.speed * delta
+					m.facing = 1 if to_player.x >= 0 else -1
+					m.set_pose(StickMan.WALK_A if int(round_time * 8.0 + e.speed) % 2 == 0 else StickMan.WALK_B)
+				elif e.cd <= 0.0:
+					e.state = "attack"
+					e.cd = rng.randf_range(0.5, 1.0)
+					m.set_pose(StickMan.PUNCH if rng.randf() < 0.6 else StickMan.KICK)
+				else:
+					m.set_pose(StickMan.IDLE)
+			"attack":
+				if e.cd <= 0.0:
+					if dist < 75.0 and abs(m.pos.y - player.pos.y) < 50.0 and hurt_cd <= 0.0:
+						player_hp -= e.dmg
+						hurt_cd = 0.5
+						player.set_pose(StickMan.HIT)
+						shake = 5.0
+						if player_hp <= 0.0:
+							player.start_ragdoll(player.pos.y + 20, Vector2(-200, -300))
+					e.state = "walk"
+					e.cd = rng.randf_range(0.4, 0.9)
+		"hit":
+			if e.cd <= 0.0:
+				e.state = "walk"
+		m.pos.x = clamp(m.pos.x, ARENA_L - 40, ARENA_R + 40)
+		m.pos.y = clamp(m.pos.y, FLOOR_TOP, FLOOR_BOT)
+
+func _end(victory: bool) -> void:
+	finished = true
+	won = victory
+	if victory:
+		player.set_pose(StickMan.WIN)
+		GameManager.add_score(500)
+		level_won.emit()
+	else:
+		level_lost.emit()
+
+func _draw() -> void:
+	var bg := Color(palette.get("background", "0d0518"))
+	var wall_col := Color(palette.get("wall", "ff44cc"))
+	var pellet_col := Color(palette.get("pellet", "ffffff"))
+	var player_col := Color(palette.get("player", "ffee00"))
+	var ghosts_arr: Array = palette.get("ghosts", [])
+	var enemy_col := Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color("ff3344")
+	var off := Vector2.ZERO
+	if shake > 0.0:
+		off = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
+	draw_rect(Rect2(0, 0, PW, PH), bg)
+	draw_rect(Rect2(0, FLOOR_TOP - 30, PW, FLOOR_BOT - FLOOR_TOP + 60), Color(0.14, 0.1, 0.16))
+	draw_rect(Rect2(0, FLOOR_TOP - 30, PW, 4), wall_col)
+	draw_rect(Rect2(0, FLOOR_BOT + 26, PW, 4), wall_col)
+	for x in range(120, PW, 120):
+		draw_line(Vector2(x, FLOOR_TOP - 30), Vector2(x, FLOOR_BOT + 26), Color(1, 1, 1, 0.05), 2.0)
+	var draw_list: Array = []
+	draw_list.append({"y": player.pos.y, "kind": "player"})
+	for e in enemies:
+		draw_list.append({"y": e.man.pos.y, "kind": "enemy", "e": e})
+	draw_list.sort_custom(func(a, b): return a.y < b.y)
+	for item in draw_list:
+		if item.kind == "player":
+			player.draw_on(self, player_col)
+		else:
+			var e: Dictionary = item.e
+			var m: StickMan = e.man
+			var shadow_y := m.pos.y + 22
+			draw_ellipse_shadow(m.pos + Vector2(0, 22), 18, Color(0, 0, 0, 0.35))
+			m.draw_on(self, enemy_col)
+			if e.hp > 0.0 and not m.ragdoll:
+				var bw := 40.0
+				draw_rect(Rect2(m.pos.x - bw / 2, m.pos.y - 58, bw, 6), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(m.pos.x - bw / 2, m.pos.y - 58, bw * clamp(e.hp / e.max_hp, 0, 1), 6), enemy_col)
+	draw_rect(Rect2(30, 40, 300, 16), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(30, 40, 300 * clamp(player_hp / player_max_hp, 0, 1), 16), player_col)
+	draw_string(ThemeDB.fallback_font, Vector2(30, 75), "Ennemis / Foes: %d/%d" % [_alive_count() + (total_to_spawn - spawned), total_to_spawn], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
+	draw_string(ThemeDB.fallback_font, Vector2(PW - 130, 40), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+
+func draw_ellipse_shadow(center: Vector2, r: float, col: Color) -> void:
+	draw_ellipse(Rect2(center.x - r, center.y - r * 0.3, r * 2, r * 0.6), col)
+
+func draw_ellipse(rect: Rect2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 20:
+		var a := i * TAU / 20.0
+		pts.append(Vector2(rect.get_center().x + cos(a) * rect.size.x / 2, rect.get_center().y + sin(a) * rect.size.y / 2))
+	draw_colored_polygon(pts, col)

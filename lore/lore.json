@@ -89,5 +89,14 @@
 			"Rhythm Heaven (2006, Nintendo) popularise les mini-jeux absurdes synchronisés sur la musique. / Rhythm Heaven (2006, Nintendo) popularized absurd mini-games synced to music.",
 			"Le tempo d'un morceau se mesure en BPM : battements par minute. / A song's tempo is measured in BPM: beats per minute."
 		]
+	},
+	"9": {
+		"god": "Bruiser, dieu du beat'em up / Bruiser, god of the beat'em up",
+		"domain": "beat'em up / brawler",
+		"anecdotes": [
+			"Double Dragon (1987, Technos) fonde le beat'em up moderne avec son défilement 2D et ses coups combinés. / Double Dragon (1987, Technos) founded the modern beat'em up with 2D scrolling and combo moves.",
+			"Final Fight (1989, Capcom) ajoute le saut et le combat à trois joueurs sur borne d'arcade. / Final Fight (1989, Capcom) added jumping and 3-player combat on arcade cabinets.",
+			"Streets of Rage (1991, Sega) rend le genre culte sur Mega Drive avec sa bande-son de Yuzo Koshiro. / Streets of Rage (1991, Sega) made the genre cult on Mega Drive with Yuzo Koshiro's soundtrack."
+		]
 	}
 }
