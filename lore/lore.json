@@ -267,5 +267,12 @@
 			"Tetris (1984, Alexey Pajitnov) est créé en URSS sur Elektronika 60. / Tetris (1984, Alexey Pajitnov) was created in the USSR on an Elektronika 60.",
 			"Le mot tetris vient du grec \"tetra\" (quatre) : chaque pièce a 4 blocs. / The name tetris comes from Greek \"tetra\" (four): each piece has 4 blocks."
 		]
+	},
+	"31": {
+		"god": "Carte, dieu du solitaire / Card, god of solitaire",
+		"domain": "solitaire klondike",
+		"anecdotes": [
+			"Le solitaire klondike doit son nom au Klondike, région du Yukon, popularisé par Microsoft Windows 3.0 (1990). / Klondike solitaire is named after the Klondike region, popularized by Windows 3.0 (1990)."
+		]
 	}
 }
