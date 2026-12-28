@@ -79,5 +79,15 @@
 			"Electric Counter (1933, Gottlieb) ajoute le compteur de score. / Electric Counter (1933, Gottlieb) added the score counter.",
 			"Les bumpers électromécaniques naissent avec Contact (1934, Harry Williams). / Electromechanical bumpers were born with Contact (1934, Harry Williams)."
 		]
+	},
+	"8": {
+		"god": "Tempo, dieu du rythme / Tempo, god of rhythm",
+		"domain": "jeu de rythme / rhythm game",
+		"anecdotes": [
+			"Dance Dance Revolution (1998, Konami) lance le genre du jeu de rythme sur borne d'arcade. / Dance Dance Revolution (1998, Konami) launched the rhythm game genre on arcade cabinets.",
+			"PaRappa the Rapper (1996, NanaOn-Sha) est le premier jeu culte entièrement en rythme. / PaRappa the Rapper (1996, NanaOn-Sha) is the first fully rhythm-based cult game.",
+			"Rhythm Heaven (2006, Nintendo) popularise les mini-jeux absurdes synchronisés sur la musique. / Rhythm Heaven (2006, Nintendo) popularized absurd mini-games synced to music.",
+			"Le tempo d'un morceau se mesure en BPM : battements par minute. / A song's tempo is measured in BPM: beats per minute."
+		]
 	}
 }
