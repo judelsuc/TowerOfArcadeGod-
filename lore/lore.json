@@ -223,5 +223,13 @@
 		"anecdotes": [
 			"Marble Madness (1984, Atari) : une bille contre des billes noires tueuses dans des labyrinthes isométriques. / Marble Madness (1984, Atari): a marble against killer black marbles in isometric mazes."
 		]
+	},
+	"25": {
+		"god": "Colt, dieu du revolver / Colt, god of the revolver",
+		"domain": "stand de tir western / lightgun",
+		"anecdotes": [
+			"Wild Gunman (1984, Nintendo) est le premier jeu de tir au pistolet sur NES avec le Zapper. / Wild Gunman (1984, Nintendo) is the first NES lightgun game with the Zapper.",
+			"Operation Wolf (1987, Taito) popularise le lightgun en arcade. / Operation Wolf (1987, Taito) popularized the lightgun in arcades."
+		]
 	}
 }
