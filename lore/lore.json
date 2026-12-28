@@ -295,5 +295,12 @@
 		"anecdotes": [
 			"Moon Patrol (1982, Irem) : buggy sur la lune, sauter par-dessus les rochers, tirer sur les ennemis. / Moon Patrol (1982, Irem): lunar buggy, jump over rocks, shoot enemies."
 		]
+	},
+	"35": {
+		"god": "Enduro, dieu de la course / Enduro, god of racing",
+		"domain": "Enduro / course contre la montre",
+		"anecdotes": [
+			"Enduro Racer (1984, Sega) : course top-down contre la montre avec cycle jour/nuit. / Enduro Racer (1984, Sega): top-down time-trial racing with day/night cycle."
+		]
 	}
 }
