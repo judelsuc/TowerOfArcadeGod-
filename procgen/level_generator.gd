@@ -1,7 +1,7 @@
 class_name LevelGenerator
 extends RefCounted
 
-const STYLE_THEMES := ["space", "neon", "wood", "fight", "day", "war", "candy", "casino", "stage", "city", "park", "gem", "road", "temple"]
+const STYLE_THEMES := ["space", "neon", "wood", "fight", "day", "war", "candy", "casino", "stage", "city", "park", "gem", "road", "temple", "dirt"]
 
 static func theme_for(style_id: int) -> String:
 	return STYLE_THEMES[style_id % STYLE_THEMES.size()]
@@ -57,6 +57,9 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"solomon_time": 60.0 + rng.randf() * 40.0,
 		"solomon_blocks": 3 + rng.randi_range(0, 4),
 		"solomon_spikes": 2 + rng.randi_range(0, 5),
+		"dig_time": 75.0 + rng.randf() * 40.0,
+		"dig_enemies": 4 + rng.randi_range(0, 4),
+		"dig_gems": 6 + rng.randi_range(0, 6),
 	}
 	var anecdotes := LoreDB.get_lore(style_id)
 	var god := LoreDB.god_name(rng)
@@ -98,6 +101,8 @@ static func _make_palette(rng: RandomNumberGenerator, theme: String) -> Dictiona
 			bg = Color.from_hsv(0.08 + rng.randf() * 0.05, 0.4, 0.08)
 		"temple":
 			bg = Color.from_hsv(0.09 + rng.randf() * 0.04, 0.6, 0.1)
+		"dirt":
+			bg = Color.from_hsv(0.07 + rng.randf() * 0.03, 0.7, 0.07)
 	return {
 		"background": bg.to_html(),
 		"wall": Color.from_hsv(rng.randf(), 1.0, 1.0).to_html(),

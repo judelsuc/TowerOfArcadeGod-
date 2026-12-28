@@ -135,5 +135,14 @@
 			"Le jeu tient son nom du roi Salomon, célèbre pour sa sagesse et ses énigmes bibliques. / The game is named after King Solomon, famous for his wisdom and biblical riddles.",
 			"Chaque niveau de Solomon's Key est un donjon à résoudre avant la fin du compte à rebours. / Each Solomon's Key level is a dungeon to solve before the countdown ends."
 		]
+	},
+	"14": {
+		"god": "Taizo, dieu des taupes / Taizo, god of diggers",
+		"domain": "digging / tunnelier",
+		"anecdotes": [
+			"Dig Dug (1982, Namco) est créé par Taizo Hori : il faut creuser des tunnels et gonfler les ennemis pour les faire éclater. / Dig Dug (1982, Namco) was created by Taizo Hori: dig tunnels and inflate enemies to pop them.",
+			"Les Pookas et Fygars creusent la terre pour rejoindre le joueur, plus lentement que dans les tunnels. / Pookas and Fygars dig through dirt to reach the player, slower than in tunnels.",
+			"Les rochers qui tombent écrasent les ennemis — un mécanisme devenu culte. / Falling rocks crush enemies — a mechanism that became cult."
+		]
 	}
 }
