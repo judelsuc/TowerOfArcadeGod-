@@ -126,5 +126,14 @@
 			"Micro Machines (1991, Codemasters) transpose la course vue du dessus sur console. / Micro Machines (1991, Codemasters) brought top-down racing to consoles.",
 			"Mario Kart (1992, Nintendo) popularise les objets pièges en course. / Mario Kart (1992, Nintendo) popularized trap items in racing games."
 		]
+	},
+	"13": {
+		"god": "Sage, dieu des énigmes / Sage, god of riddles",
+		"domain": "puzzle-platformer / clé et blocs",
+		"anecdotes": [
+			"Solomon's Key (1986, Tecmo) est un puzzle-platformer où l'on pousse des blocs et ouvre des portes avec des clés. / Solomon's Key (1986, Tecmo) is a puzzle-platformer where you push blocks and open doors with keys.",
+			"Le jeu tient son nom du roi Salomon, célèbre pour sa sagesse et ses énigmes bibliques. / The game is named after King Solomon, famous for his wisdom and biblical riddles.",
+			"Chaque niveau de Solomon's Key est un donjon à résoudre avant la fin du compte à rebours. / Each Solomon's Key level is a dungeon to solve before the countdown ends."
+		]
 	}
 }
