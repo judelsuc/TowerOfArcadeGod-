@@ -21,6 +21,9 @@ var clearing: Array = []
 var flash := 0.0
 
 const SHAPES := ["circle", "diamond", "square", "triangle", "star", "hex"]
+const LINE_H := 100
+const LINE_V := 101
+const BOMB := 102
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -30,6 +33,9 @@ func setup(data: LevelData) -> void:
 	target = data.params.get("match3_target", 1000)
 	n_types = data.params.get("match3_types", 6)
 	_init_grid()
+
+func _is_special(t: int) -> bool:
+	return t >= LINE_H
 
 func _init_grid() -> void:
 	grid.clear()
@@ -96,18 +102,75 @@ func _swap(a: Vector2i, b: Vector2i) -> void:
 
 func _after_swap(a: Vector2i, b: Vector2i) -> void:
 	var matches := _find_matches()
-	if matches.is_empty():
+	var specials: Array = []
+	if _is_special(grid[a.y][a.x]):
+		specials.append(a)
+	if _is_special(grid[b.y][b.x]):
+		specials.append(b)
+	if matches.is_empty() and specials.is_empty():
 		_swap(a, b)
 		return
 	moves -= 1
-	_resolve(matches)
+	var clear_set := {}
+	for m in matches:
+		clear_set[m] = true
+	for s in specials:
+		clear_set[s] = true
+	var bomb_color := -1
+	if _is_special(grid[a.y][a.x]) and grid[b.y][b.x] >= 0 and not _is_special(grid[b.y][b.x]):
+		bomb_color = grid[b.y][b.x]
+	if _is_special(grid[b.y][b.x]) and grid[a.y][a.x] >= 0 and not _is_special(grid[a.y][a.x]):
+		bomb_color = grid[a.y][a.x]
+	_expand_specials(clear_set, specials, bomb_color)
+	var create_type := -1
+	if matches.size() >= 5:
+		create_type = BOMB
+	elif matches.size() == 4:
+		var same_row := true
+		for i in range(1, matches.size()):
+			if matches[i].y != matches[0].y:
+				same_row = false
+		create_type = LINE_H if same_row else LINE_V
+	if create_type >= 0:
+		var pos := b
+		if clear_set.has(pos):
+			pos = matches[0]
+		if not clear_set.has(pos):
+			grid[pos.y][pos.x] = create_type
+	_resolve(clear_set.keys())
+
+func _expand_specials(clear_set: Dictionary, queue: Array, bomb_color: int) -> void:
+	var processed := {}
+	while not queue.is_empty():
+		var s: Vector2i = queue.pop_back()
+		if processed.has(s):
+			continue
+		processed[s] = true
+		var st: int = grid[s.y][s.x]
+		match st:
+			LINE_H:
+				for c in cols:
+					clear_set[Vector2i(c, s.y)] = true
+			LINE_V:
+				for r in rows:
+					clear_set[Vector2i(s.x, r)] = true
+			BOMB:
+				var bc := bomb_color if bomb_color >= 0 else rng.randi_range(0, n_types - 1)
+				for r in rows:
+					for c in cols:
+						if grid[r][c] == bc:
+							clear_set[Vector2i(c, r)] = true
+		for k in clear_set.keys():
+			var kt: int = grid[k.y][k.x]
+			if _is_special(kt) and not processed.has(k) and not queue.has(k):
+				queue.append(k)
 
 func _find_matches() -> Array:
 	var matched := {}
 	for r in rows:
 		for c in cols:
 			var t: int = grid[r][c]
-			if t < 0:
+			if t < 0 or _is_special(t):
 				continue
 			if c + 2 < cols and grid[r][c + 1] == t and grid[r][c + 2] == t:
 				for k in 3:
@@ -119,9 +182,7 @@ func _find_matches() -> Array:
 
 func _resolve(matches: Array) -> void:
 	if matches.is_empty():
-		if moves <= 0:
-			finished = true
-			level_lost.emit()
+		_check_end()
 		return
 	clearing = matches
 	clear_timer = 0.3
@@ -145,18 +206,44 @@ func _apply_clear() -> void:
 			grid[r][c] = rng.randi_range(0, n_types - 1)
 	var next := _find_matches()
 	if next.is_empty():
-		if moves <= 0:
-			finished = true
-			level_lost.emit()
+		_check_end()
 	else:
 		_resolve(next)
 
+func _check_end() -> void:
+	if score >= target:
+		finished = true
+		GameManager.add_score(500)
+		level_won.emit()
+	elif moves <= 0:
+		finished = true
+		level_lost.emit()
+
 func _gem_color(t: int) -> Color:
+	if _is_special(t):
+		return Color("ffee66") if t == BOMB else Color.WHITE
 	var ghosts_arr: Array = palette.get("ghosts", [])
-	var base := Color(ghosts_arr[t % max(1, ghosts_arr.size())]) if ghosts_arr.size() > 0 else Color.from_hsv(float(t) / n_types, 0.9, 1.0)
-	return base
+	if ghosts_arr.size() > 0:
+		return Color(ghosts_arr[t % ghosts_arr.size()])
+	return Color.from_hsv(float(t) / n_types, 0.9, 1.0)
 
 func _draw_gem(center: Vector2, t: int, size: float, col: Color) -> void:
+	if t == LINE_H or t == LINE_V:
+		draw_circle(center, size, col)
+		var dir := Vector2(size * 1.4, 0) if t == LINE_H else Vector2(0, size * 1.4)
+		draw_line(center - dir, center + dir, Color("ff44cc"), 5.0)
+		draw_circle(center, size * 0.4, Color("ff44cc"))
+		return
+	if t == BOMB:
+		draw_circle(center, size, Color(0.1, 0.1, 0.12))
+		draw_arc(center, size, 0, TAU, 24, Color("ffee66"), 3.0)
+		var pts := PackedVector2Array()
+		for i in 8:
+			var r := size * 0.7 if i % 2 == 0 else size * 0.3
+			var a := -PI / 2 + i * PI / 4
+			pts.append(center + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, Color("ffee66"))
+		return
 	match SHAPES[t % SHAPES.size()]:
 		"circle":
 			draw_circle(center, size, col)
@@ -182,7 +269,6 @@ func _draw_gem(center: Vector2, t: int, size: float, col: Color) -> void:
 
 func _draw() -> void:
 	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
 	var pellet_col := Color(palette.get("pellet", "ffffff"))
 	var player_col := Color(palette.get("player", "ffee00"))
 	draw_rect(Rect2(0, 0, 960, 540), bg)
@@ -206,4 +292,5 @@ func _draw() -> void:
 	if selected:
 		draw_rect(Rect2(ox + cursor.x * cell + 5, oy + cursor.y * cell + 5, cell - 10, cell - 10), Color("66ffcc"), false, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(ox, 34), "Score %d / %d  |  Coups / Moves: %d" % [score, target, moves], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(ox, 540 - 8), "Flèches: déplacer · Entrée: sélectionner/échanger  |  Arrows: move · Enter: select/swap" if SaveSystem.lang == "fr" else "Arrows: move · Enter: select/swap", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
+	var hint := "Flèches: déplacer · Entrée: sélectionner/échanger · 4 = ligne, 5 = bombe" if SaveSystem.lang == "fr" else "Arrows: move · Enter: select/swap · 4 = line, 5 = bomb"
+	draw_string(ThemeDB.fallback_font, Vector2(ox, 540 - 8), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
