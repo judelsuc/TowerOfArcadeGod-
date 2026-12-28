@@ -194,5 +194,13 @@
 			"Le Baron Rouge (Manfred von Richthofen) a remporté 80 victoires aériennes pendant la Première Guerre mondiale. / The Red Baron (Manfred von Richthofen) won 80 aerial victories in WWI.",
 			"Red Baron (1985, MicroProse) est le simulateur de combat aérien culte sur micro 8 bits. / Red Baron (1985, MicroProse) is the cult flight combat sim on 8-bit micros."
 		]
+	},
+	"21": {
+		"god": "Gaga, dieu des essaims / Gaga, god of swarms",
+		"domain": "fixed shooter Galaga",
+		"anecdotes": [
+			"Galaga (1981, Namco) succède à Galaxian avec ses ennemis qui plongent en piqué. / Galaga (1981, Namco) followed Galaxian with enemies diving at you.",
+			"Le vaisseau capturé peut être récupéré en tirant dessus, créant le fameux double vaisseau. / A captured ship can be recovered by shooting it, creating the famous dual ship."
+		]
 	}
 }

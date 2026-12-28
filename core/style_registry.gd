@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -24,6 +24,7 @@ const SCENES := {
 	"bomberman": "res://styles/bomberman/bomberman.tscn",
 	"shmupv": "res://styles/shmup_vertical/shmup_vertical.tscn",
 	"redbaron": "res://styles/redbaron/redbaron.tscn",
+	"galaga": "res://styles/galaga/galaga.tscn",
 }
 
 static func family_of(style_id: int) -> String:
