@@ -202,5 +202,12 @@
 			"Galaga (1981, Namco) succède à Galaxian avec ses ennemis qui plongent en piqué. / Galaga (1981, Namco) followed Galaxian with enemies diving at you.",
 			"Le vaisseau capturé peut être récupéré en tirant dessus, créant le fameux double vaisseau. / A captured ship can be recovered by shooting it, creating the famous dual ship."
 		]
+	},
+	"22": {
+		"god": "Plume, dieu des oiseaux / Plume, god of birds",
+		"domain": "slingshot physics / lance-pierre",
+		"anecdotes": [
+			"Angry Birds (2009, Rovio) popularise la physique de destruction sur mobile. / Angry Birds (2009, Rovio) popularized destruction physics on mobile."
+		]
 	}
 }
