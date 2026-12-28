@@ -259,5 +259,13 @@
 		"anecdotes": [
 			"Punch-Out!! (1984, Nintendo) sur NES : lire les \"tells\" de l'adversaire pour esquiver au bon moment. / Punch-Out!! (1984, Nintendo) on NES: read the opponent's tells to dodge at the right time."
 		]
+	},
+	"30": {
+		"god": "Brique, dieu des blocs / Brick, god of blocks",
+		"domain": "Tetris",
+		"anecdotes": [
+			"Tetris (1984, Alexey Pajitnov) est créé en URSS sur Elektronika 60. / Tetris (1984, Alexey Pajitnov) was created in the USSR on an Elektronika 60.",
+			"Le mot tetris vient du grec \"tetra\" (quatre) : chaque pièce a 4 blocs. / The name tetris comes from Greek \"tetra\" (four): each piece has 4 blocks."
+		]
 	}
 }
