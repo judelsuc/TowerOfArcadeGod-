@@ -153,5 +153,14 @@
 			"C'est l'un des premiers jeux avec un éditeur de niveaux intégré. / It is one of the first games with a built-in level editor.",
 			"Les gardes piégés remontent après quelques secondes et peuvent reprendre la poursuite. / Trapped guards climb back out after a few seconds and resume the chase."
 		]
+	},
+	"16": {
+		"god": "Knievel, dieu du motocross / Knievel, god of motocross",
+		"domain": "motocross side-view",
+		"anecdotes": [
+			"Excitebike (1984, Nintendo) fonde le side-view motocross avec ses sauts et sa boue. / Excitebike (1984, Nintendo) founded side-view motocross with its jumps and mud.",
+			"Evel Knievel, cascadeur légendaire, inspire les sauts les plus fous à moto. / Evel Knievel, legendary stuntman, inspired the wildest motorcycle jumps.",
+			"Motocross Madness (1998, Rainbow Studios) pousse le genre en 3D avec des terrains infinis. / Motocross Madness (1998, Rainbow Studios) pushed the genre into 3D with endless tracks."
+		]
 	}
 }
