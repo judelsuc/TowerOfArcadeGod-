@@ -42,11 +42,20 @@ static func god_name(rng: RandomNumberGenerator) -> String:
 	var n: String = GOD_SYL_A[rng.randi_range(0, GOD_SYL_A.size() - 1)] + GOD_SYL_B[rng.randi_range(0, GOD_SYL_B.size() - 1)] + GOD_SYL_C[rng.randi_range(0, GOD_SYL_C.size() - 1)]
 	return n.capitalize()
 
+static func _lang_idx() -> int:
+	return 1 if SaveSystem.lang == "en" else 0
+
+static func _pick(bilingual: String) -> String:
+	var parts := bilingual.split(" / ")
+	return parts[min(_lang_idx(), parts.size() - 1)]
+
 static func god_epithet(style_id: int) -> String:
 	_load()
 	var entry: Dictionary = _cache.get(str(style_id % StyleRegistry.FAMILIES.size()), _cache.get("default", {}))
 	var domain: String = entry.get("domain", "l'arcade / arcade")
-	return "dieu/déesse de %s / god of %s" % [domain, domain]
+	if SaveSystem.lang == "en":
+		return "god of %s" % domain.split(" / ")[min(1, domain.split(" / ").size() - 1)]
+	return "dieu/déesse de %s" % domain.split(" / ")[0]
 
 static func _load() -> void:
 	if not _cache.is_empty():
@@ -58,12 +67,16 @@ static func _load() -> void:
 static func get_lore(style_id: int) -> Array:
 	_load()
 	var entry: Dictionary = _cache.get(str(style_id % StyleRegistry.FAMILIES.size()), _cache.get("default", {}))
-	return entry.get("anecdotes", ["Épreuve du dieu de l'arcade. / Trial of the arcade god."])
+	var anecdotes: Array = entry.get("anecdotes", ["Épreuve du dieu de l'arcade. / Trial of the arcade god."])
+	var out: Array = []
+	for a in anecdotes:
+		out.append(_pick(a))
+	return out
 
 static func random_variant(rng: RandomNumberGenerator) -> String:
-	var template: String = VARIANTS[rng.randi_range(0, VARIANTS.size() - 1)]
-	return template % [rng.randi_range(1, 100), rng.randi_range(1, 100)]
+	var template: String = _pick(VARIANTS[rng.randi_range(0, VARIANTS.size() - 1)])
+	return template % rng.randi_range(1, 100)
 
 static func random_challenge(rng: RandomNumberGenerator, god: String) -> String:
-	var template: String = CHALLENGES[rng.randi_range(0, CHALLENGES.size() - 1)]
-	return template % [god, god]
+	var template: String = _pick(CHALLENGES[rng.randi_range(0, CHALLENGES.size() - 1)])
+	return template % god

@@ -23,7 +23,7 @@ func start(data: LevelData) -> void:
 	end_label.visible = false
 	life_label.visible = false
 	var palette: Dictionary = data.params.get("palette", {})
-	intro_label.text = "Étage %d/%d" % [data.floor, TowerManager.RUN_LENGTH]
+	intro_label.text = I18n.t("floor") % [data.floor, TowerManager.RUN_LENGTH]
 	god_label.text = "⚡ %s" % data.god_name
 	challenge_label.text = data.challenge
 	anecdote_label.text = data.anecdote
@@ -66,9 +66,7 @@ func _on_life_gained() -> void:
 	t.timeout.connect(func() -> void: life_label.visible = false)
 
 func _refresh_hud() -> void:
-	hud_label.text = "Étage %d/%d | Score %d | Vies %d | Record %d" % [
-		TowerManager.current_pick().floor, TowerManager.RUN_LENGTH,
-		GameManager.score, GameManager.lives, SaveSystem.best_score]
+	hud_label.text = "%s | %s" % [I18n.t("floor") % [TowerManager.current_pick().floor, TowerManager.RUN_LENGTH], I18n.t("hud") % [GameManager.score, GameManager.lives, SaveSystem.best_score]]
 
 func _on_won() -> void:
 	GameManager.add_score(100)
@@ -80,7 +78,7 @@ func _on_lost() -> void:
 	else:
 		over = true
 		GameManager.end_run()
-		end_label.text = "GAME OVER — Score : %d\nEntrée : nouvelle run" % GameManager.score
+		end_label.text = "%s\n%s" % [I18n.t("gameover") % GameManager.score, I18n.t("new_run")]
 		end_label.visible = true
 		var t := get_tree().create_timer(4.0)
 		t.timeout.connect(func() -> void:

@@ -6,16 +6,16 @@ extends Node2D
 func _ready() -> void:
 	UiTheme.apply(label)
 	UiTheme.apply(ladder_label)
-	label.text = "THE TEMPLE OF ARCADE GODS\n\nEntrée : commencer une run (100 étages)\nÉchap : quitter\n\nRecord : %d" % SaveSystem.best_score
+	label.text = "THE TEMPLE OF ARCADE GODS\n\n%s\n%s\n%s\n\n%s" % [I18n.t("play"), I18n.t("quit"), I18n.t("options"), I18n.t("record") % SaveSystem.best_score]
 	label.add_theme_color_override("font_color", Color("ffee00"))
 	ladder_label.add_theme_color_override("font_color", Color("00ffff"))
 	MusicManager.play_theme("day")
 	_refresh_ladder()
 
 func _refresh_ladder() -> void:
-	var lines := ["LADDER (local) :"]
+	var lines := [I18n.t("ladder_title")]
 	if SaveSystem.ladder.is_empty():
-		lines.append("aucune run enregistrée")
+		lines.append(I18n.t("ladder_empty"))
 	else:
 		for i in mini(5, SaveSystem.ladder.size()):
 			var e: Dictionary = SaveSystem.ladder[i]
@@ -26,5 +26,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ENTER:
 			LevelLoader.start_run(randi())
+		elif event.keycode == KEY_O:
+			LevelLoader.show_options()
 		elif event.keycode == KEY_ESCAPE:
 			get_tree().quit()

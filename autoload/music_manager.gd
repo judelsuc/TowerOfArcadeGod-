@@ -19,7 +19,7 @@ func play_theme(theme: String) -> void:
 	if stream:
 		stream.loop = true
 		player.stream = stream
-		player.volume_db = -14.0
+		player.volume_db = -14.0 if SaveSystem.music_on else -80.0
 		player.play()
 
 func stop_music() -> void:
