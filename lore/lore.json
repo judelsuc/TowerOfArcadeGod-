@@ -216,5 +216,12 @@
 		"anecdotes": [
 			"Spindizzy (1984, Ultimate Play the Game) : une toupie roule sur des dalles isométriques avec des trous. / Spindizzy (1984, Ultimate Play the Game): a spinning top rolls on isometric tiles with holes."
 		]
+	},
+	"24": {
+		"god": "Bille, dieu des billes / Marble, god of marbles",
+		"domain": "Marble Madness",
+		"anecdotes": [
+			"Marble Madness (1984, Atari) : une bille contre des billes noires tueuses dans des labyrinthes isométriques. / Marble Madness (1984, Atari): a marble against killer black marbles in isometric mazes."
+		]
 	}
 }
