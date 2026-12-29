@@ -400,5 +400,12 @@
 		"anecdotes": [
 			"Le pachinko japonais est né au XVIIe siècle (Korendo) avant de devenir le roi des salles de jeux. / Japanese pachinko was born in the 17th century (Korendo) before becoming the king of game halls."
 		]
+	},
+	"50": {
+		"god": "Rage, dieu de la rage / Rage, god of rampage",
+		"domain": "Rampage / destruction de ville",
+		"anecdotes": [
+			"Rampage (1986, Bally Midway) : trois monstres géants détruisent la ville et mangent les civils. / Rampage (1986, Bally Midway): three giant monsters destroy the city and eat civilians."
+		]
 	}
 }
