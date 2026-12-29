@@ -24,7 +24,7 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 5757
 	palette = data.params.get("palette", {})
-	time_left = data.params.get("tr_time", 60.0)
+	time_left = data.params.get("tn_time", 60.0)
 	walls.clear()
 	for i in COLS * ROWS:
 		walls.append(false)

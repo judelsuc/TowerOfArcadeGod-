@@ -22,8 +22,8 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 8282
 	palette = data.params.get("palette", {})
-	target = data.params.get("as_target", 12)
-	time_left = data.params.get("as_time", 100.0)
+	target = data.params.get("ast_target", 12)
+	time_left = data.params.get("ast_time", 100.0)
 	man = StickMan.new()
 	ship = {"pos": Vector2(PW / 2, PH / 2), "vel": Vector2(), "ang": -PI / 2}
 	asteroids.clear()

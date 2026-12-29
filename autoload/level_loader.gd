@@ -39,7 +39,8 @@ func show_options() -> void:
 func load_current_level() -> void:
 	if current_level:
 		current_level.queue_free()
-		var pick: Dictionary = TowerManager.current_pick()
+		current_level = null
+	var pick: Dictionary = TowerManager.current_pick()
 	var data := LevelGenerator.generate(pick.style_id, pick.seed, pick.floor)
 	MusicManager.play_theme(data.params.get("theme", "space"))
 	current_level = level_scene.instantiate()
