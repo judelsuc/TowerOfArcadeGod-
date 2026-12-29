@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -48,6 +48,7 @@ const SCENES := {
 	"outrun": "res://styles/outrun/outrun.tscn",
 	"contra": "res://styles/contra/contra.tscn",
 	"aliensyndrome": "res://styles/aliensyndrome/aliensyndrome.tscn",
+	"hangon": "res://styles/hangon/hangon.tscn",
 }
 
 static func family_of(style_id: int) -> String:
