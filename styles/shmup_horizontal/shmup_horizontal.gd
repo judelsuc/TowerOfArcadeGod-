@@ -44,7 +44,7 @@ func _physics_process(delta: float) -> void:
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
 		spawn_timer = level_data.params.get("spawn_interval", 1.0)
-		enemies.append({"pos": Vector2(970, rng.randf() * 500 + 40), "speed": level_data.params.get("enemy_speed", 100.0)})
+		enemies.append({"pos": Vector2(970, rng.randf() * 500 + 40), "speed": level_data.params.get("enemy_speed", 100.0), "variant": rng.randi_range(0, 2)})
 	for b in bullets:
 		b.x += 520.0 * delta
 	bullets = bullets.filter(func(b: Vector2) -> bool: return b.x < 980)
@@ -73,16 +73,12 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var palette: Dictionary = level_data.params.get("palette", {})
-	var player_col := Color(palette.get("player", "00ffff"))
-	var bullet_col := Color(palette.get("pellet", "ffff00"))
-	var enemy_arr: Array = palette.get("ghosts", [])
-	var enemy_col := Color(enemy_arr[0]) if enemy_arr.size() > 0 else Color.RED
 	var bg := Color(palette.get("background", "000008"))
 	draw_rect(Rect2(0, 0, 960, 540), bg)
-	draw_circle(player_pos, 12, player_col)
+	Sprites.draw_rotated(self, "res://assets/sprites/shmup/player.png", player_pos, PI / 2.0, 0.55)
 	for b in bullets:
-		draw_circle(b, 4, bullet_col)
+		Sprites.draw_rotated(self, "res://assets/sprites/shmup/laser_player.png", b, PI / 2.0, 0.5)
 	for e in enemies:
-		draw_rect(Rect2(e.pos - Vector2(12, 12), Vector2(24, 24)), enemy_col)
+		Sprites.draw_rotated(self, "res://assets/sprites/shmup/enemy_%d.png" % int(e.get("variant", 0)), e.pos, -PI / 2.0, 0.5)
 	draw_rect(Rect2(0, 0, 960, 32), Color(0, 0, 0, 0.4))
 	draw_string(ThemeDB.fallback_font, Vector2(700, 22), "%.0f s" % time_left, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)

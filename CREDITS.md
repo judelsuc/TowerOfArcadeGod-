@@ -29,3 +29,6 @@ same pack, tinted gold.
 
 Les sprites du centipède sont découpés depuis la planche LPC (tête gauche/droite,
 segments de corps avec deux frames de pattes alternées pour l'animation de marche).
+
+| `shmup/*.png` | Kenney (Space Shooter Redux) | https://opengameart.org/content/space-shooter-redux | CC0 |
+| `breakout/brick_*.png`, `breakout/ball.png` | imaginelabs (Breakout Tile Set Free) | https://opengameart.org/content/breakout-brick-breaker-tile-set-free | CC0 |
