@@ -470,5 +470,12 @@
 		"anecdotes": [
 			"Tank (1980) et Battlezone (1980, Atari) : les premiers combats de chars en arcade, vue subjective ou de dessus. / Tank (1980) and Battlezone (1980, Atari): the first arcade tank battles."
 		]
+	},
+	"60": {
+		"god": "Cosmo, dieu des planétoïdes / Cosmo, god of planetoids",
+		"domain": "Super Mario Galaxy 2D / gravité planétaire",
+		"anecdotes": [
+			"Super Mario Galaxy (2007, Nintendo) : Mario saute de planétoïde en planétoïde avec une gravité locale. / Super Mario Galaxy (2007, Nintendo): Mario jumps from planetoid to planetoid with local gravity."
+		]
 	}
 }
