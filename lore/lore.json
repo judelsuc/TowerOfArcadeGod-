@@ -680,5 +680,12 @@
 		"anecdotes": [
 			"Geometry Dash (2013, RobTop) : auto-runner où un seul appui fait sauter, niveaux calés sur la musique. / Geometry Dash (2013, RobTop): one-button auto-runner, levels synced to the music."
 		]
+	},
+	"90": {
+		"god": "Neptune, dieu de la pêche / Neptune, god of fishing",
+		"domain": "Pêche / lancer et mouliner",
+		"anecdotes": [
+			"La pêche arcade existe depuis les salles des années 70 ; le moulinet demande de garder la tension dans la zone verte. / Arcade fishing has existed since the 70s arcades; reeling means keeping tension in the green zone."
+		]
 	}
 }
