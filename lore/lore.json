@@ -729,5 +729,12 @@
 		"anecdotes": [
 			"Defender (Williams, 1980, Eugene Jarvis) : monde horizontal de 5 écrans avec mini-radar, des landers kidnappent les humains qu'il faut sauver en volant sous eux. / Defender (Williams, 1980, Eugene Jarvis): a 5-screen-wide horizontal world with a mini-radar; landers abduct humans you must rescue by flying beneath them."
 		]
+	},
+	"97": {
+		"god": "Faucon des cavernes, dieu du carburant / Hawk of the Caverns, god of fuel",
+		"domain": "Scramble / shmup en caverne",
+		"anecdotes": [
+			"Scramble (Konami, 1981) : le premier shmup a scrolling dans des cavernes, avec une jauge de carburant a remplir via des depots. / Scramble (Konami, 1981): the first cave-scrolling shmup, with a fuel gauge refilled at ground depots."
+		]
 	}
 }
