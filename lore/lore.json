@@ -575,5 +575,12 @@
 		"anecdotes": [
 			"Diablo (1996, Blizzard) : l'hack'n'slash fondateur, donjons sombres, loot en cascade et boss mémorables. / Diablo (1996, Blizzard): the foundational hack'n'slash with dark dungeons, loot showers and memorable bosses."
 		]
+	},
+	"75": {
+		"god": "Bastion, dieu des tours / Bastion, god of towers",
+		"domain": "Tower Defense / défense de chemin",
+		"anecdotes": [
+			"Les tower defense viennent des mods Warcraft III (2002) avant de devenir un genre à part entière. / Tower defense began as Warcraft III mods (2002) before becoming its own genre."
+		]
 	}
 }
