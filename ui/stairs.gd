@@ -11,6 +11,7 @@ const STEPS := 9
 func _ready() -> void:
 	floor = TowerManager.current_pick().floor
 	stick.pos = Vector2(120, 500)
+	stick.play("walk")
 
 func _process(delta: float) -> void:
 	t += delta
@@ -21,12 +22,11 @@ func _process(delta: float) -> void:
 	var x := 120.0 + i * 80.0 + frac * 80.0
 	var y := 500.0 - i * 44.0 - frac * 44.0
 	stick.pos = Vector2(x, y)
-	stick.set_pose(StickMan.WALK_A if int(t * 6.0) % 2 == 0 else StickMan.WALK_B)
 	stick.update(delta)
 	if not done and t >= DUR:
 		done = true
 		queue_free()
-		LevelLoader.load_current_level()
+		LevelLoader.show_interlude()
 	queue_redraw()
 
 func _draw() -> void:

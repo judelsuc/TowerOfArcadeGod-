@@ -19,6 +19,7 @@ const STRINGS := {
 		"back": "Échap : retour",
 		"on": "ON",
 		"off": "OFF",
+		"begin": "Entrée : commencer l'étage",
 	},
 	"en": {
 		"play": "Enter: start a run (100 floors)",
@@ -37,6 +38,7 @@ const STRINGS := {
 		"back": "Esc: back",
 		"on": "ON",
 		"off": "OFF",
+		"begin": "Enter: start the floor",
 	},
 }
 

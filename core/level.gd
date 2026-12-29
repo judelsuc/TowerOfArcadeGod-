@@ -33,10 +33,10 @@ func start(data: LevelData) -> void:
 	anecdote_label.add_theme_color_override("font_color", Color(palette.get("pellet", "ffffff")))
 	var ghosts_arr: Array = palette.get("ghosts", [])
 	hud_label.add_theme_color_override("font_color", Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color.GREEN)
-	intro_label.visible = true
-	god_label.visible = true
-	challenge_label.visible = true
-	anecdote_label.visible = true
+	intro_label.visible = false
+	god_label.visible = false
+	challenge_label.visible = false
+	anecdote_label.visible = false
 	_refresh_hud()
 	GameManager.stats_changed.connect(_refresh_hud)
 	GameManager.life_gained.connect(_on_life_gained)
@@ -46,12 +46,6 @@ func start(data: LevelData) -> void:
 	engine.setup(data)
 	engine.level_won.connect(_on_won)
 	engine.level_lost.connect(_on_lost)
-	var t := get_tree().create_timer(3.0)
-	t.timeout.connect(func() -> void:
-		intro_label.visible = false
-		god_label.visible = false
-		challenge_label.visible = false
-		anecdote_label.visible = false)
 
 func _exit_tree() -> void:
 	if GameManager.stats_changed.is_connected(_refresh_hud):
