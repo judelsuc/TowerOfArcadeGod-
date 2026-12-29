@@ -687,5 +687,12 @@
 		"anecdotes": [
 			"La pêche arcade existe depuis les salles des années 70 ; le moulinet demande de garder la tension dans la zone verte. / Arcade fishing has existed since the 70s arcades; reeling means keeping tension in the green zone."
 		]
+	},
+	"91": {
+		"god": "Poséidon, dieu des profondeurs / Poseidon, god of the deep",
+		"domain": "Plongée / harpon, trésors, requins, oxygène",
+		"anecdotes": [
+			"Les jeux de plongée arcade (Sea Wolf, 1978) : harpon, requins, oxygène limité. / Arcade diving games (Sea Wolf, 1978): harpoon, sharks, limited oxygen."
+		]
 	}
 }
