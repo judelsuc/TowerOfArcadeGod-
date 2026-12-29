@@ -743,5 +743,12 @@
 		"anecdotes": [
 			"Snow Bros (Taito, 1990) : deux freres poussent des boules de neige qui grossissent en emprisonnant les ennemis, puis les font exploser. / Snow Bros (Taito, 1990): two brothers push snowballs that grow while trapping enemies, then burst them."
 		]
+	},
+	"99": {
+		"god": "Taupe, dieu du sol creuse / Mole, god of the dug earth",
+		"domain": "Mr. Do! / taupier mangeur de cerises",
+		"anecdotes": [
+			"Mr. Do! (Universal, 1982) : un taupier creuse des tunnels dans la terre pour manger les cerises en evitant les monstres. / Mr. Do! (Universal, 1982): a mole digs tunnels through the dirt to eat cherries while avoiding monsters."
+		]
 	}
 }
