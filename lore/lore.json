@@ -456,5 +456,12 @@
 		"anecdotes": [
 			"Tron (1982, Disney) : les motos de lumière laissent un mur derrière elles, le dernier en vie gagne. / Tron (1982, Disney): light cycles leave a wall behind them; last one alive wins."
 		]
+	},
+	"58": {
+		"god": "Scolopendra, déesse du centipède / Scolopendra, goddess of the centipede",
+		"domain": "Centipede / champ de champignons",
+		"anecdotes": [
+			"Centipede (1981, Atari) : tirer sur le centipède le scinde en deux, laissant un champignon derrière chaque segment. / Centipede (1981, Atari): shooting the centipede splits it in two, leaving a mushroom behind each segment."
+		]
 	}
 }
