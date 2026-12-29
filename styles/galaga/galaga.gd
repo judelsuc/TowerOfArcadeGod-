@@ -73,7 +73,7 @@ func _update_enemies(delta: float) -> void:
 		e.t += delta
 		match e.state:
 			"enter":
-				e.y = lerp(e.y, e.hy, 1.0 - exp(-2.0 * delta))
+				e.y = lerpf(float(e.y), float(e.hy), 1.0 - exp(-2.0 * delta))
 				if abs(e.y - e.hy) < 4.0:
 					e.state = "formation"
 			"formation":

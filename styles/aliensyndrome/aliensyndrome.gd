@@ -88,7 +88,7 @@ func _physics_process(delta: float) -> void:
 		mv.y += 1
 	if mv.length() > 0:
 		p.dir = mv.normalized()
-		var np := p.pos + mv.normalized() * 240.0 * delta
+		var np = p.pos + mv.normalized() * 240.0 * delta
 		if _walkable(_cell_at(np)):
 			p.pos = np
 	if Input.is_action_pressed("ui_accept") and p.fire_cd <= 0.0:
@@ -124,8 +124,8 @@ func _update(delta: float) -> void:
 		a.cd -= delta
 		if a.cd <= 0.0:
 			a.cd = 0.5
-			var to := p.pos - a.pos
-			var step := to.normalized() * 60.0 * delta
+			var to = p.pos - a.pos
+			var step = to.normalized() * 60.0 * delta
 			if _walkable(_cell_at(a.pos + step)):
 				a.pos += step
 		if a.pos.distance_to(p.pos) < 24:

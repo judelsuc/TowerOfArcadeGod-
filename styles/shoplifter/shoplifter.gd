@@ -101,15 +101,15 @@ func _draw() -> void:
 	var player_col := Color(palette.get("player", "ffee00"))
 	draw_rect(Rect2(0, 0, PW, PH), Color(0.08, 0.08, 0.12))
 	for w in walls_top:
-		var x0 := w.x0 - cam
-		var x1 := w.x1 - cam
+		var x0 = w.x0 - cam
+		var x1 = w.x1 - cam
 		if x1 < 0 or x0 > PW:
 			continue
 		draw_rect(Rect2(x0, 0, x1 - x0, w.h), Color(0.25, 0.2, 0.3))
 		draw_rect(Rect2(x0, w.h - 4, x1 - x0, 4), wall_col)
 	for w in walls_bot:
-		var x0 := w.x0 - cam
-		var x1 := w.x1 - cam
+		var x0 = w.x0 - cam
+		var x1 = w.x1 - cam
 		if x1 < 0 or x0 > PW:
 			continue
 		draw_rect(Rect2(x0, PH - w.h, x1 - x0, w.h), Color(0.25, 0.2, 0.3))
@@ -117,10 +117,10 @@ func _draw() -> void:
 	for l in loot:
 		if l.taken:
 			continue
-		var lp := l.pos - Vector2(cam, 0)
+		var lp = l.pos - Vector2(cam, 0)
 		draw_rect(Rect2(lp.x - 9, lp.y - 7, 18, 14), Color("ffee66"))
 		draw_rect(Rect2(lp.x - 9, lp.y - 7, 18, 14), Color("cc9900"), false, 2.0)
-	var cp := copter.pos - Vector2(cam, 0)
+	var cp = copter.pos - Vector2(cam, 0)
 	draw_circle(cp + Vector2(0, 10), 12, Color(0, 0, 0, 0.4))
 	draw_rect(Rect2(cp.x - 18, cp.y - 6, 36, 14), Color("66aaff"))
 	draw_rect(Rect2(cp.x - 6, cp.y - 12, 12, 8), Color("aaddff"))

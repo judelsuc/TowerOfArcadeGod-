@@ -103,17 +103,17 @@ func _process(delta: float) -> void:
 	for pl in players:
 		var d: float = pl.pos.distance_to(ball.pos)
 		if d < 18:
-			var dir := (ball.pos - pl.pos).normalized()
+			var dir = (ball.pos - pl.pos).normalized()
 			ball.vel = dir * max(ball.vel.length(), 220.0)
 			ball.pos = pl.pos + dir * 18
 			if pl.team == 0 and Input.is_action_pressed("ui_select") and pl.cd <= 0:
 				pl.cd = 0.5
-				var toward_goal := (Vector2(PW / 2, FIELD.position.y) - ball.pos).normalized()
+				var toward_goal = (Vector2(PW / 2, FIELD.position.y) - ball.pos).normalized()
 				ball.vel = toward_goal * 520
 				pl.man.set_pose(StickMan.KICK)
 			elif pl.team == 1 and pl.cd <= 0:
 				pl.cd = 0.6
-				var toward_goal := (Vector2(PW / 2, FIELD.end.y) - ball.pos).normalized()
+				var toward_goal = (Vector2(PW / 2, FIELD.end.y) - ball.pos).normalized()
 				ball.vel = toward_goal * 460
 	if my_goals >= target:
 		finished = true
@@ -135,11 +135,11 @@ func _nearest(team: int) -> int:
 	return best
 
 func _ai_player(p: Dictionary, delta: float) -> void:
-	var target_pos := ball.pos + ball.vel * 0.4
+	var target_pos = ball.pos + ball.vel * 0.4
 	if p.pos.distance_to(ball.pos) > 60:
 		p.pos += (target_pos - p.pos).normalized() * 150 * delta
 	else:
-		var g := Vector2(PW / 2, FIELD.end.y) - p.pos
+		var g = Vector2(PW / 2, FIELD.end.y) - p.pos
 		p.pos += g.normalized() * 90 * delta
 
 func _reset_kickoff() -> void:
@@ -170,11 +170,11 @@ func _draw() -> void:
 	draw_rect(Rect2(rx, ry, rw, rh), Color(0, 0.2, 0, 0.8))
 	draw_rect(Rect2(rx, ry, rw, rh), Color("ffffff"), false, 1.5)
 	for pl in players:
-		var mx := rx + (pl.pos.x - FIELD.position.x) / FIELD.size.x * rw
-		var my := ry + (pl.pos.y - FIELD.position.y) / FIELD.size.y * rh
+		var mx = rx + (pl.pos.x - FIELD.position.x) / FIELD.size.x * rw
+		var my = ry + (pl.pos.y - FIELD.position.y) / FIELD.size.y * rh
 		draw_circle(Vector2(mx, my), 3, Color("ffee00") if pl.team == 0 else Color("ff5555"))
-	var bx := rx + (ball.pos.x - FIELD.position.x) / FIELD.size.x * rw
-	var by := ry + (ball.pos.y - FIELD.position.y) / FIELD.size.y * rh
+	var bx = rx + (ball.pos.x - FIELD.position.x) / FIELD.size.x * rw
+	var by = ry + (ball.pos.y - FIELD.position.y) / FIELD.size.y * rh
 	draw_circle(Vector2(bx, by), 4, Color("ffffff"))
 	var font := UiTheme.font()
 	draw_string(font, Vector2(16, 28), "Score: %d - %d (cible %d)   Temps: %d   Entree=changer joueur Shift=tir" % [my_goals, ai_goals, target, int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))

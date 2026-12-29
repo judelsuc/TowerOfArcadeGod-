@@ -77,7 +77,7 @@ func _bfs_next(from: Vector2i, to: Vector2i) -> Vector2i:
 		if cur == to:
 			break
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n := cur + d
+			var n = cur + d
 			if _open(n) and not prev.has(n):
 				prev[n] = cur
 				queue.append(n)

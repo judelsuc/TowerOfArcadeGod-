@@ -95,11 +95,11 @@ func _draw() -> void:
 	var skyline := Color("16283c")
 	for i in 30:
 		var bx := PW - fposmod(i * 173.0 + cam_x * 0.3, PW + 200) + 100
-		var bh := 120 + (i * 67.0) % 200
+		var bh = 120 + fposmod(i * 67.0, 200)
 		draw_rect(Rect2(bx, PH - bh, 90, bh), skyline)
 	var wall_col: Color = Color(palette.get("wall", "00ffff"))
 	for r in platforms:
-		var sx := r.position.x - cam_x
+		var sx = r.position.x - cam_x
 		if sx > PW + 50 or sx + r.size.x < -50:
 			continue
 		draw_rect(Rect2(sx, r.position.y, r.size.x, PH - r.position.y), Color("8a2a2a"))

@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		_end(false)
 		return
 	for f in foes:
-		var to := ball.pos - f.pos
+		var to = ball.pos - f.pos
 		if to.length() > 4.0:
 			f.vel = to.normalized() * FOE_SPEED
 		f.pos += f.vel * delta

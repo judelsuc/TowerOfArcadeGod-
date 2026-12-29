@@ -73,7 +73,7 @@ func _physics_process(delta: float) -> void:
 			b.remove = true
 		var pr := Rect2(paddle.x - paddle.w / 2, 480, paddle.w, 14)
 		if b.vel.y > 0 and Rect2(b.pos - Vector2(8, 8), Vector2(16, 16)).intersects(pr):
-			var rel := (b.pos.x - paddle.x) / (paddle.w / 2)
+			var rel = (b.pos.x - paddle.x) / (paddle.w / 2)
 			b.vel = Vector2(rel * 420, -abs(b.vel.y)).normalized() * ball_speed
 			b.pos.y = 472
 		for br in bricks:
@@ -122,8 +122,8 @@ func _physics_process(delta: float) -> void:
 func _bounce(b: Dictionary, r: Rect2) -> Vector2:
 	var v: Vector2 = b.vel
 	var ball_r := Rect2(b.pos - Vector2(8, 8), Vector2(16, 16))
-	var overlap_x := min(ball_r.end.x - r.position.x, r.end.x - ball_r.position.x)
-	var overlap_y := min(ball_r.end.y - r.position.y, r.end.y - ball_r.position.y)
+	var overlap_x = min(ball_r.end.x - r.position.x, r.end.x - ball_r.position.x)
+	var overlap_y = min(ball_r.end.y - r.position.y, r.end.y - ball_r.position.y)
 	if overlap_x < overlap_y:
 		v.x = -v.x
 	else:

@@ -117,9 +117,10 @@ func _process(delta: float) -> void:
 		var r := rng.randi_range(1, ROWS - 2)
 		if dirt[r * COLS + c] == 0:
 			enemies.append({"pos": Vector2((c + 0.5) * TILE, (r + 0.5) * TILE), "hp": 20, "t": rng.randf() * 2})
+	var d = Vector2.ZERO
 	for e in enemies:
 		e.t += delta
-		var d := man.pos - e.pos
+		d = man.pos - e.pos
 		if d.length() < 300:
 			e.pos += d.normalized() * 80 * delta
 		if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
@@ -130,12 +131,12 @@ func _process(delta: float) -> void:
 	if d.length() < 24 and invuln <= 0:
 		hp -= 10
 		invuln = 1.0
-			if hp <= 0:
-				finished = true
-				man.start_ragdoll(PH - 6, Vector2(0, -300))
-				man.update(0.5)
-				level_lost.emit()
-				return
+		if hp <= 0:
+			finished = true
+			man.start_ragdoll(PH - 6, Vector2(0, -300))
+			man.update(0.5)
+			level_lost.emit()
+			return
 	enemies = enemies.filter(func(e): return e.hp > 0)
 	if ore >= target:
 		finished = true

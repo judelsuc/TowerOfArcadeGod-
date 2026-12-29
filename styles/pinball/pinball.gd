@@ -39,7 +39,6 @@ func _add_wall(x1: float, y1: float, x2: float, y2: float, thick := 8.0) -> void
 	seg.a = Vector2(x1, y1)
 	seg.b = Vector2(x2, y2)
 	cs.shape = seg
-	cs.thickness = thick
 	sb.add_child(cs)
 	add_child(sb)
 	walls.append({"a": Vector2(x1, y1), "b": Vector2(x2, y2), "t": thick})
@@ -121,7 +120,7 @@ func _on_ball_entered(body: Node) -> void:
 	for b in bumpers:
 		if body == b.node:
 			for ball in balls:
-				var dir := (ball.global_position - b.pos).normalized()
+				var dir = (ball.global_position - b.pos).normalized()
 				ball.apply_central_impulse(dir * 500)
 			b.flash = 0.3
 			GameManager.add_score(100)

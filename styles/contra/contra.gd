@@ -126,7 +126,7 @@ func _update(delta: float) -> void:
 			e.pos.x -= 60.0 * delta
 			if e.cd <= 0.0 and abs(e.pos.x - p.pos.x) < 420:
 				e.cd = 1.4
-				var d := (p.pos - e.pos).normalized()
+				var d = (p.pos - e.pos).normalized()
 				ebullets.append({"pos": e.pos + Vector2(0, -20), "vel": d * 240})
 		else:
 			if e.cd <= 0.0:
@@ -173,7 +173,7 @@ func _draw() -> void:
 		draw_rect(r, Color(0.3, 0.35, 0.25))
 		draw_rect(r, wall_col, false, 2.0)
 	for pu in powerups:
-		var pp := pu.pos - Vector2(cam, 0)
+		var pp = pu.pos - Vector2(cam, 0)
 		draw_circle(pp, 12, Color("ff44ff"))
 		draw_string(ThemeDB.fallback_font, pp + Vector2(-4, 5), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	for b in bullets:
@@ -182,15 +182,15 @@ func _draw() -> void:
 		draw_circle(b.pos - Vector2(cam, 0), 4, Color("ff6666"))
 	for e in enemies:
 		if e.hp <= 0:
-			var ep := e.man.pos
+			var ep = e.man.pos
 			e.man.pos = Vector2(ep.x - cam, ep.y)
 			e.man.draw_on(self, enemy_col)
 			e.man.pos = ep
 		else:
-			var ep := e.pos - Vector2(cam, 0)
+			var ep = e.pos - Vector2(cam, 0)
 			e.man.pos = Vector2(ep.x, ep.y - 30)
 			e.man.draw_on(self, enemy_col)
-	var pp := p.pos - Vector2(cam, 0)
+	var pp = p.pos - Vector2(cam, 0)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.pos = Vector2(pp.x, pp.y - 30)
 	man.draw_on(self, player_col)

@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 		if e.trapped:
 			continue
 		e.t += delta
-		var ep := e.pos + Vector2(e.dir * 60 * delta, 0)
+		var ep = e.pos + Vector2(e.dir * 60 * delta, 0)
 		if ep.x < 40 or ep.x > PW - 40 or not _rects_solid(Vector2(ep.x, ep.y + 36)):
 			e.dir *= -1
 		else:

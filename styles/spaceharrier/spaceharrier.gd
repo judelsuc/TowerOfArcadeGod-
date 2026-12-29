@@ -153,11 +153,11 @@ func _draw() -> void:
 		draw_line(p, p2, Color(1, 1, 1, 0.08 * (1.0 - z) + 0.02), 2.0)
 	for o in obstacles:
 		var p := _project(o.x, o.z)
-		var s := (1.0 - o.z) * 40 + 10
+		var s = (1.0 - o.z) * 40 + 10
 		draw_circle(p, s, Color(0.4, 0.35, 0.3))
 	for e in enemies:
 		var p := _project(e.x, e.z)
-		var s := (1.0 - e.z) * 26 + 8
+		var s = (1.0 - e.z) * 26 + 8
 		draw_circle(p, s, Color("cc4444"))
 		draw_circle(p, s * 0.5, Color("ff8888"))
 	for b in bullets:

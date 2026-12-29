@@ -23,7 +23,7 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 5555
 	palette = data.params.get("palette", {})
 	time_left = data.params.get("cm_time", 60.0)
-	var count := data.params.get("cm_steps", 8)
+	var count = data.params.get("cm_steps", 8)
 	steps.clear()
 	var kinds := ["cut", "stir", "fry", "serve", "chop", "mix"]
 	for i in count:

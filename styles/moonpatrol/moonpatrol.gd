@@ -143,16 +143,16 @@ func _draw() -> void:
 		var gy2 := ground_y(x + 20)
 		draw_line(Vector2(sx, gy), Vector2(sx + 20, gy2), Color(0.35, 0.32, 0.4), 8.0)
 	for r in rocks:
-		var sx := r.x - cam
+		var sx = r.x - cam
 		draw_circle(Vector2(sx, r.y - 6), 10, Color(0.45, 0.4, 0.45))
 	for e in enemies:
-		var sx := e.x - cam
+		var sx = e.x - cam
 		draw_circle(Vector2(sx, e.y), 14, Color("cc4444"))
 		draw_rect(Rect2(sx - 6, e.y - 22, 12, 8), Color("cc4444"))
 	for b in bullets:
 		draw_circle(Vector2(b.x - cam, b.y), 4, Color("ffee66") if not b.get("enemy", false) else Color("ff6666"))
-	var bx := buggy.x - cam
-	var by := buggy.y
+	var bx = buggy.x - cam
+	var by = buggy.y
 	draw_rect(Rect2(bx - 20, by - 14, 40, 14), Color("88cc44"))
 	draw_rect(Rect2(bx - 6, by - 22, 14, 10), Color("aaee66"))
 	draw_line(Vector2(bx, by - 22), Vector2(bx + 24, by - 30), Color("cccccc"), 3.0)

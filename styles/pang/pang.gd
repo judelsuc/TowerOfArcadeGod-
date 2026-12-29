@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	var keep: Array = []
 	for s in shots:
 		s.pos += s.vel * delta
-		var dead := s.pos.y < CEIL - 10
+		var dead = s.pos.y < CEIL - 10
 		for b in balls:
 			if b.pos.distance_to(s.pos) < b.r + 4:
 				dead = true

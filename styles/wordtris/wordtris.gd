@@ -133,8 +133,8 @@ func _find_words() -> Array:
 			if grid[r][c] == "":
 				continue
 			for d in DIRS:
-				var pr := r - d.y
-				var pc := c - d.x
+				var pr = r - d.y
+				var pc = c - d.x
 				if pr >= 0 and pr < ROWS and pc >= 0 and pc < COLS and grid[pr][pc] != "":
 					continue
 				var run := ""

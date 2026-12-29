@@ -6,7 +6,7 @@ var finished := false
 
 const PW := 960.0
 const PH := 540.0
-const WORDS := ["arbre", "plage", "route", "fleur", "glace", "route", "piano", "livre", "mouse", "tigre", "chien", "fruit", "vert", "noir", "blanc", "table", " chaise".strip_edges(), "mur", "porte", "lune", "soleil".slice(0, 5), "eau", "feu", "main", "pied", "oeil", "nez", "bras", "jambe".slice(0, 5)]
+const WORDS := ["arbre", "plage", "route", "fleur", "glace", "route", "piano", "livre", "mouse", "tigre", "chien", "fruit", "vert", "noir", "blanc", "table", "chaise", "mur", "porte", "lune", "solei", "eau", "feu", "main", "pied", "oeil", "nez", "bras", "jambe"]
 const ROWS := 6
 const COLS := 5
 
@@ -40,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if finished:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var k := event.keycode
+		var k = event.keycode
 		if k == KEY_BACKSPACE and cur.length() > 0:
 			cur = cur.substr(0, cur.length() - 1)
 		elif k == KEY_ENTER:
@@ -102,7 +102,7 @@ func _draw() -> void:
 			elif state[r][c] == 2:
 				col = Color("538d4e")
 			draw_rect(Rect2(x, y, cw, ch), col)
-			var ch2 := cur[c] if r == row and c < cur.length() else (grid[r][c] if grid[r][c] != "" else "")
+			var ch2 = cur[c] if r == row and c < cur.length() else (grid[r][c] if grid[r][c] != "" else "")
 			if ch2 != "":
 				draw_string(UiTheme.font(), Vector2(x + cw / 2 - 10, y + ch / 2 + 10), ch2, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ffffff"))
 	var font := UiTheme.font()

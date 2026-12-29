@@ -79,7 +79,7 @@ func _ai_step() -> void:
 	for d in options:
 		if d == -e_dir:
 			continue
-		var np := e_pos + d
+		var np = e_pos + d
 		if _hit(np):
 			continue
 		var score := float(_free_space(np))

@@ -160,9 +160,6 @@ func _click(pos: Vector2) -> void:
 			if floaters_left > 0:
 				best.ability = "floater"
 				floaters_left -= 1
-		elif floaters_left > 0:
-			best.ability = "floater"
-			floaters_left -= 1
 		"floater":
 			if blockers_left > 0:
 				best.ability = "blocker"
@@ -178,7 +175,7 @@ func _draw() -> void:
 	for c in COLS:
 		for r in ROWS:
 			if solid[r * COLS + c]:
-				var top := r > 0 and not solid[(r - 1) * COLS + c]
+				var top = r > 0 and not solid[(r - 1) * COLS + c]
 				draw_rect(Rect2(c * CELL, r * CELL, CELL, CELL), grass if top else dirt)
 	var door_col: Color = Color(palette.get("player", "ffee00"))
 	draw_rect(Rect2(PW - 40, 20 * CELL - 60, 40, 60), Color(0.1, 0.4, 0.15))

@@ -114,8 +114,8 @@ func _neighbors(r: int, c: int) -> Array:
 	var res: Array = []
 	var offs := [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1]] if r % 2 == 0 else [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, 1], [1, 0]]
 	for o in offs:
-		var nr := r + o[0]
-		var nc := c + o[1]
+		var nr = r + o[0]
+		var nc = c + o[1]
 		if nr >= 0 and nr < ROWS and nc >= 0 and nc < COLS:
 			res.append([nr, nc])
 	return res
@@ -178,7 +178,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if finished or not flying.is_empty():
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var dir := (event.position - SHOOTER).normalized()
+		var dir = (event.position - SHOOTER).normalized()
 		if dir.y > -0.2:
 			dir.y = -0.2
 			dir = dir.normalized()

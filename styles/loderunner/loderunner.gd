@@ -144,7 +144,7 @@ func _physics_process(delta: float) -> void:
 func _step_actor(a: Dictionary, dir: Vector2i) -> bool:
 	if a.moving:
 		return false
-	var nc := a.cell + dir
+	var nc = a.cell + dir
 	if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
 		return false
 	var t: int = tiles[nc.y][nc.x]
@@ -188,7 +188,7 @@ func _step_player(delta: float) -> void:
 	if dir != Vector2i.ZERO:
 		_step_actor(player, dir)
 	else:
-		var below := player.cell + Vector2i(0, 1)
+		var below = player.cell + Vector2i(0, 1)
 		var cur_t: int = tiles[player.cell.y][player.cell.x]
 		if cur_t != T_LADDER and cur_t != T_BAR and below.y < rows and _enterable(tiles[below.y][below.x]):
 			_step_actor(player, Vector2i(0, 1))
@@ -198,7 +198,7 @@ func _step_player(delta: float) -> void:
 		_dig(Vector2i(-1, 1))
 
 func _dig(d: Vector2i) -> void:
-	var hc := player.cell + d
+	var hc = player.cell + d
 	if hc.x <= 0 or hc.x >= cols - 1 or hc.y <= 0 or hc.y >= rows - 1:
 		return
 	if tiles[hc.y][hc.x] == T_BRICK and not holes.has(hc):
@@ -239,9 +239,9 @@ func _step_enemy(e: Dictionary, delta: float) -> void:
 		e.path = _bfs(e.cell, player.cell)
 	if not e.path.is_empty():
 		var next: Vector2i = e.path[0]
-		var dir := next - e.cell
+		var dir = next - e.cell
 		if not _step_actor(e, dir):
-			var below := e.cell + Vector2i(0, 1)
+			var below = e.cell + Vector2i(0, 1)
 			var cur_t: int = tiles[e.cell.y][e.cell.x]
 			if cur_t != T_LADDER and cur_t != T_BAR and below.y < rows and _enterable(tiles[below.y][below.x]):
 				_step_actor(e, Vector2i(0, 1))
@@ -254,7 +254,7 @@ func _bfs(from: Vector2i, to: Vector2i) -> Array:
 		if cur == to:
 			break
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var nc := cur + d
+			var nc = cur + d
 			if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows or prev.has(nc):
 				continue
 			var t: int = tiles[nc.y][nc.x]
@@ -321,7 +321,7 @@ func _draw() -> void:
 				T_HOLE:
 					draw_rect(Rect2(p + Vector2(2, cell - 8), Vector2(cell - 4, 6)), Color(0.08, 0.05, 0.04))
 	for e in enemies:
-		var ep := e.px
+		var ep = e.px
 		draw_circle(ep + Vector2(0, 12), 12, Color(0, 0, 0, 0.35))
 		e.man.draw_on(self, enemy_col)
 	draw_circle(player.px + Vector2(0, 12), 12, Color(0, 0, 0, 0.35))

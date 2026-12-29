@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 		level_lost.emit()
 		return
 	var pl: Dictionary = _nearest_planet(man.pos)
-	var up := (man.pos - pl.pos).normalized()
+	var up = (man.pos - pl.pos).normalized()
 	var right := Vector2(-up.y, up.x)
 	var x := 0
 	if Input.is_action_pressed("ui_left"):
@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 	var on := false
 	var np := man.pos + vel * delta
 	var pl2: Dictionary = _nearest_planet(np)
-	var surf := pl2.pos + (np - pl2.pos).normalized() * (pl2.r + 32)
+	var surf = pl2.pos + (np - pl2.pos).normalized() * (pl2.r + 32)
 	if np.distance_to(pl2.pos) <= pl2.r + 32:
 		np = surf
 		vel = vel - (np - pl2.pos).normalized() * vel.dot((np - pl2.pos).normalized())
@@ -105,8 +105,8 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	var font := UiTheme.font()
 	for i in 120:
-		var sx := (i * 137.5 + 40) % PW
-		var sy := (i * 89.3 + 20) % PH
+		var sx = fposmod(i * 137.5 + 40, PW)
+		var sy = fposmod(i * 89.3 + 20, PH)
 		draw_circle(Vector2(sx, sy), 1.2, Color("8888aa"))
 	for pl in planets:
 		draw_circle(pl.pos, pl.r, Color("2a4a6a"))

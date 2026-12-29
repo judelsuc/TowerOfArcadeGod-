@@ -166,7 +166,7 @@ func _draw() -> void:
 		var gm: StickMan = g.man
 		var cone := PackedVector2Array([gm.pos])
 		for i in 13:
-			var a := g.dir - 0.55 + i * 1.1 / 12
+			var a = g.dir - 0.55 + i * 1.1 / 12
 			cone.append(gm.pos + Vector2(cos(a), sin(a)) * 240)
 		draw_colored_polygon(cone, Color(1, 0.8, 0.2, 0.12 if g.alert <= 0 else 0.35))
 		gm.draw_on(self, Color("ff5555"), 3.0)

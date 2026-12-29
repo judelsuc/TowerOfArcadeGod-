@@ -41,8 +41,8 @@ func setup(data: LevelData) -> void:
 func _path_pos(d: float) -> Vector2:
 	var acc := 0.0
 	for i in range(1, path.size()):
-		var seg := (path[i] - path[i - 1])
-		var len := seg.length()
+		var seg = (path[i] - path[i - 1])
+		var len = seg.length()
 		if acc + len >= d:
 			return path[i - 1] + seg.normalized() * (d - acc)
 		acc += len
@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 		t.cd -= delta
 		if t.cd <= 0:
 			var best: Dictionary = {}
-			var bd := t.range
+			var bd = t.range
 			for e in enemies:
 				var d: float = e.pos.distance_to(t.pos)
 				if d < bd:
@@ -95,7 +95,7 @@ func _process(delta: float) -> void:
 		var tgt: Dictionary = b.target
 		if tgt.hp <= 0 or not enemies.has(tgt):
 			continue
-		var d := tgt.pos - b.pos
+		var d = tgt.pos - b.pos
 		if d.length() < 12:
 			tgt.hp -= b.dmg
 			if tgt.hp <= 0:

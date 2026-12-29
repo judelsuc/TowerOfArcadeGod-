@@ -132,9 +132,9 @@ func _process(delta: float) -> void:
 	loots = loots.filter(func(l): return not l.get("dead", false))
 	for m in monsters:
 		m.t += delta
-		var d := man.pos - m.pos
+		var d = man.pos - m.pos
 		if d.length() < 320:
-			var np := m.pos + d.normalized() * m.speed * delta
+			var np = m.pos + d.normalized() * m.speed * delta
 			if not _w(int(np.x / TILE), int(np.y / TILE)):
 				m.pos = np
 		if d.length() < 26:

@@ -101,8 +101,8 @@ func _process(delta: float) -> void:
 		elif e.cd <= 0:
 			e.cd = 1.2
 			e.patrol = rng.randi_range(0, 3)
-		var pd := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][e.patrol]
-		var np := em.pos + pd * 60 * delta
+		var pd = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][e.patrol]
+		var np = em.pos + pd * 60 * delta
 		if _w(int(np.x / TILE), int(np.y / TILE)):
 			e.patrol = rng.randi_range(0, 3)
 		else:

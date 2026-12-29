@@ -91,7 +91,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_down"):
 		mv.y += 1
 	if mv.length() > 0:
-		var np := p.pos + mv.normalized() * 230.0 * delta
+		var np = p.pos + mv.normalized() * 230.0 * delta
 		if _walkable(_cell_at(np)):
 			p.pos = np
 	if Input.is_action_pressed("ui_accept") and p.fire_cd <= 0.0:
@@ -138,8 +138,8 @@ func _update_monsters(delta: float) -> void:
 		m.cd -= delta
 		if m.cd <= 0.0:
 			m.cd = 0.45
-			var to := p.pos - m.pos
-			var step := to.normalized() * 55.0 * delta
+			var to = p.pos - m.pos
+			var step = to.normalized() * 55.0 * delta
 			if _walkable(_cell_at(m.pos + step)):
 				m.pos += step
 		if m.pos.distance_to(p.pos) < 24:

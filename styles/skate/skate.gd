@@ -60,7 +60,7 @@ func _generate_course(n: int) -> void:
 			var w := 130.0 + rng.randf() * 110.0
 			var h := 70.0 + rng.randf() * 90.0
 			var up := rng.randf() < 0.5
-			var y2 := clamp(y + (h if up else -h), 300.0, GROUND_BASE)
+			var y2 = clamp(y + (h if up else -h), 300.0, GROUND_BASE)
 			segments.append({"x0": x, "x1": x + w, "y0": y, "y1": y2, "kind": "ramp"})
 			x += w
 			y = y2
@@ -71,7 +71,7 @@ func _generate_course(n: int) -> void:
 		elif roll < 0.65:
 			var hw := 150.0 + rng.randf() * 100.0
 			var depth := 60.0 + rng.randf() * 50.0
-			var yb := clamp(y + depth, 320.0, GROUND_BASE)
+			var yb = clamp(y + depth, 320.0, GROUND_BASE)
 			var qw := 90.0 + rng.randf() * 60.0
 			segments.append({"x0": x, "x1": x + qw, "y0": y, "y1": yb, "kind": "ramp"})
 			segments.append({"x0": x + qw, "x1": x + qw + (hw - 2 * qw), "y0": yb, "y1": yb, "kind": "flat"})
@@ -94,7 +94,7 @@ func ground_y(x: float) -> float:
 		if x >= s.x0 and x < s.x1:
 			if s.kind == "gap":
 				return -1.0
-			var t := (x - s.x0) / max(1.0, s.x1 - s.x0)
+			var t = (x - s.x0) / max(1.0, s.x1 - s.x0)
 			return lerp(s.y0, s.y1, t)
 	return GROUND_BASE
 
@@ -263,10 +263,10 @@ func _draw() -> void:
 	var ghosts_arr: Array = palette.get("ghosts", [])
 	var ramp_col := Color(ghosts_arr[2]) if ghosts_arr.size() > 2 else Color("8899ff")
 	draw_rect(Rect2(0, 0, PW, PH), bg)
-	var cam := clamp(px - 300.0, 0.0, course_end - PW + 400.0)
+	var cam = clamp(px - 300.0, 0.0, course_end - PW + 400.0)
 	for s in segments:
-		var x0 := s.x0 - cam
-		var x1 := s.x1 - cam
+		var x0 = s.x0 - cam
+		var x1 = s.x1 - cam
 		if x1 < -50 or x0 > PW + 50:
 			continue
 		if s.kind == "gap":
@@ -277,14 +277,14 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(x0, s.y0), Vector2(x1, s.y1), Vector2(x1, PH), Vector2(x0, PH)]), col)
 			draw_line(Vector2(x0, s.y0), Vector2(x1, s.y1), wall_col, 4.0)
 	for r in rails:
-		var rx0 := r.x0 - cam
-		var rx1 := r.x1 - cam
+		var rx0 = r.x0 - cam
+		var rx1 = r.x1 - cam
 		if rx1 < -50 or rx0 > PW + 50:
 			continue
 		draw_line(Vector2(rx0, r.y), Vector2(rx1, r.y), Color("dddddd"), 5.0)
 		for rx in range(int(rx0) + 10, int(rx1), 40):
 			draw_line(Vector2(rx, r.y), Vector2(rx, r.y + 46), Color("999999"), 3.0)
-	var fx := course_end - cam
+	var fx = course_end - cam
 	if fx < PW + 60:
 		draw_rect(Rect2(fx, ground_y(course_end) - 120, 8, 120), pellet_col)
 		for i in 6:
@@ -296,15 +296,15 @@ func _draw() -> void:
 	if gy < 0.0:
 		gy = PH - 10.0
 	draw_circle(Vector2(px - cam, gy + 6), 16, Color(0, 0, 0, 0.35))
-	var bx := px - cam
+	var bx = px - cam
 	var by := py - 4.0
 	var board_pts := PackedVector2Array()
 	for i in 8:
 		var a := board_rot + i * TAU / 8.0
 		board_pts.append(Vector2(bx + cos(a) * 26, by + sin(a) * 5))
 	draw_colored_polygon(board_pts, player_col)
-	draw_circle(Vector2(bx - 14, by + 6).rotated(board_rot, Vector2(bx, by)), 5, Color(0.1, 0.1, 0.1))
-	draw_circle(Vector2(bx + 14, by + 6).rotated(board_rot, Vector2(bx, by)), 5, Color(0.1, 0.1, 0.1))
+	draw_circle(Vector2(bx, by) + Vector2(-14, 6).rotated(board_rot), 5, Color(0.1, 0.1, 0.1))
+	draw_circle(Vector2(bx, by) + Vector2(14, 6).rotated(board_rot), 5, Color(0.1, 0.1, 0.1))
 	var saved_pos := man.pos
 	man.pos = Vector2(px - cam, py - 46)
 	man.draw_on(self, player_col)

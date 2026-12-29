@@ -112,18 +112,18 @@ func _draw() -> void:
 	var bg: Color = Color(palette.get("bg", "050510"))
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	for i in 70:
-		draw_circle(Vector2((i * 113.7) % PW, (i * 67.9) % PH), 1.2, Color("556688"))
+		draw_circle(Vector2(fposmod(i * 113.7, PW), fposmod(i * 67.9, PH)), 1.2, Color("556688"))
 	for a in asteroids:
 		var pts := PackedVector2Array()
 		for i in 9:
-			var an := a.rot + i * TAU / 9
-			var rr := a.r * (0.7 + 0.3 * sin(i * 2.7 + a.rot * 3))
+			var an = a.rot + i * TAU / 9
+			var rr = a.r * (0.7 + 0.3 * sin(i * 2.7 + a.rot * 3))
 			pts.append(a.pos + Vector2(cos(an), sin(an)) * rr)
 		draw_polyline(pts + PackedVector2Array([pts[0]]), Color("aaaaaa"), 2.0)
 	for b in bullets:
 		draw_circle(b.pos, 3, Color("ffee00"))
 	var f := Vector2(cos(ship.ang), sin(ship.ang))
-	var s := ship.pos
+	var s = ship.pos
 	draw_line(s + f * 18, s + Vector2(-f.y, f.x) * 10, Color(palette.get("player", "ffee00")), 3.0)
 	draw_line(s + f * 18, s - Vector2(-f.y, f.x) * 10, Color(palette.get("player", "ffee00")), 3.0)
 	draw_line(s - Vector2(-f.y, f.x) * 10, s - f * 12, Color(palette.get("player", "ffee00")), 3.0)

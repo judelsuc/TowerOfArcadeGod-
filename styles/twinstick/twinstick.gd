@@ -90,7 +90,7 @@ func _handle_player(delta: float) -> void:
 	if mv.length() > 0.0:
 		mv = mv.normalized()
 		player.facing = mv.angle()
-		var np := player.pos + mv * 220.0 * delta
+		var np = player.pos + mv * 220.0 * delta
 		if not _hit_obstacle(np):
 			player.pos = np
 		man.set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 90) % 2 == 0 else StickMan.WALK_B)
@@ -112,10 +112,10 @@ func _hit_obstacle(p: Vector2) -> bool:
 func _update_enemies(delta: float) -> void:
 	for e in enemies:
 		e.fire_cd -= delta
-		var to_p := player.pos - e.pos
-		var dist := to_p.length()
+		var to_p = player.pos - e.pos
+		var dist = to_p.length()
 		if dist > 160.0:
-			var np := e.pos + to_p.normalized() * e.speed * delta
+			var np = e.pos + to_p.normalized() * e.speed * delta
 			if not _hit_obstacle(np):
 				e.pos = np
 		e.man.pos = e.pos + Vector2(0, 12)

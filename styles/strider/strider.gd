@@ -134,16 +134,16 @@ func _draw() -> void:
 		draw_rect(Rect2(fx, 330, 6, 140), pellet_col)
 	for g in guards:
 		if g.hp <= 0 and g.man.ragdoll:
-			var gp := g.man.pos
+			var gp = g.man.pos
 			g.man.pos = Vector2(gp.x - cam, gp.y)
 			g.man.draw_on(self, guard_col)
 			g.man.pos = gp
 		elif g.hp > 0:
-			var gp := g.pos - Vector2(cam, 0)
+			var gp = g.pos - Vector2(cam, 0)
 			draw_circle(gp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 			g.man.pos = Vector2(gp.x, gp.y - 30)
 			g.man.draw_on(self, guard_col)
-	var pp := p.pos - Vector2(cam, 0)
+	var pp = p.pos - Vector2(cam, 0)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.pos = Vector2(pp.x, pp.y - 30)
 	man.draw_on(self, player_col)

@@ -197,7 +197,7 @@ func _draw() -> void:
 	draw_line(Vector2(0, FLOOR), Vector2(PW, FLOOR), Color(palette.get("player", "ffee00")), 2.0)
 	var font := UiTheme.font()
 	for egg in eggs:
-		draw_ellipse(egg["pos"], 7.0, 9.0, Color("ffeecc"))
+		draw_oval(egg["pos"], 7.0, 9.0, Color("ffeecc"))
 	for e in enemies:
 		_draw_bird(e["pos"], 1 if e["vel"].x >= 0 else -1, Color(palette.get("block", "ff5555")), sin(e["wob"] * 4.0))
 		e["stick"].draw_on(self, Color("ffffff"), 2.5)
@@ -215,7 +215,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(16, 52), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
 	draw_string(font, Vector2(PW - 330, PH - 12), "G/D voler  Echap = battre des ailes  lance auto", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
 
-func draw_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
+func draw_oval(center: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for i in 16:
 		var a := TAU * i / 16.0

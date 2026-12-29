@@ -55,7 +55,7 @@ func _collides(shape: Array, px: int, py: int) -> bool:
 		for c in shape[r].size():
 			if shape[r][c] == 0:
 				continue
-			var gx := px + c
+			var gx = px + c
 			var gy := py + r
 			if gx < 0 or gx >= cols or gy >= rows:
 				return true
@@ -117,7 +117,7 @@ func _lock() -> void:
 	for r in piece.shape.size():
 		for c in piece.shape[r].size():
 			if piece.shape[r][c] == 1:
-				var gy := piece.y + r
+				var gy = piece.y + r
 				if gy < 0:
 					_end(false)
 					return
@@ -142,7 +142,7 @@ func _clear_lines() -> void:
 			grid.insert(0, row)
 	if cleared > 0:
 		lines += cleared
-		var pts := [0, 40, 100, 300, 1200][cleared]
+		var pts = [0, 40, 100, 300, 1200][cleared]
 		score += pts
 		GameManager.add_score(pts)
 
