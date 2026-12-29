@@ -519,5 +519,12 @@
 		"anecdotes": [
 			"Frogger (1981, Konami) : traverser la route et la rivière sans se faire écraser. / Frogger (1981, Konami): cross the road and the river without getting run over."
 		]
+	},
+	"67": {
+		"god": "Juggler, dieu du jonglage / Juggler, god of juggling",
+		"domain": "Jonglage / balles en l'air",
+		"anecdotes": [
+			"Le jonglage existe depuis l'Égypte antique ; les recordmen tiennent 10+ balles en l'air. / Juggling dates back to ancient Egypt; record holders keep 10+ balls in the air."
+		]
 	}
 }
