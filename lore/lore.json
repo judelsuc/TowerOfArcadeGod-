@@ -344,5 +344,12 @@
 		"anecdotes": [
 			"Cairn (2018, The Game Bakers) : gravir une montagne en gérant son endurance, saute entre les prises. / Cairn (2018, The Game Bakers): climb a mountain managing stamina, jumping between holds."
 		]
+	},
+	"42": {
+		"god": "Ferrari, dieu des bolides / Ferrari, god of speed",
+		"domain": "Out Run / course pseudo-3D",
+		"anecdotes": [
+			"Out Run (1986, Sega) : pseudo-3D, virages, trafic, et la Ferrari Testarossa blanche. / Out Run (1986, Sega): pseudo-3D, curves, traffic, and the white Testarossa."
+		]
 	}
 }
