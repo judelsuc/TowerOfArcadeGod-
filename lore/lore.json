@@ -533,5 +533,12 @@
 		"anecdotes": [
 			"Kick Off (1989, Anco) : le jeu de foot arcade où l'on ajuste la visée avant de tirer. / Kick Off (1989, Anco): the arcade football game where you adjust aim before shooting."
 		]
+	},
+	"69": {
+		"god": "Vader, seigneur de l'espace / Vader, lord of space",
+		"domain": "Star Raiders / défense de la base",
+		"anecdotes": [
+			"Star Raiders (1979, Atari) : défendre sa base contre des vagues de vaisseaux ennemis. / Star Raiders (1979, Atari): defend your base against waves of enemy ships."
+		]
 	}
 }
