@@ -111,7 +111,7 @@ func _physics_process(delta: float) -> void:
 	bullets = bullets.filter(func(b: Dictionary) -> bool: return not _blocked(b.pos, 4))
 	enemy_bullets = enemy_bullets.filter(func(b: Dictionary) -> bool: return not _blocked(b.pos, 4))
 	for e in enemies:
-		var to_player := (player.pos - e.pos)
+		var to_player = (player.pos - e.pos)
 		if to_player.length() > 60:
 			var np: Vector2 = e.pos + to_player.normalized() * 70.0 * delta
 			if not _blocked(np, 14):
@@ -155,7 +155,7 @@ func _draw() -> void:
 				draw_rect(Rect2(x * TS, y * TS, TS, TS), wall_col)
 	for e in enemies:
 		draw_circle(e.pos, 14, enemy_col)
-		var d := (player.pos - e.pos).normalized()
+		var d = (player.pos - e.pos).normalized()
 		draw_line(e.pos, e.pos + d * 22, Color(0.2, 0.2, 0.2), 5.0)
 	draw_circle(player.pos, 14, player_col)
 	var gd := Vector2.RIGHT

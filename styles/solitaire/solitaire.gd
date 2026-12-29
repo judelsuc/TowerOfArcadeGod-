@@ -154,7 +154,7 @@ func _draw_card(p: Vector2, card: Dictionary, face_up: bool) -> void:
 	if face_up:
 		draw_rect(Rect2(p, Vector2(CW, CH)), Color(0.95, 0.93, 0.85))
 		draw_rect(Rect2(p, Vector2(CW, CH)), Color(0.2, 0.2, 0.25), false, 2.0)
-		var red := card.s == 1 or card.s == 2
+		var red = card.s == 1 or card.s == 2
 		var col := Color("cc2222") if red else Color("222228")
 		draw_string(ThemeDB.fallback_font, p + Vector2(5, 18), RANKS[card.r], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col)
 		draw_string(ThemeDB.fallback_font, p + Vector2(5, 36), SUITS[card.s], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)

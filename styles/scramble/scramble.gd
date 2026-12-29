@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 		if rk["state"] == 0 and rk["pos"].x < wx_ship + 420.0:
 			rk["state"] = 1
 		if rk["state"] == 1:
-			var to := Vector2(wx_ship, sy) - rk["pos"]
+			var to = Vector2(wx_ship, sy) - rk["pos"]
 			rk["vel"] = to.normalized() * 240.0
 			rk["pos"] += rk["vel"] * delta
 			if invuln <= 0.0 and rk["pos"].distance_to(Vector2(wx_ship, sy)) < 22.0:
@@ -196,7 +196,7 @@ func _draw() -> void:
 	draw_colored_polygon(ceil_pts, Color(palette.get("wall", "552211")))
 	draw_colored_polygon(floor_pts, Color(palette.get("block", "442200")))
 	for dp in depots:
-		var sx := dp - dist
+		var sx = dp - dist
 		if sx > -20 and sx < PW + 20:
 			var fy := _floor_y(dp)
 			draw_rect(Rect2(sx - 10, fy - 22, 20, 22), Color("ffaa00"))

@@ -78,14 +78,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _juggle() -> void:
 	var caught := false
 	for b in balls:
-		var near_l := b.pos.distance_to(HAND_L) < 46 and b.vel.y > 0
-		var near_r := b.pos.distance_to(HAND_R) < 46 and b.vel.y > 0
+		var near_l = b.pos.distance_to(HAND_L) < 46 and b.vel.y > 0
+		var near_r = b.pos.distance_to(HAND_R) < 46 and b.vel.y > 0
 		if near_l or near_r:
 			caught = true
 			combo += 1
 			best = maxi(best, combo)
 			GameManager.add_score(5)
-			var from_left := near_l
+			var from_left = near_l
 			b.pos = HAND_L if from_left else HAND_R
 			b.vel = Vector2((HAND_R.x - HAND_L.x) * (1.0 if from_left else -1.0) * 0.9 + rng.randf_range(-20, 20), -rng.randf_range(560, 700))
 		if caught and combo >= target:

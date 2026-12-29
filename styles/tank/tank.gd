@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 		mv = Vector2(0, 1)
 	if mv != Vector2.ZERO:
 		player.dir = mv
-		var np := player.pos + mv * 130 * delta
+		var np = player.pos + mv * 130 * delta
 		if not _w(int((np.x - 14) / TILE), int((np.y - 14) / TILE)) and not _w(int((np.x + 14) / TILE), int((np.y - 14) / TILE)) and not _w(int((np.x - 14) / TILE), int((np.y + 14) / TILE)) and not _w(int((np.x + 14) / TILE), int((np.y + 14) / TILE)):
 			player.pos = np
 		man.pos = player.pos + Vector2(0, -6)
@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 		if t.move_t <= 0:
 			t.move_t = rng.randf_range(0.6, 1.6)
 			t.dir = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][rng.randi_range(0, 3)]
-		var np := t.pos + t.dir * 70 * delta
+		var np = t.pos + t.dir * 70 * delta
 		if not _w(int((np.x - 12) / TILE), int((np.y - 12) / TILE)) and not _w(int((np.x + 12) / TILE), int((np.y - 12) / TILE)) and not _w(int((np.x - 12) / TILE), int((np.y + 12) / TILE)) and not _w(int((np.x + 12) / TILE), int((np.y + 12) / TILE)):
 			t.pos = np
 		else:
@@ -117,7 +117,7 @@ func _step_bullets(delta: float) -> void:
 		b.pos += b.vel * delta
 		var c := int(b.pos.x / TILE)
 		var r := int(b.pos.y / TILE)
-		var dead := _w(c, r) or b.pos.x < 0 or b.pos.x > PW or b.pos.y < 0 or b.pos.y > PH
+		var dead = _w(c, r) or b.pos.x < 0 or b.pos.x > PW or b.pos.y < 0 or b.pos.y > PH
 		if not dead:
 			if b.from_player:
 				for t in tanks:

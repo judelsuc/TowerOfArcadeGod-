@@ -116,17 +116,17 @@ func _draw() -> void:
 	draw_rect(Rect2(0, _ground_at(0) - cam_y, PW, PH), rock_col)
 	draw_rect(Rect2(0, _ground_at(0) - cam_y, PW, 6), wall_col)
 	for h in holds:
-		var hp := h.pos - Vector2(0, cam_y)
+		var hp = h.pos - Vector2(0, cam_y)
 		draw_circle(hp, h.r, Color(0.5, 0.45, 0.55))
 		draw_arc(hp, h.r, 0, TAU, 20, wall_col, 2.0)
 	for it in items:
 		if it.taken:
 			continue
-		var ip := it.pos - Vector2(0, cam_y)
+		var ip = it.pos - Vector2(0, cam_y)
 		draw_circle(ip, 10, Color("44ffcc"))
 	draw_circle(Vector2(60, 40 - cam_y), 26, Color("ffee66"))
 	draw_string(ThemeDB.fallback_font, Vector2(100, 46 - cam_y), "SOMMET / SUMMIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
-	var pp := p.pos - Vector2(0, cam_y)
+	var pp = p.pos - Vector2(0, cam_y)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.pos = Vector2(pp.x, pp.y - 30)
 	man.draw_on(self, player_col)

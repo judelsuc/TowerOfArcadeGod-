@@ -75,7 +75,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, GROUND, PW, PH - GROUND), Color("3a5a3a"))
 	var cam := ball_pos.x - 200
 	for it in items:
-		var sx := it.pos.x - cam
+		var sx = it.pos.x - cam
 		if sx < -80 or sx > PW + 80:
 			continue
 		if it.stuck:

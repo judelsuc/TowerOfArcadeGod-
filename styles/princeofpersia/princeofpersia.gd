@@ -127,12 +127,12 @@ func _draw() -> void:
 		draw_rect(r, Color(0.4, 0.32, 0.22))
 		draw_rect(r, wall_col, false, 2.0)
 	for s in spikes:
-		var sx := s.x - cam
+		var sx = s.x - cam
 		draw_colored_polygon(PackedVector2Array([Vector2(sx - 8, s.y + 8), Vector2(sx, s.y - 10), Vector2(sx + 8, s.y + 8)]), Color("ccccdd"))
 	var fx := world_len - 80 - cam
 	if fx < PW + 60:
 		draw_rect(Rect2(fx, 320, 6, 150), pellet_col)
-	var gp := g.pos - Vector2(cam, 0)
+	var gp = g.pos - Vector2(cam, 0)
 	if g.hp > 0:
 		draw_circle(gp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 		guard.pos = Vector2(gp.x, gp.y - 30)
@@ -142,7 +142,7 @@ func _draw() -> void:
 		guard.pos = Vector2(rp.x - cam, rp.y)
 		guard.draw_on(self, guard_col)
 		guard.pos = rp
-	var pp := p.pos - Vector2(cam, 0)
+	var pp = p.pos - Vector2(cam, 0)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.pos = Vector2(pp.x, pp.y - 30)
 	man.draw_on(self, player_col)

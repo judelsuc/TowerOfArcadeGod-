@@ -31,7 +31,7 @@ func _build_level() -> void:
 	pigs.clear()
 	blocks.clear()
 	var base_x := 700.0
-	var n_pigs: int = data.params.get("ab_pigs", 3) if false else 3
+	var n_pigs: int = level_data.params.get("ab_pigs", 3) if false else 3
 	for i in n_pigs:
 		var px := base_x + rng.randf_range(-40, 140) + i * 90.0
 		var py := 470.0

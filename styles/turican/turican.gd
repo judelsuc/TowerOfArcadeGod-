@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	var keep_b: Array = []
 	for b in bullets:
 		b.pos += b.vel * delta
-		var dead := b.pos.x > PW + 20 or b.pos.x < -20
+		var dead = b.pos.x > PW + 20 or b.pos.x < -20
 		for e in enemies:
 			if e.alive and e.pos.distance_to(b.pos) < 22:
 				e.hp -= 1
@@ -134,7 +134,7 @@ func _draw() -> void:
 	var pcol: Color = Color(palette.get("player", "ffee00"))
 	for i in 40:
 		var sx := PW - fmod(i * 173.0 + scroll, PW + 100) + 50
-		draw_circle(Vector2(sx, 60 + (i * 53.0) % 300), 1.5, Color("555577"))
+		draw_circle(Vector2(sx, 60 + fposmod(i * 53.0, 300)), 1.5, Color("555577"))
 	for e in enemies:
 		draw_circle(e.pos, 14, Color("ff5566"))
 		draw_circle(e.pos + Vector2(-4, -3), 3, Color("ffffff"))

@@ -49,9 +49,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		pvy = 0.0
 	px = clamp(px, 60, 200)
-	var py := clamp((px - 150.0) * 0 + (Input.is_action_pressed("ui_up") or Input.is_action_pressed("ui_down")) * 0 + _paddle_y() + pvy * delta, TABLE_TOP + PADDLE_R, TABLE_BOT - PADDLE_R)
+	var py = clamp(_paddle_y() + pvy * delta, TABLE_TOP + PADDLE_R, TABLE_BOT - PADDLE_R)
 	_paddle_y_set(py)
-	var target_y := puck.pos.y if abs(puck.pos.x - ai_x) < 300 else 270.0
+	var target_y = puck.pos.y if abs(puck.pos.x - ai_x) < 300 else 270.0
 	ai_vy = clamp((target_y - _ai_y()) * 6.0, -AI_SPEED, AI_SPEED)
 	_ai_y_set(clamp(_ai_y() + ai_vy * delta, TABLE_TOP + PADDLE_R, TABLE_BOT - PADDLE_R))
 	_update_puck(delta)
@@ -88,7 +88,7 @@ func _update_puck(delta: float) -> void:
 	if puck.pos.distance_to(Vector2(ai_x, _ay)) < PADDLE_R + PUCK_R and puck.vel.x > 0:
 		puck.vel.x = -abs(puck.vel.x) * 1.05
 		puck.vel.y += (_ay - puck.pos.y) * 4.0
-	var sp := puck.vel.length()
+	var sp = puck.vel.length()
 	if sp > 640.0:
 		puck.vel = puck.vel.normalized() * 640.0
 	if sp < 120.0 and sp > 0.0:

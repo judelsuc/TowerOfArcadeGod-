@@ -234,7 +234,7 @@ func _draw() -> void:
 	if blink:
 		for p in power_pellets:
 			draw_circle(_center(p), 9, pellet_col)
-	var mouth := abs(sin(anim_t * 12.0)) * 0.5
+	var mouth = abs(sin(anim_t * 12.0)) * 0.5
 	var dang := atan2(player.dir.y, player.dir.x) if player.dir != Vector2.ZERO else 0.0
 	draw_circle(player.pos, cell * 0.34, player_col)
 	draw_arc(player.pos, cell * 0.34, dang + mouth, dang - mouth + TAU, 16, bg, cell * 0.34)

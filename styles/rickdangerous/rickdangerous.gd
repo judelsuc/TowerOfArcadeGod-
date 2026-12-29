@@ -123,25 +123,25 @@ func _draw() -> void:
 		draw_rect(r, Color(0.45, 0.35, 0.25))
 		draw_rect(r, wall_col, false, 2.0)
 	for t in traps:
-		var tx := t.x - cam
+		var tx = t.x - cam
 		if t.kind == "spike":
 			draw_colored_polygon(PackedVector2Array([Vector2(tx - 9, t.y + 8), Vector2(tx, t.y - 10), Vector2(tx + 9, t.y + 8)]), Color("ccccdd"))
 		else:
 			draw_rect(Rect2(tx - 8, t.y - 6, 16, 8), Color("666666"))
 	for e in enemies:
 		if e.hp <= 0 and e.man.ragdoll:
-			var ep := e.man.pos
+			var ep = e.man.pos
 			e.man.pos = Vector2(ep.x - cam, ep.y)
 			e.man.draw_on(self, enemy_col)
 			e.man.pos = ep
 		elif e.hp > 0:
-			var ep := e.pos - Vector2(cam, 0)
+			var ep = e.pos - Vector2(cam, 0)
 			e.man.pos = Vector2(ep.x, ep.y - 30)
 			e.man.draw_on(self, enemy_col)
 	var fx := world_len - 80 - cam
 	if fx < PW + 60:
 		draw_rect(Rect2(fx, 330, 6, 140), pellet_col)
-	var pp := p.pos - Vector2(cam, 0)
+	var pp = p.pos - Vector2(cam, 0)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.pos = Vector2(pp.x, pp.y - 30)
 	man.draw_on(self, player_col)

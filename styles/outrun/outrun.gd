@@ -30,7 +30,7 @@ func setup(data: LevelData) -> void:
 
 func _build_road() -> void:
 	segments.clear()
-	var total := data.params.get("ou_len", 60) * 8
+	var total = level_data.params.get("ou_len", 60) * 8
 	var x := 0.0
 	var curve := 0.0
 	while x < total * SEG:
@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 		if t.z < SEG:
 			t.z = pos + draw_dist * SEG * rng.randf_range(0.7, 1.0)
 			t.off = rng.randf_range(-0.6, 0.6)
-		var rel := t.z - pos
+		var rel = t.z - pos
 		if rel > 0 and rel < SEG * 1.5 and abs(t.off - road_x) < 0.25 and speed > 3000:
 			_end(false)
 			return
@@ -94,7 +94,7 @@ func _end(victory: bool) -> void:
 		level_lost.emit()
 
 func _project(p: float, cam_x: float, cam_y: float) -> Vector2:
-	var scale := cam_h / max(1.0, p)
+	var scale = cam_h / max(1.0, p)
 	return Vector2(PW / 2 + (p * (road_x - cam_x)) * scale * 0.0016 * PW, PH - 100 - cam_y * scale * 0.001 * PH + p * scale * 0.0016 * 300)
 
 func _draw() -> void:
@@ -123,26 +123,26 @@ func _draw() -> void:
 		var grass := Color(0.35 + 0.1 * (n % 2), 0.55, 0.3)
 		var road := Color(0.25, 0.25, 0.28) if n % 2 == 0 else Color(0.3, 0.3, 0.33)
 		draw_colored_polygon(PackedVector2Array([Vector2(0, p1.y), Vector2(PW, p1.y), Vector2(PW, p2.y), Vector2(0, p2.y)]), grass)
-		var w1 := road_w * (cam_h / max(1.0, pos / SEG + n)) * 0.0016 * PW
-		var w2 := road_w * (cam_h / max(1.0, pos / SEG + n + 1)) * 0.0016 * PW
+		var w1 = road_w * (cam_h / max(1.0, pos / SEG + n)) * 0.0016 * PW
+		var w2 = road_w * (cam_h / max(1.0, pos / SEG + n + 1)) * 0.0016 * PW
 		var cx1 := p1.x
 		var cx2 := p2.x
 		draw_colored_polygon(PackedVector2Array([Vector2(cx1 - w1, p1.y), Vector2(cx1 + w1, p1.y), Vector2(cx2 + w2, p2.y), Vector2(cx2 - w2, p2.y)]), road)
-		var lw1 := w1 * 0.92
-		var lw2 := w2 * 0.92
+		var lw1 = w1 * 0.92
+		var lw2 = w2 * 0.92
 		draw_line(Vector2(cx1 - lw1, p1.y), Vector2(cx2 - lw2, p2.y), Color("dddddd"), 3.0)
 		draw_line(Vector2(cx1 + lw1, p1.y), Vector2(cx2 + lw2, p2.y), Color("dddddd"), 3.0)
 		draw_line(Vector2(cx1, p1.y), Vector2(cx2, p2.y), Color("ffdd44") if n % 4 < 2 else Color("ffdd44"), 3.0)
 	for t in traffic:
-		var rel := t.z - pos
+		var rel = t.z - pos
 		if rel < 0 or rel > draw_dist * SEG:
 			continue
-		var n := rel / SEG
+		var n = rel / SEG
 		var pr := _project(rel, road_x + _curve_at(t.z) * 0.5, 0)
-		var scale := cam_h / max(1.0, rel)
-		var w := 90 * scale * 0.0016 * PW
-		var h := 50 * scale * 0.0016 * PW
-		var cx := pr.x + t.off * w * 2
+		var scale = cam_h / max(1.0, rel)
+		var w = 90 * scale * 0.0016 * PW
+		var h = 50 * scale * 0.0016 * PW
+		var cx = pr.x + t.off * w * 2
 		draw_rect(Rect2(cx - w / 2, pr.y - h, w, h), Color("cc4444"))
 	var shake := rng.randf_range(-2, 2) * rumble
 	var car_w := 160.0

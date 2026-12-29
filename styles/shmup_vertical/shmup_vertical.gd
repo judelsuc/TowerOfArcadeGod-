@@ -37,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	player.fire_cd = max(0.0, player.fire_cd - delta)
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
-		spawn_timer = data.params.get("spawn_interval", 0.8) * rng.randf_range(0.7, 1.3)
+		spawn_timer = level_data.params.get("spawn_interval", 0.8) * rng.randf_range(0.7, 1.3)
 		_spawn()
 	_handle_player(delta)
 	_update_enemies(delta)
@@ -91,7 +91,7 @@ func _update_enemies(delta: float) -> void:
 			e.fire_cd -= delta
 			if e.fire_cd <= 0.0 and e.pos.y > 0 and e.pos.y < PH * 0.7:
 				e.fire_cd = 1.4
-				var to_p := (player.pos - e.pos).normalized()
+				var to_p = (player.pos - e.pos).normalized()
 				bullets.append({"pos": e.pos, "vel": to_p * 220, "from_player": false})
 		if e.pos.distance_to(player.pos) < 24.0:
 			player.hp -= 1

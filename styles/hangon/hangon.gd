@@ -29,7 +29,7 @@ func setup(data: LevelData) -> void:
 
 func _build() -> void:
 	segments.clear()
-	var total := data.params.get("ho_len", 50) * 8
+	var total = level_data.params.get("ho_len", 50) * 8
 	var x := 0.0
 	while x < total * SEG:
 		segments.append({"x": x, "curve": rng.randf_range(-2.5, 2.5) if rng.randf() < 0.5 else 0.0, "hill": rng.randf_range(-0.4, 0.4)})
@@ -77,7 +77,7 @@ func _curve_at(z: float) -> float:
 	return segments[int(z / SEG) % segments.size()].curve
 
 func _project(p: float, cam_x: float) -> Vector2:
-	var scale := cam_h / max(1.0, p)
+	var scale = cam_h / max(1.0, p)
 	return Vector2(PW / 2 + p * (road_x - cam_x) * scale * 0.0016 * PW, PH - 90 - p * scale * 0.0016 * 260)
 
 func _end(victory: bool) -> void:
@@ -106,20 +106,20 @@ func _draw() -> void:
 		var grass := Color(0.4 + 0.08 * (n % 2), 0.6, 0.32)
 		var road := Color(0.3, 0.3, 0.32) if n % 2 == 0 else Color(0.35, 0.35, 0.37)
 		draw_colored_polygon(PackedVector2Array([Vector2(0, p1.y), Vector2(PW, p1.y), Vector2(PW, p2.y), Vector2(0, p2.y)]), grass)
-		var w1 := road_w * (cam_h / max(1.0, float(n) * SEG)) * 0.0016 * PW
-		var w2 := road_w * (cam_h / max(1.0, float(n + 1) * SEG)) * 0.0016 * PW
+		var w1 = road_w * (cam_h / max(1.0, float(n) * SEG)) * 0.0016 * PW
+		var w2 = road_w * (cam_h / max(1.0, float(n + 1) * SEG)) * 0.0016 * PW
 		draw_colored_polygon(PackedVector2Array([Vector2(p1.x - w1, p1.y), Vector2(p1.x + w1, p1.y), Vector2(p2.x + w2, p2.y), Vector2(p2.x - w2, p2.y)]), road)
 		draw_line(Vector2(p1.x - w1 * 0.9, p1.y), Vector2(p2.x - w2 * 0.9, p2.y), Color("dddddd"), 2.5)
 		draw_line(Vector2(p1.x + w1 * 0.9, p1.y), Vector2(p2.x + w2 * 0.9, p2.y), Color("dddddd"), 2.5)
 	for b in bikes:
-		var rel := b.z - pos
+		var rel = b.z - pos
 		if rel < 0 or rel > draw_dist * SEG:
 			continue
 		var pr := _project(rel, cam_x + _curve_at(b.z) * 0.4)
-		var scale := cam_h / max(1.0, rel)
-		var w := 50 * scale * 0.0016 * PW
-		var h := 34 * scale * 0.0016 * PW
-		var bx := pr.x + b.off * w * 2
+		var scale = cam_h / max(1.0, rel)
+		var w = 50 * scale * 0.0016 * PW
+		var h = 34 * scale * 0.0016 * PW
+		var bx = pr.x + b.off * w * 2
 		draw_rect(Rect2(bx - w / 2, pr.y - h, w, h), Color("3355cc"))
 		draw_circle(Vector2(bx, pr.y - h - 8 * scale * 0.0016 * PW), 6 * scale * 0.0016 * PW + 3, Color("ffcc88"))
 	var shake := rng.randf_range(-2, 2) * speed / 12000.0

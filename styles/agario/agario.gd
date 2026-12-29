@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 	var mpos := get_global_mouse_position()
 	var dir := (mpos - Vector2(PW / 2, PH / 2))
 	if dir.length() > 10:
-		var sp := 260.0 * (1.0 - min(0.6, player.mass / 600.0))
+		var sp = 260.0 * (1.0 - min(0.6, player.mass / 600.0))
 		player.pos += dir.normalized() * sp * delta
 	player.pos.x = clamp(player.pos.x, 0, 2400)
 	player.pos.y = clamp(player.pos.y, 0, 1600)
@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 		b.pos += b.dir * 60 * delta
 		b.pos.x = clamp(b.pos.x, 0, 2400)
 		b.pos.y = clamp(b.pos.y, 0, 1600)
-		var d := b.pos.distance_to(player.pos)
+		var d = b.pos.distance_to(player.pos)
 		var br := _mass_r(b.mass)
 		var pr := _mass_r(player.mass)
 		if d < br and b.mass > player.mass * 1.15:
@@ -95,13 +95,13 @@ func _draw() -> void:
 			draw_line(Vector2(x - cam.x, y - cam.y), Vector2(x - cam.x + 40, y - cam.y), Color("d8d8e0"), 1.0)
 			draw_line(Vector2(x - cam.x, y - cam.y), Vector2(x - cam.x, y - cam.y + 40), Color("d8d8e0"), 1.0)
 	for p in pellets:
-		var sx := p.x - cam.x
-		var sy := p.y - cam.y
+		var sx = p.x - cam.x
+		var sy = p.y - cam.y
 		if sx > -10 and sx < PW + 10 and sy > -10 and sy < PH + 10:
 			draw_circle(Vector2(sx, sy), 4, Color("44bb66"))
 	for b in blobs:
-		var sx := b.pos.x - cam.x
-		var sy := b.pos.y - cam.y
+		var sx = b.pos.x - cam.x
+		var sy = b.pos.y - cam.y
 		if sx > -80 and sx < PW + 80 and sy > -80 and sy < PH + 80:
 			draw_circle(Vector2(sx, sy), _mass_r(b.mass), Color("dd6688") if b.mass > player.mass * 1.15 else Color("66aadd"))
 	var ps := Vector2(player.pos.x - cam.x, player.pos.y - cam.y)

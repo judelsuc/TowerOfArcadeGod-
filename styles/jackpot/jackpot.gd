@@ -31,7 +31,10 @@ func setup(data: LevelData) -> void:
 	spinning.clear()
 	stop_t.clear()
 	for i in n_reels:
-		reels.append([symbols[rng.randi_range(0, symbols.size() - 1)] for j in 3])
+		var reel: Array = []
+		for j in 3:
+			reel.append(symbols[rng.randi_range(0, symbols.size() - 1)])
+		reels.append(reel)
 		spinning.append(false)
 		stop_t.append(0.0)
 	win = 0
@@ -45,7 +48,10 @@ func _process(delta: float) -> void:
 		if spinning[i]:
 			stop_t[i] -= delta
 			if int(Time.get_ticks_msec() / 60) % 2 == 0:
-				reels[i] = [symbols[rng.randi_range(0, symbols.size() - 1)] for j in 3]
+				var reel: Array = []
+				for j in 3:
+					reel.append(symbols[rng.randi_range(0, symbols.size() - 1)])
+				reels[i] = reel
 			if stop_t[i] <= 0:
 				spinning[i] = false
 				_check_end()
@@ -129,10 +135,10 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	var gold: Color = Color(palette.get("player", "ffee00"))
 	var n := reels.size()
-	var w := min(150.0, 900.0 / n - 10)
-	var x0 := PW / 2 - (n * (w + 10) - 10) / 2
+	var w = min(150.0, 900.0 / n - 10)
+	var x0 = PW / 2 - (n * (w + 10) - 10) / 2
 	for i in n:
-		var x := x0 + i * (w + 10)
+		var x = x0 + i * (w + 10)
 		draw_rect(Rect2(x, 150, w, 240), Color("f5f0dc"))
 		draw_rect(Rect2(x, 150, w, 240), gold, false, 4.0)
 		for j in 3:

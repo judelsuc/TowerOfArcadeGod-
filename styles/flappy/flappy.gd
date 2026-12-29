@@ -86,7 +86,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	var pipe_col: Color = Color("3fae4a")
 	for p in pipes:
-		var gy := p.gap_y
+		var gy = p.gap_y
 		draw_rect(Rect2(p.x, 0, 52, gy - p.gap_h / 2), pipe_col)
 		draw_rect(Rect2(p.x, gy + p.gap_h / 2, 52, PH), pipe_col)
 	var pcol: Color = Color(palette.get("player", "ffee00"))

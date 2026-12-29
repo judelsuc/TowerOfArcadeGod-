@@ -92,7 +92,7 @@ func _evaluate() -> void:
 		var best := -1.0
 		var bi := -1
 		for i in used_hits.size():
-			var d := abs(used_hits[i] - t)
+			var d = abs(used_hits[i] - t)
 			if best < 0 or d < best:
 				best = d
 				bi = i

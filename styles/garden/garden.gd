@@ -107,10 +107,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_action()
 	elif Input.is_action_just_pressed("ui_cancel"):
 		_sleep()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if finished:
-		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var c := int((event.position.x - OX) / TILE)
 		var r := int((event.position.y - OY) / TILE)
@@ -182,7 +178,7 @@ func _draw() -> void:
 			draw_rect(rect, Color("5a4028") if cell.watered else Color("7a5a38"))
 			if cell.crop >= 0:
 				var crop: Dictionary = CROPS[cell.crop]
-				var frac := float(cell.growth) / crop.days
+				var frac = float(cell.growth) / crop.days
 				draw_circle(rect.get_center(), 6 + 10 * frac, Color(crop.color))
 			elif cell.get("sprinkler", false):
 				draw_circle(rect.get_center(), 10, Color("66ccff"))

@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 	for l in landers.duplicate():
 		var lp: Vector2 = l["pos"]
 		if l["target"] == null or not is_instance_valid(l["target"]):
-			var best := null
+			var best = null
 			var bd := 1e9
 			for h in humans:
 				if not h["carried"] and not h["falling"]:
@@ -193,13 +193,13 @@ func _process(delta: float) -> void:
 					ragdolls.append({"stick": h["stick"], "ttl": 0.8})
 					h["stick"] = StickMan.new()
 			h["stick"].pos = Vector2(h["x"] - cam, h["y"])
-			else:
-				h["x"] += h["dir"] * 24.0 * delta
-				if h["x"] < 60.0 or h["x"] > WORLD - 60.0:
-					h["dir"] *= -1
-				h["x"] = clampf(h["x"], 60.0, WORLD - 60.0)
-				h["stick"].pos = Vector2(h["x"] - cam, FLOOR - 4.0)
-				h["stick"].facing = h["dir"]
+		else:
+			h["x"] += h["dir"] * 24.0 * delta
+			if h["x"] < 60.0 or h["x"] > WORLD - 60.0:
+				h["dir"] *= -1
+			h["x"] = clampf(h["x"], 60.0, WORLD - 60.0)
+			h["stick"].pos = Vector2(h["x"] - cam, FLOOR - 4.0)
+			h["stick"].facing = h["dir"]
 			h["stick"].set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 200.0) % 2 == 0 else StickMan.WALK_B)
 			h["stick"].update(delta)
 	for r in ragdolls.duplicate():

@@ -88,9 +88,9 @@ func _process(delta: float) -> void:
 		c.man.pos = c.pos
 		c.man.update(delta)
 	for o in obstacles:
-		var oy := o.pos.y - dist
-		var screen_y := GROUND - (o.pos.y - dist) * 0 + 0
-		var sy := PH - (o.pos.y - dist) + GROUND - PH
+		var oy = o.pos.y - dist
+		var screen_y = GROUND - (o.pos.y - dist) * 0 + 0
+		var sy = PH - (o.pos.y - dist) + GROUND - PH
 		sy = PH - 60 - (o.pos.y - dist)
 		if invuln <= 0 and abs(sy - p.y) < 30 and abs(o.pos.x - p.x) < 22:
 			lives -= 1
@@ -128,11 +128,11 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	draw_rect(Rect2(0, 0, PW, PH), Color("ffffff"))
 	for i in 40:
-		var tx := (i * 131.0) % PW
-		var ty := (i * 77.0 + dist * 0.9) % PH
+		var tx = fposmod(i * 131.0, PW)
+		var ty = fposmod(i * 77.0 + dist * 0.9, PH)
 		draw_circle(Vector2(tx, PH - ty), 2, Color("bcd4ee"))
 	for o in obstacles:
-		var sy := PH - 60 - (o.pos.y - dist)
+		var sy = PH - 60 - (o.pos.y - dist)
 		if sy < -40 or sy > PH + 40:
 			continue
 		if o.kind == "tree":

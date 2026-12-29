@@ -15,14 +15,13 @@ func _hash(n: float) -> float:
 
 func _process(delta: float) -> void:
 	scroll += delta * 55.0
-	hero.pos = Vector2(480, 508)
+	hero.pos = Vector2(480, 456)
 	hero.set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 300.0) % 2 == 0 else StickMan.IDLE)
 	hero.update(delta)
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("0b1030"))
-	draw_rect(Rect2(0, 380, 960, 160), Color("1c2a55"))
+	draw_rect(Rect2(0, 380, 960, 160), Color(0.11, 0.16, 0.33, 0.55))
 	for i in 50:
 		var sx := _hash(i + 1.0) * 960.0
 		var sy := _hash(i + 77.0) * 300.0
@@ -71,6 +70,10 @@ func _ready() -> void:
 	ladder_label.add_theme_color_override("font_color", Color("00ffff"))
 	MusicManager.play_theme("day")
 	_refresh_ladder()
+	var bg := ParallaxBG.new()
+	bg.z_index = -100
+	add_child(bg)
+	bg.setup_bg(7, {}, "title")
 
 func _refresh_ladder() -> void:
 	var lines := [I18n.t("ladder_title")]

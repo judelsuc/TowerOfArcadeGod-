@@ -87,7 +87,7 @@ func _draw() -> void:
 		draw_line(Vector2(ROAD_R, ly), Vector2(ROAD_R, min(ly + 36, PH)), pellet_col, 4.0)
 		draw_line(Vector2((ROAD_L + ROAD_R) / 2, ly), Vector2((ROAD_L + ROAD_R) / 2, min(ly + 46, PH)), Color(1, 1, 0.6, 0.7), 4.0)
 	for t in traffic:
-		var col := [Color("5577cc"), Color("cc7744"), Color("77cc77")][int(fposmod(t.x, 3))]
+		var col = [Color("5577cc"), Color("cc7744"), Color("77cc77")][int(fposmod(t.x, 3))]
 		draw_rect(Rect2(t.x - 17, t.y - 13, 34, 26), col)
 	draw_rect(Rect2(car.x - 19, car.y - 15, 38, 30), player_col)
 	draw_rect(Rect2(car.x - 15, car.y - 9, 30, 11), Color(0.2, 0.2, 0.3))

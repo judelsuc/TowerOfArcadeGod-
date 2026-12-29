@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 		on_ground = true
 		rot = 0.0
 	for o in obstacles:
-		var sx := o.x - cam_x
+		var sx = o.x - cam_x
 		if p.x + 14 > sx and p.x - 14 < sx + o.w:
 			if o.kind == "spike" and p.y + 36 > GROUND - o.h + 6:
 				_lose()
@@ -108,7 +108,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, GROUND, PW, PH - GROUND), Color("2a1a4a"))
 	draw_line(Vector2(0, GROUND), Vector2(PW, GROUND), Color(palette.get("wall", "00ffff")), 3.0)
 	for o in obstacles:
-		var sx := o.x - cam_x
+		var sx = o.x - cam_x
 		if sx < -60 or sx > PW + 60:
 			continue
 		if o.kind == "spike":

@@ -96,7 +96,7 @@ func _try_hit() -> void:
 		var b: Dictionary = beats[i]
 		if b.judged:
 			continue
-		var diff := abs(song_time - b.time)
+		var diff = abs(song_time - b.time)
 		if diff < best_diff:
 			best_diff = diff
 			best_idx = i
@@ -147,8 +147,8 @@ func _register_judgment(result: String) -> void:
 	mood_timer = 0.5
 
 func _evaluate() -> void:
-	var accuracy := float(hit_count) / max(1, total_beats)
-	var perfect_ratio := float(perfect_count) / max(1, total_beats)
+	var accuracy = float(hit_count) / max(1, total_beats)
+	var perfect_ratio = float(perfect_count) / max(1, total_beats)
 	if accuracy >= 0.6 and perfect_ratio >= 0.25:
 		GameManager.add_score(500 + int(accuracy * 500))
 		level_won.emit()
@@ -161,7 +161,7 @@ func _draw_anim(phase: float, wall_col: Color, pellet_col: Color, player_col: Co
 		"bounce":
 			var floor_y := 440.0
 			var h := 260.0
-			var y := floor_y - abs(sin(phase * PI)) * h
+			var y = floor_y - abs(sin(phase * PI)) * h
 			draw_line(Vector2(200, floor_y), Vector2(760, floor_y), wall_col, 4.0)
 			draw_circle(Vector2(CX, y), 22, player_col)
 			draw_circle(Vector2(CX, y), 22 + flash * 10, Color(player_col.r, player_col.g, player_col.b, flash * 0.5))
@@ -228,10 +228,10 @@ func _draw() -> void:
 		for b in beats:
 			if b.judged:
 				continue
-			var dt := b.time - song_time
+			var dt = b.time - song_time
 			if dt < -MISS_WINDOW or dt > beat * 1.5:
 				continue
-			var x := CX + dt * 300.0
+			var x = CX + dt * 300.0
 			draw_circle(Vector2(x, 100), 8, note_col)
 	var beat_pulse := 1.0 - phase
 	draw_circle(Vector2(PW - 60, 90), 8 + beat_pulse * 6, Color(player_col.r, player_col.g, player_col.b, 0.4 + beat_pulse * 0.6))
@@ -242,7 +242,7 @@ func _draw() -> void:
 	var hud := "Combo x%d  |  %d/%d" % [combo, hit_count, total_beats]
 	draw_string(ThemeDB.fallback_font, Vector2(20, 40), hud, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, pellet_col)
 	draw_string(ThemeDB.fallback_font, Vector2(PW - 170, 40), "♪ %d BPM — %s" % [int(bpm), anim_type], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, wall_col)
-	var acc := float(hit_count) / max(1, total_beats)
+	var acc = float(hit_count) / max(1, total_beats)
 	draw_rect(Rect2(30, 500, 300, 10), Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(30, 500, 300 * acc, 10), player_col)
 	draw_string(ThemeDB.fallback_font, Vector2(30, 528), "Précision / Accuracy", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)

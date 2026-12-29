@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 func _step(a: Dictionary, dir: Vector2i) -> bool:
 	if a.moving:
 		return false
-	var nc := a.cell + dir
+	var nc = a.cell + dir
 	if not _passable(nc):
 		return false
 	if _bomb_at(nc) != null:
@@ -210,7 +210,7 @@ func _explode(c: Vector2i) -> void:
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	for d in dirs:
 		for i in range(1, p_range + 1):
-			var nc := c + d * i
+			var nc = c + d * i
 			if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
 				break
 			var t: int = grid[nc.y][nc.x]
@@ -274,7 +274,7 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, pp + Vector2(-5, 5), "R" if p.type == "range" else "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.BLACK)
 	for b in bombs:
 		var bp := _center(b.cell)
-		var pulse := 1.0 + (2.0 - b.timer) * 2.0
+		var pulse = 1.0 + (2.0 - b.timer) * 2.0
 		draw_circle(bp, 10 + pulse, Color(0.1, 0.1, 0.12))
 		draw_arc(bp, 10 + pulse, 0, TAU, 16, Color("ffaa33"), 2.0)
 	for b in blasts:

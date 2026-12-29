@@ -124,7 +124,7 @@ func _handle_player(delta: float) -> void:
 		man.facing = 1 if dir.x > 0 else (-1 if dir.x < 0 else man.facing)
 		var target_cell := _cell_at(player.pos) + dir
 		var target_px := _cell_center(target_cell)
-		var dist := player.pos.distance_to(target_px)
+		var dist = player.pos.distance_to(target_px)
 		var cell_type: int = grid[target_cell.y][target_cell.x] if (target_cell.x >= 0 and target_cell.x < cols and target_cell.y >= 0 and target_cell.y < rows) else 0
 		var spd := DIG_SPEED if cell_type == 1 else SPEED
 		var step := spd * delta
@@ -159,7 +159,7 @@ func _check_rock_above(c: Vector2i) -> void:
 			rk.vy = 0.0
 
 func _try_pump() -> void:
-	var p := player.pos
+	var p = player.pos
 	for e in enemies:
 		if e.alive and e.inflate < 4 and p.distance_to(e.pos) < 40.0:
 			e.inflate += 1
@@ -186,13 +186,13 @@ func _update_enemies(delta: float) -> void:
 			else:
 				e.inflate = max(0, e.inflate - delta * 0.7)
 			continue
-		var to_p := player.pos - e.pos
+		var to_p = player.pos - e.pos
 		if to_p.length() > 8.0:
 			var options: Array = []
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				if d == -e.dir:
 					continue
-				var nc := _cell_at(e.pos) + d
+				var nc = _cell_at(e.pos) + d
 				if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
 					continue
 				var t: int = grid[nc.y][nc.x]
@@ -214,14 +214,14 @@ func _update_enemies(delta: float) -> void:
 						chosen = o.d
 						break
 				e.dir = chosen
-		var target_cell := _cell_at(e.pos) + e.dir
+		var target_cell = _cell_at(e.pos) + e.dir
 		if target_cell.x < 0 or target_cell.x >= cols or target_cell.y < 0 or target_cell.y >= rows:
 			e.dir = -e.dir
 			target_cell = _cell_at(e.pos) + e.dir
 		var t: int = grid[target_cell.y][target_cell.x]
 		var spd := ENEMY_DIG_SPEED if t == 1 else ENEMY_SPEED
 		var target_px := _cell_center(target_cell)
-		var dist := e.pos.distance_to(target_px)
+		var dist = e.pos.distance_to(target_px)
 		var step := spd * delta
 		if dist <= step:
 			e.pos = target_px
@@ -251,7 +251,7 @@ func _update_rocks(delta: float) -> void:
 			_end(false)
 			return
 		var below_y := cell.y + 1
-		var stop := below_y >= rows or grid[below_y][cell.x] != 0
+		var stop = below_y >= rows or grid[below_y][cell.x] != 0
 		if stop and cell.y >= 0 and cell.y < rows:
 			rk.falling = false
 			rk.pos = _cell_center(cell)
@@ -295,14 +295,14 @@ func _draw() -> void:
 		var p := _cell_center(g)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0)]), Color("44ffcc"))
 	for rk in rocks:
-		var rp := rk.pos
+		var rp = rk.pos
 		draw_rect(Rect2(rp.x - 13, rp.y - 11, 26, 22), Color(0.55, 0.55, 0.6))
 		draw_rect(Rect2(rp.x - 13, rp.y - 11, 26, 22), Color(0.3, 0.3, 0.35), false, 2.0)
 	for e in enemies:
 		if not e.alive:
 			continue
-		var ep := e.pos
-		var er := 13 + e.inflate * 5
+		var ep = e.pos
+		var er = 13 + e.inflate * 5
 		draw_circle(ep, er, enemy_col if e.inflate == 0 else Color(1, 0.6, 0.6))
 		draw_circle(ep + Vector2(-5, -3), 2.5, Color.BLACK)
 		draw_circle(ep + Vector2(5, -3), 2.5, Color.BLACK)

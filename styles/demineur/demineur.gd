@@ -48,8 +48,8 @@ func _place_mines(safe: Vector2i) -> void:
 			var n := 0
 			for dr in [-1, 0, 1]:
 				for dc in [-1, 0, 1]:
-					var nr := r + dr
-					var nc := c + dc
+					var nr = r + dr
+					var nc = c + dc
 					if nr >= 0 and nr < rows and nc >= 0 and nc < cols and grid[nr][nc].mine:
 						n += 1
 			grid[r][c].n = n
@@ -108,8 +108,8 @@ func _flood(c: Vector2i) -> void:
 		if cell.n == 0:
 			for dr in [-1, 0, 1]:
 				for dc in [-1, 0, 1]:
-					var nr := cur.y + dr
-					var nc := cur.x + dc
+					var nr = cur.y + dr
+					var nc = cur.x + dc
 					if nr >= 0 and nr < rows and nc >= 0 and nc < cols:
 						queue.append(Vector2i(nc, nr))
 

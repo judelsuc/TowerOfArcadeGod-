@@ -258,7 +258,7 @@ func _attack(range_dist: float, damage: float, knockback: Vector2) -> void:
 	for e in enemies:
 		if e.hp <= 0.0:
 			continue
-		var d := e.man.pos.distance_to(player.pos)
+		var d = e.man.pos.distance_to(player.pos)
 		if d < range_dist and abs(e.man.pos.y - player.pos.y) < 50.0:
 			e.hp -= damage
 			e.man.set_pose(StickMan.HIT)
@@ -328,7 +328,7 @@ func _handle_enemies(delta: float) -> void:
 		match e.state:
 			"walk":
 				if dist > 55.0:
-					var step := to_player.normalized() * e.speed * delta
+					var step = to_player.normalized() * e.speed * delta
 					if not _blocked_at(m.pos + step, 14.0, 0.0):
 						m.pos += step
 						m.facing = 1 if to_player.x >= 0 else -1
@@ -352,9 +352,9 @@ func _handle_enemies(delta: float) -> void:
 							player.start_ragdoll(player.pos.y + 20, Vector2(-200, -300))
 					e.state = "walk"
 					e.cd = rng.randf_range(0.4, 0.9)
-		"hit":
-			if e.cd <= 0.0:
-				e.state = "walk"
+			"hit":
+				if e.cd <= 0.0:
+					e.state = "walk"
 		m.pos.x = clamp(m.pos.x, ARENA_L - 40, ARENA_R + 40)
 		m.pos.y = clamp(m.pos.y, FLOOR_TOP, FLOOR_BOT)
 

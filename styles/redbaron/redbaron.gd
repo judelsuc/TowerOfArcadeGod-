@@ -90,8 +90,8 @@ func _update_enemies(delta: float) -> void:
 		e.x += e.vx * delta
 		e.y += sin(e.x * 0.01) * 40.0 * delta
 		e.fire_cd -= delta
-		var dx := px - e.x
-		var dy := py - e.y
+		var dx = px - e.x
+		var dy = py - e.y
 		if e.fire_cd <= 0.0 and abs(dx) < 500 and abs(dy) < 200:
 			e.fire_cd = 1.6
 			var d := Vector2(dx, dy).normalized()
@@ -153,7 +153,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, PW, PH * 0.7), sky)
 	draw_rect(Rect2(0, PH * 0.7, PW, PH * 0.3), Color(0.35, 0.3, 0.2))
 	for cl in clouds:
-		var cx := cl.x - cam
+		var cx = cl.x - cam
 		if cx < -80 or cx > PW + 80:
 			continue
 		draw_circle(Vector2(cx, cl.y), cl.s * 0.5, Color(1, 1, 1, 0.7))
@@ -161,7 +161,7 @@ func _draw() -> void:
 	for p in particles:
 		draw_circle(Vector2(p.x - cam, p.y), 3, Color("ffaa44", clamp(p.life * 2, 0, 1)))
 	for e in enemies:
-		var ex := e.x - cam
+		var ex = e.x - cam
 		draw_colored_polygon(PackedVector2Array([Vector2(ex - 24, e.y + 6), Vector2(ex + 24, e.y), Vector2(ex - 24, e.y - 6)]), Color("aa3333"))
 		draw_circle(Vector2(ex, e.y - 8), 6, Color("aa3333"))
 	for b in bullets:

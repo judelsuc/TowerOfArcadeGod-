@@ -48,7 +48,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_right"):
 		mv += 1
 	if grapple.active:
-		var to_anchor := grapple.anchor - p.pos
+		var to_anchor = grapple.anchor - p.pos
 		var along := Vector2(-to_anchor.y, to_anchor.x).normalized()
 		p.vel += along * mv * 900.0 * delta
 		p.vel += to_anchor.normalized() * 500.0 * delta
@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> void:
 			_shoot_grapple()
 	p.pos += p.vel * delta
 	if grapple.active:
-		var d := p.pos.distance_to(grapple.anchor)
+		var d = p.pos.distance_to(grapple.anchor)
 		if d > grapple.len:
 			p.pos = grapple.anchor + (p.pos - grapple.anchor).normalized() * grapple.len
 			p.vel -= (p.pos - grapple.anchor).normalized() * max(0.0, p.vel.dot((p.pos - grapple.anchor).normalized()))
@@ -129,11 +129,11 @@ func _draw() -> void:
 	if fx < PW + 60:
 		draw_rect(Rect2(fx, 330, 6, 140), pellet_col)
 	if grapple.active:
-		var a := grapple.anchor - Vector2(cam, 0)
-		var pp := p.pos - Vector2(cam, 0)
+		var a = grapple.anchor - Vector2(cam, 0)
+		var pp = p.pos - Vector2(cam, 0)
 		draw_line(pp, a, Color("cccccc"), 2.0)
 		draw_circle(a, 5, Color("ffee66"))
-	var pp := p.pos - Vector2(cam, 0)
+	var pp = p.pos - Vector2(cam, 0)
 	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
 	man.draw_on(self, player_col)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 30), "Atteins le drapeau / Reach the flag", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pellet_col)

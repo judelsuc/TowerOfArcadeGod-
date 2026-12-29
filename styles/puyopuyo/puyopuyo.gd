@@ -70,7 +70,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _pair_cells() -> Array:
-	var off := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][pair.rot]
+	var off = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][pair.rot]
 	return [Vector2i(pair.x, pair.y), Vector2i(pair.x, pair.y) + off]
 
 func _collides(px: int, py: int) -> bool:
@@ -122,7 +122,7 @@ func _find_groups() -> Array:
 				var cur: Vector2i = stack.pop_back()
 				group.append(cur)
 				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var nc := cur + d
+					var nc = cur + d
 					if nc.x >= 0 and nc.x < cols and nc.y >= 0 and nc.y < rows and not seen.has(nc) and grid[nc.y][nc.x] == t:
 						seen[nc] = true
 						stack.append(nc)
@@ -133,7 +133,7 @@ func _find_groups() -> Array:
 func _apply_clear() -> void:
 	for c in clearing:
 		grid[c.y][c.x] = -1
-	var pts := clearing.size() * 10 * max(1, chain)
+	var pts = clearing.size() * 10 * max(1, chain)
 	score += pts
 	GameManager.add_score(pts)
 	for c in cols:

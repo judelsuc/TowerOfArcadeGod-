@@ -120,8 +120,8 @@ func _draw_tile(t: Dictionary, font: Font) -> void:
 	if t.face_up:
 		draw_rect(r, Color("f5f0dc"))
 		draw_rect(r, Color("222222"), false, 2.0)
-		var a := t.val / 7
-		var b := t.val % 7
+		var a = t.val / 7
+		var b = t.val % 7
 		var half := r.size.x / 2
 		draw_line(r.position + Vector2(half, 6), r.position + Vector2(half, r.size.y - 6), Color("222222"), 2.0)
 		_draw_pips(r.position + Vector2(half / 2, r.size.y / 2), a, font)

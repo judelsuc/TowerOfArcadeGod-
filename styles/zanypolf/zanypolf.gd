@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 				b.vel.x += 300 * delta
 				b.vel.y -= 200 * delta
 			elif g.kind == "magnet" and b.pos.distance_to(g.pos + Vector2(0, -60)) < 120:
-				var d := (g.pos + Vector2(0, -60)) - b.pos
+				var d = (g.pos + Vector2(0, -60)) - b.pos
 				b.vel += d.normalized() * 500 * delta
 			elif g.kind == "trampoline" and abs(g.pos.x - b.pos.x) < 40 and b.pos.y > g.pos.y - 20 and b.vel.y > 0:
 				b.vel.y = -900

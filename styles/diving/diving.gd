@@ -95,7 +95,7 @@ func _process(delta: float) -> void:
 		s.pos += s.vel * delta
 	var keep: Array = []
 	for s in shots:
-		var dead := s.pos.x < -10 or s.pos.x > PW + 10
+		var dead = s.pos.x < -10 or s.pos.x > PW + 10
 		for sh in sharks:
 			if sh.pos.distance_to(s.pos) < 20:
 				sh.dead = true
@@ -158,7 +158,7 @@ func _draw() -> void:
 		else:
 			draw_circle(t.pos, 8, Color("ffcc00"))
 	for sh in sharks:
-		var p := sh.pos
+		var p = sh.pos
 		draw_colored_polygon(PackedVector2Array([p + Vector2(sh.dir * 20, 0), p + Vector2(-sh.dir * 12, -10), p + Vector2(-sh.dir * 16, 0), p + Vector2(-sh.dir * 12, 10)]), Color("8899aa"))
 	for s in shots:
 		draw_line(s.pos, s.pos - s.vel * 0.03, Color("ffcc00"), 3.0)

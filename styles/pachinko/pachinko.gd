@@ -86,14 +86,14 @@ func _physics_process(delta: float) -> void:
 			b.pos.y = 60
 			b.vel.y = abs(b.vel.y) * 0.6
 		for pg in pegs:
-			var d := b.pos.distance_to(pg)
+			var d = b.pos.distance_to(pg)
 			if d < 8:
-				var n := (b.pos - pg).normalized()
+				var n = (b.pos - pg).normalized()
 				b.vel = n * 220
 		for bu in bumpers:
 			bu.cd = max(0.0, bu.cd - delta)
 			if b.pos.distance_to(bu.pos) < bu.r + 8:
-				var n := (b.pos - bu.pos).normalized()
+				var n = (b.pos - bu.pos).normalized()
 				b.vel = n * 380
 				bu.cd = 0.3
 				GameManager.add_score(10)

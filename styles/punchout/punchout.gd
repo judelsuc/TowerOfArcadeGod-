@@ -1,5 +1,8 @@
 extends StyleBase
 
+const PW := 960.0
+const PH := 540.0
+
 var player := StickMan.new()
 var enemy := StickMan.new()
 var rng := RandomNumberGenerator.new()
@@ -106,7 +109,7 @@ func _handle_enemy(delta: float) -> void:
 				e_timer = rng.randf_range(0.5, 1.2)
 
 func _try_hit(by_player: bool) -> void:
-	var dist := abs(enemy.pos.x - player.pos.x)
+	var dist = abs(enemy.pos.x - player.pos.x)
 	if dist < 90.0:
 		if e_state == "attack":
 			_set_msg("CONTRE! / COUNTER!")

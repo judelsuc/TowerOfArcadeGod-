@@ -90,7 +90,7 @@ func _ensure_path(target: Vector2i) -> void:
 		if cur == target:
 			return
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n := cur + d
+			var n = cur + d
 			if n.x > 0 and n.x < cols - 1 and n.y > 0 and n.y < rows - 1 and not seen.has(n):
 				var t: int = tiles[n.y][n.x]
 				if t != T_WALL and t != T_DOOR:

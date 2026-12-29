@@ -64,7 +64,9 @@ func setup(data: LevelData) -> void:
 		e.persona = persona_pool[rng.randi_range(0, persona_pool.size() - 1)]
 		e.spd_mult = PERSONA_PARAMS[e.persona].spd_mult
 		e.wpt = _random_point()
-		e.patrol = [Vector2(rng.randf_range(100, world_w - 100), rng.randf_range(100, world_h - 100)) for k in 4]
+		e.patrol = []
+		for k in 4:
+			e.patrol.append(Vector2(rng.randf_range(100, world_w - 100), rng.randf_range(100, world_h - 100)))
 		e.patrol_idx = 0
 		e.ram_cd = 0.0
 		enemies.append(e)
@@ -133,13 +135,13 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 func _steer_car(c: Dictionary, delta: float, throttle: float, steer: float) -> void:
+	var nitro = c.nitro_t > 0.0
 	if c.spin > 0.0:
 		c.spin -= delta
 		c.ang += 9.0 * delta
 		c.spd -= c.spd * 1.5 * delta
 	else:
-		var nitro := c.nitro_t > 0.0
-		var maxs := MAX_SPD * (1.6 if nitro else 1.0) * c.get("spd_mult", 1.0)
+		var maxs = MAX_SPD * (1.6 if nitro else 1.0) * c.get("spd_mult", 1.0)
 		var acc := ACCEL * (1.8 if nitro else 1.0)
 		c.spd += throttle * acc * delta
 		c.spd -= c.spd * 0.8 * delta
@@ -149,7 +151,7 @@ func _steer_car(c: Dictionary, delta: float, throttle: float, steer: float) -> v
 		c.nitro_t -= delta
 		if c.is_player:
 			c.boost = max(0.0, c.boost - 30.0 * delta)
-	var np := c.pos + Vector2(cos(c.ang), sin(c.ang)) * c.spd * delta
+	var np = c.pos + Vector2(cos(c.ang), sin(c.ang)) * c.spd * delta
 	np = _collide_walls(c, np)
 	c.pos = np
 
@@ -177,10 +179,10 @@ func _collide_walls(c: Dictionary, np: Vector2) -> Vector2:
 
 func _update_intro(delta: float) -> void:
 	intro_t += delta
-	var door := player.pos + Vector2(-14, 0)
+	var door = player.pos + Vector2(-14, 0)
 	match intro_phase:
 		"walk":
-			var to := door - man.pos
+			var to = door - man.pos
 			if to.length() > 8.0:
 				man.pos += to.normalized() * 130.0 * delta
 				walk_t += delta * 10.0
@@ -189,7 +191,7 @@ func _update_intro(delta: float) -> void:
 				intro_phase = "enter"
 				intro_t = 0.0
 		"enter":
-			var k := clamp(intro_t / 0.5, 0, 1)
+			var k = clamp(intro_t / 0.5, 0, 1)
 			man.pos = lerp(door, player.pos, k)
 			man.set_pose(StickMan.IDLE)
 			if k >= 1.0:
@@ -229,7 +231,7 @@ func _handle_ai(c: Dictionary, delta: float) -> void:
 	c.fire_cd = max(0.0, c.fire_cd - delta)
 	c.ram_cd = max(0.0, c.ram_cd - delta)
 	var pp: Dictionary = PERSONA_PARAMS[c.persona]
-	var target := c.wpt
+	var target = c.wpt
 	match c.persona:
 		"agressif":
 			if player.alive:
@@ -253,11 +255,11 @@ func _handle_ai(c: Dictionary, delta: float) -> void:
 		_:
 			if c.pos.distance_to(c.wpt) < 100.0:
 				c.wpt = _random_point()
-	var to := target - c.pos
+	var to = target - c.pos
 	var diff := wrapf(to.angle() - c.ang, -PI, PI)
 	_steer_car(c, delta, pp.throttle, clamp(diff * pp.skill, -1.0, 1.0))
 	if c.weapon == "gun" and c.ammo > 0 and c.fire_cd <= 0.0 and player.alive:
-		var to_p := player.pos - c.pos
+		var to_p = player.pos - c.pos
 		if to_p.length() < pp.fire_range and abs(wrapf(to_p.angle() - c.ang, -PI, PI)) < pp.fire_angle:
 			c.fire_cd = pp.fire_cd
 			c.ammo -= 1
@@ -426,7 +428,7 @@ func _draw() -> void:
 		draw_rect(r, Color(0.3, 0.3, 0.36))
 		draw_rect(r, wall_col, false, 2.0)
 	for p in pickups:
-		var pc := p.pos + off
+		var pc = p.pos + off
 		if pc.x < -20 or pc.x > PW + 20 or pc.y < -20 or pc.y > PH + 20:
 			continue
 		draw_circle(pc, 12, Color(0, 0, 0, 0.4))
@@ -443,11 +445,11 @@ func _draw() -> void:
 			"nitro":
 				draw_colored_polygon(PackedVector2Array([pc + Vector2(0, -10), pc + Vector2(8, 8), pc + Vector2(-8, 8)]), Color("44ddff"))
 	for o in oils:
-		var oc := o.pos + off
+		var oc = o.pos + off
 		draw_circle(oc, 16, Color(0.05, 0.05, 0.1, 0.8))
 		draw_arc(oc, 16, 0, TAU, 20, Color("6666aa"), 2.0)
 	for m in mines:
-		var mc := m.pos + off
+		var mc = m.pos + off
 		draw_circle(mc, 8, Color(0.12, 0.12, 0.14))
 		if m.arm <= 0.0 and int(-m.arm * 10) % 2 == 0:
 			draw_circle(mc, 4, Color("ff3333"))

@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 		e.fire_t -= delta
 		if e.fire_t <= 0:
 			e.fire_t = rng.randf_range(1.2, 2.2)
-			var d := (Vector2(PW / 2, PH - 40) - e.pos).normalized()
+			var d = (Vector2(PW / 2, PH - 40) - e.pos).normalized()
 			foe_bullets.append({"pos": e.pos, "vel": d * 260})
 	var mpos := get_global_mouse_position()
 	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 	var keep: Array = []
 	for b in bullets:
 		b.pos += b.vel * delta
-		var dead := b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
+		var dead = b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
 		for e in enemies:
 			if not e.get("dead", false) and e.pos.distance_to(b.pos) < 20:
 				e.hp -= 1
@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 	var keepf: Array = []
 	for b in foe_bullets:
 		b.pos += b.vel * delta
-		var dead := b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
+		var dead = b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
 		if not dead and invuln <= 0 and b.pos.distance_to(Vector2(PW / 2, PH - 40)) < 22:
 			hp -= 1
 			invuln = 1.5
@@ -115,7 +115,7 @@ func _draw() -> void:
 	var bg: Color = Color(palette.get("bg", "0a1020"))
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	for i in 60:
-		draw_circle(Vector2((i * 131.7) % PW, (i * 71.3) % PH), 1.4, Color("556688"))
+		draw_circle(Vector2(fposmod(i * 131.7, PW), fposmod(i * 71.3, PH)), 1.4, Color("556688"))
 	var off := Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0 else Vector2.ZERO
 	for e in enemies:
 		var p: Vector2 = e.pos + off

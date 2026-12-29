@@ -97,7 +97,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, GROUND, PW, PH - GROUND), Color(0.4, 0.42, 0.38))
 	draw_line(Vector2(0, GROUND), Vector2(PW, GROUND), Color(0.3, 0.32, 0.28), 3.0)
 	for h in houses:
-		var hx := h.x - cam
+		var hx = h.x - cam
 		if hx < -120 or hx > PW + 120:
 			continue
 		draw_rect(Rect2(hx - 50, GROUND - 90, 100, 90), Color(0.85, 0.75, 0.6))
@@ -106,7 +106,7 @@ func _draw() -> void:
 		if h.delivered:
 			draw_circle(Vector2(hx + 30, GROUND - 70), 8, Color("44ff88"))
 	for o in obstacles:
-		var ox := o.x - cam
+		var ox = o.x - cam
 		if ox < -40 or ox > PW + 40:
 			continue
 		if o.kind == "dog":
@@ -116,7 +116,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(ox, GROUND - 22), Vector2(ox + 9, GROUND), Vector2(ox - 9, GROUND)]), Color("ff6633"))
 	for f in flying:
 		draw_rect(Rect2(f.x - cam - 5, f.y - 4, 10, 8), Color("ffffff"))
-	var bx := bike.x - cam
+	var bx = bike.x - cam
 	draw_circle(Vector2(bx - 14, GROUND - 6), 8, Color(0.15, 0.15, 0.15))
 	draw_circle(Vector2(bx + 14, GROUND - 6), 8, Color(0.15, 0.15, 0.15))
 	draw_line(Vector2(bx - 14, GROUND - 6), Vector2(bx + 14, GROUND - 6), Color("cc3333"), 4.0)

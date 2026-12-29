@@ -133,7 +133,7 @@ func _handle_air(delta: float) -> void:
 		airborne = false
 		var slope := (ground_y(px + 5) - ground_y(px - 5)) / 10.0
 		var landing_ang := atan(slope)
-		var diff := abs(wrapf(bike_ang - landing_ang, -PI, PI))
+		var diff = abs(wrapf(bike_ang - landing_ang, -PI, PI))
 		if diff > 1.1:
 			crashed = true
 			_end(false)

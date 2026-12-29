@@ -115,10 +115,10 @@ func _process(delta: float) -> void:
 			var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 			var d: Vector2i = dirs[rng.randi_range(0, 3)]
 			if rng.randf() < 0.6:
-				var toward := cell - m.cell
+				var toward = cell - m.cell
 				if abs(toward.x) + abs(toward.y) > 0:
 					d = Vector2i(sign(toward.x) if abs(toward.x) >= abs(toward.y) else 0, sign(toward.y) if abs(toward.y) > abs(toward.x) else 0)
-			var nc := m.cell + d
+			var nc = m.cell + d
 			if _walkable(nc) and nc != cell:
 				m.cell = nc
 		if m.cell == cell and invuln <= 0:

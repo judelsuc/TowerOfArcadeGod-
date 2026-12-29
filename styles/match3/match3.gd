@@ -44,12 +44,12 @@ func _init_grid() -> void:
 	grid.clear()
 	for r in rows:
 		var row: Array = []
+		grid.append(row)
 		for c in cols:
 			var t := -1
 			while t < 0 or _would_match(r, c, t):
 				t = rng.randi_range(0, n_types - 1)
 			row.append(t)
-		grid.append(row)
 
 func _would_match(r: int, c: int, t: int) -> bool:
 	if c >= 2 and grid[r][c - 1] == t and grid[r][c - 2] == t:

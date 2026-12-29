@@ -152,7 +152,7 @@ func _draw() -> void:
 			if solid[r * COLS + c]:
 				draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color("7a2020"))
 	for s in spikes:
-		var p := s + Vector2(0, -8)
+		var p = s + Vector2(0, -8)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(-10, 8), p + Vector2(0, -8), p + Vector2(10, 8)]), Color("dddddd"))
 	draw_rect(goal, Color("ff88aa"))
 	draw_rect(goal, Color("ffffff"), false, 2.0)
