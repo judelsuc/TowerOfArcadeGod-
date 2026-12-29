@@ -547,5 +547,12 @@
 		"anecdotes": [
 			"Bubble Bobble (1986, Taito) : enfermer les dragons dans des bulles et les faire éclater. / Bubble Bobble (1986, Taito): trap dragons in bubbles and pop them."
 		]
+	},
+	"71": {
+		"god": "Waldo, dieu de la cachette / Waldo, god of hiding",
+		"domain": "Trouver Charlie / objets cachés",
+		"anecdotes": [
+			"\"Où est Charlie ?\" (1987, Martin Handford) : trouver Charlie dans des foules immenses. / \"Where's Waldo?\" (1987, Martin Handford): find Waldo in huge crowds."
+		]
 	}
 }
