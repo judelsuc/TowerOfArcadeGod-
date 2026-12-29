@@ -4,6 +4,7 @@ var level_scene := preload("res://core/level.tscn")
 var main_scene := preload("res://ui/main.tscn")
 var credits_scene := preload("res://ui/credits.tscn")
 var options_scene := preload("res://ui/options.tscn")
+var stairs_scene := preload("res://ui/stairs.tscn")
 var current_level: Node = null
 
 func start_run(seed_value: int) -> void:
@@ -48,6 +49,9 @@ func load_current_level() -> void:
 func next_level() -> void:
 	GameManager.on_floor_cleared()
 	if TowerManager.advance():
-		load_current_level()
+		if current_level:
+			current_level.queue_free()
+			current_level = null
+		get_tree().root.add_child(stairs_scene.instantiate())
 	else:
 		GameManager.end_run()
