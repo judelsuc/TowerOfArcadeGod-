@@ -491,5 +491,12 @@
 		"anecdotes": [
 			"Donkey Kong (1981, Nintendo) : le jeu qui a lancé Mario, des tonneaux roulent sur des poutres. / Donkey Kong (1981, Nintendo): the game that launched Mario, with barrels rolling down girders."
 		]
+	},
+	"63": {
+		"god": "Flappus, dieu du vol / Flappus, god of flight",
+		"domain": "Flappy Bird / vol entre tuyaux",
+		"anecdotes": [
+			"Flappy Bird (2013, Dong Nguyen) : un succès viral où l'on fait voler un oiseau entre des tuyaux. / Flappy Bird (2013, Dong Nguyen): a viral hit where you fly a bird between pipes."
+		]
 	}
 }
