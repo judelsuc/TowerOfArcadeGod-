@@ -358,5 +358,12 @@
 		"anecdotes": [
 			"Contra (1987, Konami) et son code Konami (↑↑↓↓←→←→BA) pour 30 vies. / Contra (1987, Konami) and its Konami code (↑↑↓↓←→←→BA) for 30 lives."
 		]
+	},
+	"44": {
+		"god": "Xeno, dieu des xénomorphes / Xeno, god of aliens",
+		"domain": "Alien Syndrome / sauvetage top-down",
+		"anecdotes": [
+			"Alien Syndrome (1987, Sega) : top-down, sauver les captifs et exterminer les aliens avant la sortie. / Alien Syndrome (1987, Sega): top-down, rescue captives and wipe out aliens before the exit."
+		]
 	}
 }
