@@ -162,6 +162,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"fn_target": 10 + rng.randi_range(0, 12),
 		"fn_time": 50.0 + rng.randf() * 30.0,
 		"db_time": 100.0 + rng.randf() * 50.0,
+		"td_waves": 4 + rng.randi_range(0, 4),
 	}
 	var anecdotes := LoreDB.get_lore(style_id)
 	var god := LoreDB.god_name(rng)
