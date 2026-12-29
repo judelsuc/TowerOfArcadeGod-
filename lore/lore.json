@@ -421,5 +421,12 @@
 		"anecdotes": [
 			"Lemmings (1991, DMA Design) : sauver les lemmings de la chute, un jeu devenu culte. / Lemmings (1991, DMA Design): save the lemmings from doom, a cult classic."
 		]
+	},
+	"53": {
+		"god": "Bub, dieu des bulles / Bub, god of bubbles",
+		"domain": "Puzzle Bobble / bulles et chaînes",
+		"anecdotes": [
+			"Puzzle Bobble (1994, Taito) : lancer des bulles, grouper 3 de même couleur pour les éclater. / Puzzle Bobble (1994, Taito): shoot bubbles, match 3 of a color to pop them."
+		]
 	}
 }
