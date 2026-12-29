@@ -694,5 +694,12 @@
 		"anecdotes": [
 			"Les jeux de plongée arcade (Sea Wolf, 1978) : harpon, requins, oxygène limité. / Arcade diving games (Sea Wolf, 1978): harpoon, sharks, limited oxygen."
 		]
+	},
+	"92": {
+		"god": "Ouroboros, dieu du serpent / Ouroboros, god of the serpent",
+		"domain": "Snake / serpent sur grille",
+		"anecdotes": [
+			"Snake (1976, Gremlin) sur borne d'arcade, popularisé par Nokia en 1997 : manger, grandir, ne pas se mordre. / Snake (1976, Gremlin) on arcade cabinets, popularized by Nokia in 1997: eat, grow, don't bite yourself."
+		]
 	}
 }
