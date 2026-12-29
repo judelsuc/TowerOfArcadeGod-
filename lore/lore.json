@@ -337,5 +337,12 @@
 		"anecdotes": [
 			"Rick Dangerous (1989, Core Design) : un aventurier à la fouet dans des niveaux pleins de pièges mortels. / Rick Dangerous (1989, Core Design): a whip-wielding adventurer through levels full of deadly traps."
 		]
+	},
+	"41": {
+		"god": "Cairn, dieu des cairns / Cairn, god of cairns",
+		"domain": "escalade 2D / climbing",
+		"anecdotes": [
+			"Cairn (2018, The Game Bakers) : gravir une montagne en gérant son endurance, saute entre les prises. / Cairn (2018, The Game Bakers): climb a mountain managing stamina, jumping between holds."
+		]
 	}
 }
