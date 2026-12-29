@@ -561,5 +561,12 @@
 		"anecdotes": [
 			"Fruit Ninja (2010, Halfbrick) : découper des fruits lancés en l'air d'un geste, éviter les bombes. / Fruit Ninja (2010, Halfbrick): slice tossed fruit with a swipe, avoid the bombs."
 		]
+	},
+	"73": {
+		"god": "Logos, dieu des mots / Logos, god of words",
+		"domain": "Wordle / devinette de mot",
+		"anecdotes": [
+			"Wordle (2021, Josh Wardle) : deviner un mot de 5 lettres en 6 essais, devenu viral mondial. / Wordle (2021, Josh Wardle): guess a 5-letter word in 6 tries, a worldwide viral hit."
+		]
 	}
 }
