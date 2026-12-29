@@ -6,31 +6,32 @@ var finished := false
 
 const PW := 960.0
 const PH := 540.0
-const BASE := Rect2(PW / 2 - 60, PH - 50, 120, 40)
 
-var man: StickMan = null
-var base_hp := 100.0
 var enemies: Array = []
 var bullets: Array = []
-var to_spawn := 15
+var foe_bullets: Array = []
+var kills := 0
+var target := 12
+var hp := 3
+var invuln := 0.0
 var spawn_t := 1.0
 var fire_cd := 0.0
-var destroyed := 0
-var time_left := 100.0
+var time_left := 90.0
+var shake := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 6969
 	palette = data.params.get("palette", {})
-	to_spawn = data.params.get("sr_wave", 15)
-	time_left = data.params.get("sr_time", 100.0)
-	man = StickMan.new()
-	man.pos = Vector2(PW / 2, PH - 110)
-	base_hp = 100.0
+	target = data.params.get("sr_target", 12)
+	time_left = data.params.get("sr_time", 90.0)
 	enemies.clear()
 	bullets.clear()
-	destroyed = 0
-	spawn_t = 1.0
+	foe_bullets.clear()
+	kills = 0
+	hp = 3
+	invuln = 0.0
+	spawn_t = 0.8
 	fire_cd = 0.0
 	finished = false
 
@@ -38,86 +39,96 @@ func _process(delta: float) -> void:
 	if finished:
 		return
 	time_left -= delta
+	invuln = max(0.0, invuln - delta)
 	fire_cd = max(0.0, fire_cd - delta)
+	shake = max(0.0, shake - delta * 20)
 	if time_left <= 0:
 		finished = true
 		level_lost.emit()
 		return
-	var mv := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		mv.x -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv.x += 1
-	if Input.is_action_pressed("ui_up"):
-		mv.y -= 1
-	if Input.is_action_pressed("ui_down"):
-		mv.y += 1
-	if mv != Vector2.ZERO:
-		man.pos = (man.pos + mv.normalized() * 240 * delta)
-	man.pos.x = clamp(man.pos.x, 30, PW - 30)
-	man.pos.y = clamp(man.pos.y, 60, PH - 130)
-	man.facing = 1 if mv.x >= 0 else -1
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
-		fire_cd = 0.25
-		bullets.append({"pos": man.pos + Vector2(0, -24), "vel": Vector2(0, -600)})
 	spawn_t -= delta
-	if to_spawn > 0 and spawn_t <= 0:
-		spawn_t = max(0.4, 1.5 - destroyed * 0.05)
-		to_spawn -= 1
-		var a := rng.randf() * TAU
-		enemies.append({"pos": Vector2(PW / 2 + cos(a) * (PW / 2 - 60), 40 + rng.randf() * 100), "vel": Vector2(), "hp": 2, "t": rng.randf() * 6})
+	if spawn_t <= 0:
+		spawn_t = max(0.5, 1.6 - kills * 0.06)
+		var side := rng.randi_range(0, 3)
+		var p := Vector2()
+		match side:
+			0: p = Vector2(-30, rng.randf_range(80, PH - 80))
+			1: p = Vector2(PW + 30, rng.randf_range(80, PH - 80))
+			2: p = Vector2(rng.randf_range(80, PW - 80), -30)
+			3: p = Vector2(rng.randf_range(80, PW - 80), PH + 30)
+		var center := Vector2(PW / 2 + rng.randf_range(-150, 150), PH / 2 + rng.randf_range(-100, 100))
+		enemies.append({"pos": p, "vel": (center - p).normalized() * rng.randf_range(90, 170), "hp": 2, "t": rng.randf() * 6, "fire_t": rng.randf_range(1.0, 2.5)})
 	for e in enemies:
 		e.t += delta
-		var d := (Vector2(BASE.get_center().x, BASE.position.y) - e.pos).normalized()
-		e.pos += d * (50 + sin(e.t * 2) * 10) * delta
-		if e.pos.distance_to(BASE.get_center()) < 50:
-			base_hp -= 10
-			e.dead = true
-			if base_hp <= 0:
-				finished = true
-				man.start_ragdoll(PH - 6, Vector2(0, -300))
-				man.update(0.5)
-				level_lost.emit()
-				return
+		e.pos += e.vel * delta + Vector2(sin(e.t * 3) * 30, cos(e.t * 2.2) * 20) * delta
+		e.fire_t -= delta
+		if e.fire_t <= 0:
+			e.fire_t = rng.randf_range(1.2, 2.2)
+			var d := (Vector2(PW / 2, PH - 40) - e.pos).normalized()
+			foe_bullets.append({"pos": e.pos, "vel": d * 260})
+	var mpos := get_global_mouse_position()
+	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
+		fire_cd = 0.16
+		bullets.append({"pos": Vector2(PW / 2, PH - 40), "vel": (mpos - Vector2(PW / 2, PH - 40)).normalized() * 800})
 	var keep: Array = []
 	for b in bullets:
 		b.pos += b.vel * delta
-		var dead := b.pos.y < -10
+		var dead := b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
 		for e in enemies:
-			if not e.get("dead", false) and e.pos.distance_to(b.pos) < 18:
+			if not e.get("dead", false) and e.pos.distance_to(b.pos) < 20:
 				e.hp -= 1
 				dead = true
 				if e.hp <= 0:
 					e.dead = true
-					destroyed += 1
+					kills += 1
 					GameManager.add_score(30)
+					shake = 6.0
 					break
 		if not dead:
 			keep.append(b)
 	bullets = keep
-	enemies = enemies.filter(func(e): return not e.get("dead", false))
-	man.set_pose(StickMan.IDLE)
-	man.update(delta)
-	if to_spawn == 0 and enemies.is_empty():
+	var keepf: Array = []
+	for b in foe_bullets:
+		b.pos += b.vel * delta
+		var dead := b.pos.x < -20 or b.pos.x > PW + 20 or b.pos.y < -20 or b.pos.y > PH + 20
+		if not dead and invuln <= 0 and b.pos.distance_to(Vector2(PW / 2, PH - 40)) < 22:
+			hp -= 1
+			invuln = 1.5
+			shake = 10.0
+			dead = true
+			if hp <= 0:
+				finished = true
+				level_lost.emit()
+				return
+		if not dead:
+			keepf.append(b)
+	foe_bullets = keepf
+	enemies = enemies.filter(func(e): return not e.get("dead", false) and e.pos.x > -60 and e.pos.x < PW + 60 and e.pos.y > -60 and e.pos.y < PH + 60)
+	if kills >= target:
 		finished = true
-		GameManager.add_score(200)
+		GameManager.add_score(200 + hp * 50)
 		level_won.emit()
 		return
 	queue_redraw()
 
 func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "050510"))
+	var bg: Color = Color(palette.get("bg", "0a1020"))
 	draw_rect(Rect2(0, 0, PW, PH), bg)
-	var font := UiTheme.font()
-	for i in 80:
-		draw_circle(Vector2((i * 97.3) % PW, (i * 61.7) % PH), 1.2, Color("666688"))
-	draw_rect(BASE, Color("2a4a8a"))
-	draw_rect(BASE, Color(palette.get("wall", "00ffff")), false, 3.0)
-	draw_rect(Rect2(20, 20, 200, 14), Color("331111"))
-	draw_rect(Rect2(20, 20, 200 * max(0.0, base_hp) / 100.0, 14), Color("44aaff"))
+	for i in 60:
+		draw_circle(Vector2((i * 131.7) % PW, (i * 71.3) % PH), 1.4, Color("556688"))
+	var off := Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0 else Vector2.ZERO
 	for e in enemies:
-		draw_circle(e.pos, 10, Color("ff5566"))
+		var p: Vector2 = e.pos + off
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, 16), p + Vector2(-14, -10), p + Vector2(0, -4), p + Vector2(14, -10)]), Color("ff5566"))
 	for b in bullets:
-		draw_circle(b.pos, 4, Color("ffee00"))
-	man.draw_on(self, Color(palette.get("player", "ffee00")), 3.5)
-	draw_string(font, Vector2(240, 34), "Vaisseaux détruits: %d/%d   Temps: %d   Base: %d%%" % [destroyed, destroyed + to_spawn + enemies.size(), int(ceil(max(0.0, time_left))), int(base_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+		draw_circle(b.pos + off, 4, Color("ffee00"))
+	for b in foe_bullets:
+		draw_circle(b.pos + off, 4, Color("ff8833"))
+	var ship := Vector2(PW / 2, PH - 40) + off
+	draw_colored_polygon(PackedVector2Array([ship + Vector2(0, -18), ship + Vector2(-16, 12), ship + Vector2(16, 12)]), Color(palette.get("player", "ffee00")))
+	var mpos := get_global_mouse_position() + off
+	draw_line(mpos + Vector2(-12, 0), mpos + Vector2(12, 0), Color("55ff88"), 2.0)
+	draw_line(mpos + Vector2(0, -12), mpos + Vector2(0, 12), Color("55ff88"), 2.0)
+	draw_circle(mpos, 3, Color("55ff88"))
+	var font := UiTheme.font()
+	draw_string(font, Vector2(16, 28), "Kills: %d/%d   PV: %d   Temps: %d   Souris=vise Clic/Entree=tir" % [kills, target, hp, int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
