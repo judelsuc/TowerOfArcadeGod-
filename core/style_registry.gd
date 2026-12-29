@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy", "cookingmama", "versusfighting", "tron", "centipede", "tank", "galaxy2d", "turican", "donkeykong", "flappy", "jackpot", "hotline"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy", "cookingmama", "versusfighting", "tron", "centipede", "tank", "galaxy2d", "turican", "donkeykong", "flappy", "jackpot", "hotline", "frogger"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -69,6 +69,7 @@ const SCENES := {
 	"flappy": "res://styles/flappy/flappy.tscn",
 	"jackpot": "res://styles/jackpot/jackpot.tscn",
 	"hotline": "res://styles/hotline/hotline.tscn",
+	"frogger": "res://styles/frogger/frogger.tscn",
 }
 
 static func family_of(style_id: int) -> String:
