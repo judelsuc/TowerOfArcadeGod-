@@ -708,5 +708,12 @@
 		"anecdotes": [
 			"Agar.io (2015, Matheus Valadares) : une cellule mange des pastilles et des cellules plus petites, en évitant les grosses. / Agar.io (2015, Matheus Valadares): a cell eats pellets and smaller cells while avoiding bigger ones."
 		]
+	},
+	"94": {
+		"god": "Lexicos, dieu des mots / Lexicos, god of words",
+		"domain": "Wordtris / Tetris de lettres",
+		"anecdotes": [
+			"Wordtris melange Tetris (Alexey Pajitnov, 1984) et les jeux de lettres : chaque ligne effacee offre ses lettres, et former un mot rapporte un gros bonus. / Wordtris mixes Tetris (Alexey Pajitnov, 1984) with word games: each cleared line yields its letters, and spelling a word earns a big bonus."
+		]
 	}
 }
