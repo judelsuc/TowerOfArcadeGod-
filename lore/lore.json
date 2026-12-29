@@ -673,5 +673,12 @@
 		"anecdotes": [
 			"Katamari Damacy (2004, Namco) : le prince pousse une boule qui engloutit tout ce qui est plus petit. / Katamari Damacy (2004, Namco): the prince pushes a ball that swallows everything smaller."
 		]
+	},
+	"89": {
+		"god": "Dash, dieu du rythme / Dash, god of rhythm",
+		"domain": "Geometry Dash / auto-runner un bouton",
+		"anecdotes": [
+			"Geometry Dash (2013, RobTop) : auto-runner où un seul appui fait sauter, niveaux calés sur la musique. / Geometry Dash (2013, RobTop): one-button auto-runner, levels synced to the music."
+		]
 	}
 }
