@@ -701,5 +701,12 @@
 		"anecdotes": [
 			"Snake (1976, Gremlin) sur borne d'arcade, popularisé par Nokia en 1997 : manger, grandir, ne pas se mordre. / Snake (1976, Gremlin) on arcade cabinets, popularized by Nokia in 1997: eat, grow, don't bite yourself."
 		]
+	},
+	"93": {
+		"god": "Glouton, dieu de la masse / Glutton, god of mass",
+		"domain": "Agar.io / boule qui mange",
+		"anecdotes": [
+			"Agar.io (2015, Matheus Valadares) : une cellule mange des pastilles et des cellules plus petites, en évitant les grosses. / Agar.io (2015, Matheus Valadares): a cell eats pellets and smaller cells while avoiding bigger ones."
+		]
 	}
 }
