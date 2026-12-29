@@ -372,5 +372,12 @@
 		"anecdotes": [
 			"Hang-On (1985, Sega) : première moto pilotée en pseudo-3D avec le guidon hydraulique de la borne. / Hang-On (1985, Sega): first pseudo-3D motorbike with the hydraulic handlebar cabinet."
 		]
+	},
+	"46": {
+		"god": "Puyo, dieu des blobs / Puyo, god of blobs",
+		"domain": "Puyo Puyo / puzzle de chutes",
+		"anecdotes": [
+			"Puyo Puyo (1991, Compile) : groupes de 4+ de mêmes couleurs, chaînes qui font exploser l'adversaire. / Puyo Puyo (1991, Compile): groups of 4+ same colors, chains that blow up the opponent."
+		]
 	}
 }
