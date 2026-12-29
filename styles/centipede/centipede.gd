@@ -170,12 +170,19 @@ func _draw() -> void:
 	for r in ROWS:
 		for c in COLS:
 			if shrooms[r * COLS + c]:
-				draw_circle(Vector2(OX + c * CELL + CELL / 2, OY + r * CELL + CELL / 2), 7, Color("7a4a2a"))
+				var mp := Vector2(OX + c * CELL + CELL / 2, OY + r * CELL + CELL / 2)
+				Sprites.draw_centered(self, "res://assets/sprites/centipede/mushroom.png", mp, Vector2(22, 20))
 	for cp in centipedes:
 		for i in cp.cells.size():
 			var c: Vector2i = cp.cells[i]
 			var p := Vector2(OX + c.x * CELL + CELL / 2, OY + c.y * CELL + CELL / 2)
-			draw_circle(p, 10, Color("ff44ff") if i == 0 else Color("cc66ff"))
+			var path := ""
+			if i == 0:
+				path = "res://assets/sprites/centipede/head_right.png" if cp.dir > 0 else "res://assets/sprites/centipede/head_left.png"
+			else:
+				var f: int = (i + int(Time.get_ticks_msec() / 120)) % 2
+				path = "res://assets/sprites/centipede/body_%d.png" % f
+			Sprites.draw(self, path, Rect2(p - Vector2(11, 12), Vector2(22, 48)))
 	for b in bullets:
 		draw_line(b, b + Vector2(0, 12), pellet_col, 3.0)
 	if invuln <= 0 or int(invuln * 10) % 2 == 0:

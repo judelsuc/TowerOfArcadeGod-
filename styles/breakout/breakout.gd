@@ -12,6 +12,8 @@ var wide_timer := 0.0
 var laser_timer := 0.0
 var slow_timer := 0.0
 var rng := RandomNumberGenerator.new()
+var _brick_styles: Array = []
+var _paddle_style: StyleBoxTexture = null
 var palette: Dictionary = {}
 var finished := false
 
@@ -25,6 +27,11 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	bg.z_index = -100
 	bg.setup_bg(data.seed, palette, data.params.get("theme", "candy"))
+	_brick_styles.clear()
+	for i in 5:
+		_brick_styles.append(Sprites.style("res://assets/sprites/breakout/brick_%d.png" % i, 10))
+	_brick_styles.append(Sprites.style("res://assets/sprites/breakout/brick_metal.png", 10))
+	_paddle_style = Sprites.style("res://assets/sprites/breakout/brick_0.png", 6)
 	var cols: int = data.params.get("brick_cols", 12)
 	var rows: int = data.params.get("brick_rows", 5)
 	_generate(cols, rows)
@@ -42,6 +49,7 @@ func _generate(cols: int, rows: int) -> void:
 				"rect": Rect2(40 + c * bw + 2, 80 + r * (BRICK_H + 4), bw - 4, BRICK_H),
 				"hp": 2 if metal else 1,
 				"metal": metal,
+				"color": r % 5,
 				"power": ["wide", "multi", "laser", "slow", "1up"][rng.randi_range(0, 4)] if rng.randf() < 0.18 else ""
 			})
 
@@ -153,18 +161,18 @@ func _draw() -> void:
 		paddle.w = 110.0
 	var bg := Color(palette.get("background", "0d0518"))
 	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
 	var player_col := Color(palette.get("player", "ffee00"))
 	draw_rect(Rect2(0, 0, PW, PH), bg)
 	draw_rect(Rect2(0, 36, PW, 4), wall_col)
 	for br in bricks:
-		var c := Color(0.6, 0.6, 0.7) if br.metal else wall_col
-		draw_rect(br.rect, c)
+		var idx: int = 5 if br.metal else int(br.color)
+		draw_style_box(_brick_styles[idx], br.rect)
 	for p in powerups:
 		draw_circle(p.pos, 10, player_col)
 		draw_string(ThemeDB.fallback_font, p.pos + Vector2(-5, 5), p.type[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0))
 	for l in lasers:
 		draw_rect(Rect2(l - Vector2(2, 8), Vector2(4, 16)), Color(1, 0.2, 0.2))
-	draw_rect(Rect2(paddle.x - paddle.w / 2, 480, paddle.w, 14), player_col)
+	_paddle_style.modulate_color = player_col
+	draw_style_box(_paddle_style, Rect2(paddle.x - paddle.w / 2, 480, paddle.w, 14))
 	for b in balls:
-		draw_circle(b.pos, 8, pellet_col)
+		Sprites.draw_centered(self, "res://assets/sprites/breakout/ball.png", b.pos, Vector2(18, 18))
