@@ -16,7 +16,6 @@ func _hash(n: float) -> float:
 func _process(delta: float) -> void:
 	scroll += delta * 55.0
 	hero.pos = Vector2(480, 456)
-	hero.set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 300.0) % 2 == 0 else StickMan.IDLE)
 	hero.update(delta)
 	queue_redraw()
 
@@ -74,6 +73,7 @@ func _ready() -> void:
 	bg.z_index = -100
 	add_child(bg)
 	bg.setup_bg(7, {}, "title")
+	hero.play("walk")
 
 func _refresh_ladder() -> void:
 	var lines := [I18n.t("ladder_title")]

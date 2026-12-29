@@ -19,3 +19,13 @@ same pack, tinted gold.
 ## Font
 
 - `assets/fonts/PressStart2P-Regular.ttf` — *Press Start 2P* by CodeMan38, SIL Open Font License 1.1.
+
+## Sprites (`assets/sprites/`)
+
+| Fichier | Auteur | Source | Licence |
+|---------|--------|--------|---------|
+| `centipede/head_*.png`, `centipede/body_*.png` | FiveBrosStopMosYt ([LPC] Centipede) | https://opengameart.org/content/lpc-centipede | CC-BY-SA 3.0/4.0 |
+| `centipede/mushroom.png` | Guyome41 | https://opengameart.org/content/mushroom-champignon | CC0 |
+
+Les sprites du centipède sont découpés depuis la planche LPC (tête gauche/droite,
+segments de corps avec deux frames de pattes alternées pour l'animation de marche).
