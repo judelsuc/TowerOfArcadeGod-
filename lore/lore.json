@@ -659,5 +659,12 @@
 		"anecdotes": [
 			"Harvest Moon (1996, Natsume) : cultiver, élever, se lier d'amitié au village, au fil des saisons. / Harvest Moon (1996, Natsume): farm, raise animals, befriend the village across the seasons."
 		]
+	},
+	"87": {
+		"god": "Karl, nain de Deep Rock Galactic / Karl, dwarf of Deep Rock Galactic",
+		"domain": "Deep Rock Galactic / minage et essaim",
+		"anecdotes": [
+			"Deep Rock Galactic (2020, Ghost Ship Games) : nains en scaphandre minent des cavernes infestées de glyphides. / Deep Rock Galactic (2020, Ghost Ship Games): suited dwarves mine caves infested with glyphids."
+		]
 	}
 }
