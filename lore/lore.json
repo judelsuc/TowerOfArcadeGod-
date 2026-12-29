@@ -722,5 +722,12 @@
 		"anecdotes": [
 			"Joust (Williams, 1982) : deux chevaliers sur autruches volantes s'affrontent a la lance au-dessus d'un lac de lave, avec des oeufs qui eclosent. / Joust (Williams, 1982): two knights on flying ostriches joust with lances above a lava lake, with hatching eggs."
 		]
+	},
+	"96": {
+		"god": "Gardien de la frontiere, dieu du radar / Keeper of the Frontier, god of the radar",
+		"domain": "Defender / patrouille spatiale",
+		"anecdotes": [
+			"Defender (Williams, 1980, Eugene Jarvis) : monde horizontal de 5 écrans avec mini-radar, des landers kidnappent les humains qu'il faut sauver en volant sous eux. / Defender (Williams, 1980, Eugene Jarvis): a 5-screen-wide horizontal world with a mini-radar; landers abduct humans you must rescue by flying beneath them."
+		]
 	}
 }
