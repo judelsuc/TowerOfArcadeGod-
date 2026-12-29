@@ -379,5 +379,12 @@
 		"anecdotes": [
 			"Puyo Puyo (1991, Compile) : groupes de 4+ de mêmes couleurs, chaînes qui font exploser l'adversaire. / Puyo Puyo (1991, Compile): groups of 4+ same colors, chains that blow up the opponent."
 		]
+	},
+	"47": {
+		"god": "Jack, dieu des bombes / Jack, god of bombs",
+		"domain": "Bomb Jack / plateforme collecte",
+		"anecdotes": [
+			"Bomb Jack (1984, Tecmo) : sauter de plateforme en plateforme pour désamorcer toutes les bombes. / Bomb Jack (1984, Tecmo): jump across platforms to defuse all the bombs."
+		]
 	}
 }
