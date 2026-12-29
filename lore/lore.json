@@ -351,5 +351,12 @@
 		"anecdotes": [
 			"Out Run (1986, Sega) : pseudo-3D, virages, trafic, et la Ferrari Testarossa blanche. / Out Run (1986, Sega): pseudo-3D, curves, traffic, and the white Testarossa."
 		]
+	},
+	"43": {
+		"god": "Contra, dieu des commandos / Contra, god of commandos",
+		"domain": "run & gun side-view / Contra",
+		"anecdotes": [
+			"Contra (1987, Konami) et son code Konami (↑↑↓↓←→←→BA) pour 30 vies. / Contra (1987, Konami) and its Konami code (↑↑↓↓←→←→BA) for 30 lives."
+		]
 	}
 }
