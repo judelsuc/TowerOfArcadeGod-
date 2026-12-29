@@ -631,5 +631,12 @@
 		"anecdotes": [
 			"Asteroids (1979, Atari) : vaisseau vectoriel, astéroïdes qui se scindent, wrap-around de l'écran. / Asteroids (1979, Atari): vector ship, splitting asteroids, screen wrap-around."
 		]
+	},
+	"83": {
+		"god": "Hermès, dieu des voleurs / Hermes, god of thieves",
+		"domain": "Thief / infiltration 2D",
+		"anecdotes": [
+			"Thief (1998, Looking Glass) : infiltrer, voler sans être vu, cônes de vision des gardes. / Thief (1998, Looking Glass): infiltrate, steal unseen, guard vision cones."
+		]
 	}
 }
