@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy", "cookingmama"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -58,6 +58,7 @@ const SCENES := {
 	"lemmings": "res://styles/lemmings/lemmings.tscn",
 	"puzzlebobble": "res://styles/puzzlebobble/puzzlebobble.tscn",
 	"meatboy": "res://styles/meatboy/meatboy.tscn",
+	"cookingmama": "res://styles/cookingmama/cookingmama.tscn",
 }
 
 static func family_of(style_id: int) -> String:
