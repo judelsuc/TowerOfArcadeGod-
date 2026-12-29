@@ -624,5 +624,12 @@
 		"anecdotes": [
 			"Pang / Buster Bros (1990, Capcom) : tirer un harpon vertical, chaque grosse bulle se scinde en deux plus petites. / Pang / Buster Bros (1990, Capcom): fire a vertical harpoon, each big bubble splits into two smaller ones."
 		]
+	},
+	"82": {
+		"god": "Cosmos, dieu des astéroïdes / Cosmos, god of asteroids",
+		"domain": "Asteroids / vaisseau vectoriel",
+		"anecdotes": [
+			"Asteroids (1979, Atari) : vaisseau vectoriel, astéroïdes qui se scindent, wrap-around de l'écran. / Asteroids (1979, Atari): vector ship, splitting asteroids, screen wrap-around."
+		]
 	}
 }
