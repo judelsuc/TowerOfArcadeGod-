@@ -12,16 +12,7 @@ const CELL := 22.0
 const OX := 110.0
 const OY := 50.0
 const PANEL_X := 380.0
-
-const SHAPES := {
-	"I": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
-	"O": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-	"T": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
-	"S": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-	"Z": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
-	"J": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
-	"L": [Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
-}
+const VOWELS := "AEIOUY"
 
 const WORDS := [
 	"ARC", "GOD", "TOWER", "STAR", "MOON", "FIRE", "WATER", "LIGHT", "DARK", "PLAY",
@@ -31,22 +22,25 @@ const WORDS := [
 	"HEART", "MAGIC", "PIXEL", "POWER", "ROBOT", "STORM", "BRAVE", "CHAOS", "DANCE", "EMBER",
 	"FROST", "GLORY", "HASTE", "IVORY", "JUICE", "KARMA", "LASER", "MYTH", "NOBLE", "ORBIT",
 	"PRISM", "QUARK", "RAPID", "SOLAR", "TIGER", "UNITY", "VIVID", "WALTZ", "YIELD", "ZESTY",
+	"CAT", "DOG", "SUN", "RUN", "FUN", "SKY", "SEA", "CAR", "BUS", "HAT",
+	"BAT", "MAP", "PEN", "BOX", "FOX", "OWL", "APE", "ELM", "OAK", "PIE",
+	"ARM", "LEG", "EYE", "EAR", "TOE", "HIP", "LIP", "GUM", "TEA", "JAM",
+	"HONEY", "APPLE", "GRAPE", "LEMON", "BREAD", "CHEESE", "BUTTER", "SUGAR", "PEPPER", "ONION",
+	"STONE", "CLOUD", "RIVER", "OCEAN", "BEACH", "HILL", "MUSIC", "PIANO", "DISCO", "PARTY",
+	"HOUSE", "CHAIR", "TABLE", "DOOR", "WATCH", "PHONE", "MONEY", "HAPPY", "SMILE", "ANGEL",
 ]
 
+var word_set := {}
 var grid: Array = []
-var cur_cells: Array = []
-var cur_letters: Array = []
-var cur_pos := Vector2i.ZERO
+var cur_letter := "A"
+var cur_x := 0
+var cur_y := 0
 var acc := 0.0
-var lock_acc := 0.0
 var score := 0
-var lines := 0
-var level := 1
 var target := 2000
 var time_left := 180.0
-var rack: Array = []
-var last_word := ""
-var word_flash := 0.0
+var cascades := 0
+var last_words: Array = []
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -54,6 +48,10 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	target = int(data.params.get("wt_target", 2000))
 	time_left = data.params.get("wt_time", 180.0)
+	word_set.clear()
+	for w in WORDS:
+		word_set[w] = true
+		word_set[w.reverse()] = true
 	grid.clear()
 	for r in ROWS:
 		var row: Array = []
@@ -61,121 +59,114 @@ func setup(data: LevelData) -> void:
 			row.append("")
 		grid.append(row)
 	score = 0
-	lines = 0
-	level = 1
+	cascades = 0
+	last_words.clear()
 	acc = 0.0
-	lock_acc = 0.0
-	rack.clear()
-	last_word = ""
-	word_flash = 0.0
 	finished = false
 	_spawn()
 
 func _spawn() -> void:
-	var keys := SHAPES.keys()
-	var shape: Array = SHAPES[keys[rng.randi_range(0, keys.size() - 1)]]
-	cur_cells = shape.duplicate()
-	cur_letters.clear()
-	for i in cur_cells.size():
-		cur_letters.append(char(rng.randi_range(65, 90)))
-	cur_pos = Vector2i(COLS / 2 - 2, 0)
-	if _collides(cur_cells, cur_pos):
+	if rng.randf() < 0.45:
+		cur_letter = VOWELS[rng.randi_range(0, VOWELS.length() - 1)]
+	else:
+		cur_letter = char(rng.randi_range(65, 90))
+	cur_x = COLS / 2
+	cur_y = 0
+	if grid[0][cur_x] != "":
 		finished = true
 		level_lost.emit()
 
-func _rotate(cells: Array) -> Array:
-	var out: Array = []
-	for c in cells:
-		out.append(Vector2i(-c.y, c.x))
-	var mx := 0
-	var my := 0
-	for c in out:
-		mx = mini(mx, c.x)
-		my = mini(my, c.y)
-	for i in out.size():
-		out[i] -= Vector2i(mx, my)
-	return out
+func _land() -> void:
+	grid[cur_y][cur_x] = cur_letter
+	_resolve()
+	if not finished:
+		_spawn()
 
-func _collides(cells: Array, pos: Vector2i) -> bool:
-	for c in cells:
-		var p: Vector2i = pos + c
-		if p.x < 0 or p.x >= COLS or p.y >= ROWS:
-			return true
-		if p.y >= 0 and grid[p.y][p.x] != "":
-			return true
-	return false
-
-func _lock_piece() -> void:
-	for i in cur_cells.size():
-		var p: Vector2i = cur_pos + cur_cells[i]
-		if p.y >= 0:
-			grid[p.y][p.x] = cur_letters[i]
-	_clear_lines()
-	_spawn()
-
-func _clear_lines() -> void:
-	var n := 0
-	var letters: Array = []
-	var r := ROWS - 1
-	while r >= 0:
-		var full := true
-		for c in COLS:
-			if grid[r][c] == "":
-				full = false
-				break
-		if full:
-			for c in COLS:
-				letters.append(grid[r][c])
-			grid.remove_at(r)
-			var row: Array = []
-			for c in COLS:
-				row.append("")
-			grid.insert(0, row)
-			n += 1
-		else:
-			r -= 1
-	if n == 0:
-		return
-	lines += n
-	level = 1 + lines / 10
-	var pts := [0, 100, 300, 500, 800][mini(n, 4)] * level
-	score += pts
-	GameManager.add_score(pts)
-	for l in letters:
-		rack.append(l)
-		while rack.size() > 16:
-			rack.pop_front()
-	_check_word()
+func _resolve() -> void:
+	var depth := 0
+	while true:
+		var found := _find_words()
+		if found.is_empty():
+			break
+		depth += 1
+		cascades = maxi(cascades, depth)
+		var cells := {}
+		var base := 0
+		for entry in found:
+			var w: String = entry.word
+			base += w.length() * w.length() * 50
+			for cell in entry.cells:
+				cells[cell] = true
+		var pts := base * depth
+		score += pts
+		GameManager.add_score(pts)
+		last_words.clear()
+		for entry in found:
+			last_words.append(entry.word)
+		for cell in cells.keys():
+			grid[cell.y][cell.x] = ""
+		_apply_gravity()
 	if score >= target and not finished:
 		finished = true
 		GameManager.add_score(300)
 		level_won.emit()
 
-func _check_word() -> void:
-	var sorted := WORDS.duplicate()
-	sorted.sort_custom(func(a, b): return a.length() > b.length())
-	for w in sorted:
-		var counts := {}
-		for l in rack:
-			counts[l] = counts.get(l, 0) + 1
-		var ok := true
-		for ch in w:
-			if counts.get(ch, 0) <= 0:
-				ok = false
-				break
-			counts[ch] -= 1
-		if ok:
-			for ch in w:
-				rack.erase(ch)
-			last_word = w
-			word_flash = 2.5
-			var bonus := w.length() * w.length() * 60
-			score += bonus
-			GameManager.add_score(bonus)
-			return
+func _apply_gravity() -> void:
+	for c in COLS:
+		var stack: Array = []
+		for r in range(ROWS - 1, -1, -1):
+			if grid[r][c] != "":
+				stack.append(grid[r][c])
+		for r in ROWS:
+			grid[r][c] = ""
+		var i := 0
+		for r in range(ROWS - 1, ROWS - 1 - stack.size(), -1):
+			grid[r][c] = stack[i]
+			i += 1
+
+const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
+
+func _find_words() -> Array:
+	var found: Array = []
+	for r in ROWS:
+		for c in COLS:
+			if grid[r][c] == "":
+				continue
+			for d in DIRS:
+				var pr := r - d.y
+				var pc := c - d.x
+				if pr >= 0 and pr < ROWS and pc >= 0 and pc < COLS and grid[pr][pc] != "":
+					continue
+				var run := ""
+				var cells: Array = []
+				var rr := r
+				var cc := c
+				while rr >= 0 and rr < ROWS and cc >= 0 and cc < COLS and grid[rr][cc] != "":
+					run += grid[rr][cc]
+					cells.append(Vector2i(cc, rr))
+					rr += d.y
+					cc += d.x
+				_check_run(run, cells, found)
+	return found
+
+func _check_run(run: String, cells: Array, found: Array) -> void:
+	var n := run.length()
+	if n < 3:
+		return
+	for start in n - 2:
+		for l in range(3, n - start + 1):
+			var sub := run.substr(start, l)
+			if word_set.has(sub):
+				var dup := false
+				for e in found:
+					if e.word == sub:
+						dup = true
+						break
+				if not dup:
+					found.append({"word": sub, "cells": cells.slice(start, start + l)})
 
 func _interval() -> float:
-	return maxf(0.07, 0.75 - (level - 1) * 0.055)
+	return 0.55
 
 func _process(delta: float) -> void:
 	if finished:
@@ -185,55 +176,30 @@ func _process(delta: float) -> void:
 		finished = true
 		level_lost.emit()
 		return
-	if word_flash > 0.0:
-		word_flash -= delta
 	var soft := Input.is_action_pressed("ui_down")
-	if Input.is_action_just_pressed("ui_left") and not _collides(cur_cells, cur_pos + Vector2i(-1, 0)):
-		cur_pos += Vector2i(-1, 0)
-		lock_acc = 0.0
-	if Input.is_action_just_pressed("ui_right") and not _collides(cur_cells, cur_pos + Vector2i(1, 0)):
-		cur_pos += Vector2i(1, 0)
-		lock_acc = 0.0
-	if Input.is_action_just_pressed("ui_up") or Input.is_action_just_pressed("ui_accept"):
-		var rc := _rotate(cur_cells)
-		for k in [0, 1, -1, 2, -2]:
-			if not _collides(rc, cur_pos + Vector2i(k, 0)):
-				cur_cells = rc
-				cur_pos += Vector2i(k, 0)
-				lock_acc = 0.0
-				break
+	if Input.is_action_just_pressed("ui_left") and cur_x > 0 and grid[cur_y][cur_x - 1] == "" and (cur_y == ROWS - 1 or grid[cur_y + 1][cur_x - 1] != "" or _can_move_down()):
+		cur_x -= 1
+	if Input.is_action_just_pressed("ui_right") and cur_x < COLS - 1 and grid[cur_y][cur_x + 1] == "" and (cur_y == ROWS - 1 or grid[cur_y + 1][cur_x + 1] != "" or _can_move_down()):
+		cur_x += 1
 	if Input.is_action_just_pressed("ui_cancel"):
-		var d := 0
-		while not _collides(cur_cells, cur_pos + Vector2i(0, 1)):
-			cur_pos += Vector2i(0, 1)
-			d += 1
-		score += d * 2
-		GameManager.add_score(d * 2)
-		_lock_piece()
+		while _can_move_down():
+			cur_y += 1
+		_land()
 		queue_redraw()
 		return
-	acc += delta * (18.0 if soft else 1.0)
-	var step := _interval()
-	while acc >= step:
-		acc -= step
-		if not _collides(cur_cells, cur_pos + Vector2i(0, 1)):
-			cur_pos += Vector2i(0, 1)
-			if soft:
-				score += 1
-			lock_acc = 0.0
+	acc += delta * (16.0 if soft else 1.0)
+	while acc >= _interval():
+		acc -= _interval()
+		if _can_move_down():
+			cur_y += 1
 		else:
-			lock_acc += step
-			if lock_acc >= 0.25:
-				_lock_piece()
-				queue_redraw()
-				return
+			_land()
+			queue_redraw()
+			return
 	queue_redraw()
 
-func _ghost_pos() -> Vector2i:
-	var p := cur_pos
-	while not _collides(cur_cells, p + Vector2i(0, 1)):
-		p += Vector2i(0, 1)
-	return p
+func _can_move_down() -> bool:
+	return cur_y + 1 >= ROWS or grid[cur_y + 1][cur_x] == ""
 
 func _draw() -> void:
 	var bg: Color = Color(palette.get("bg", "0a0a1a"))
@@ -245,34 +211,19 @@ func _draw() -> void:
 		for c in COLS:
 			var l: String = grid[r][c]
 			if l != "":
-				var cell := Rect2(OX + c * CELL + 1, OY + r * CELL + 1, CELL - 2, CELL - 2)
-				draw_rect(cell, Color(palette.get("block", "8888ff")))
+				draw_rect(Rect2(OX + c * CELL + 1, OY + r * CELL + 1, CELL - 2, CELL - 2), Color(palette.get("block", "8888ff")))
 				draw_string(font, Vector2(OX + c * CELL + 6, OY + r * CELL + 16), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
-	var gp := _ghost_pos()
-	if gp != cur_pos:
-		for i in cur_cells.size():
-			var p: Vector2i = gp + cur_cells[i]
-			if p.y >= 0:
-				draw_rect(Rect2(OX + p.x * CELL + 1, OY + p.y * CELL + 1, CELL - 2, CELL - 2), Color("ffffff").darkened(0.7), false, 1.0)
-	for i in cur_cells.size():
-		var p: Vector2i = cur_pos + cur_cells[i]
-		if p.y >= 0:
-			var cell := Rect2(OX + p.x * CELL + 1, OY + p.y * CELL + 1, CELL - 2, CELL - 2)
-			draw_rect(cell, Color(palette.get("player", "ffee00")))
-			draw_string(font, Vector2(OX + p.x * CELL + 6, OY + p.y * CELL + 16), cur_letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("111111"))
+	if not finished:
+		draw_rect(Rect2(OX + cur_x * CELL + 1, OY + cur_y * CELL + 1, CELL - 2, CELL - 2), Color(palette.get("player", "ffee00")))
+		draw_string(font, Vector2(OX + cur_x * CELL + 6, OY + cur_y * CELL + 16), cur_letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("111111"))
 	var txt: Color = Color(palette.get("pellet", "ffffff"))
 	draw_string(font, Vector2(PANEL_X, 40), "WORDTRIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(palette.get("player", "ffee00")))
 	draw_string(font, Vector2(PANEL_X, 70), "Score %d / %d" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
 	draw_string(font, Vector2(PANEL_X, 92), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PANEL_X, 114), "Lignes %d  Niv %d" % [lines, level], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PANEL_X, 150), "RACK:", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	var rx := PANEL_X
-	for l in rack:
-		draw_rect(Rect2(rx, 162, 24, 26), Color(palette.get("block", "8888ff")))
-		draw_string(font, Vector2(rx + 7, 181), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
-		rx += 28
-	if last_word != "":
-		var wc: Color = Color("ffee00") if word_flash > 0.0 else txt
-		draw_string(font, Vector2(PANEL_X, 230), "MOT: %s" % last_word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, wc)
-	draw_string(font, Vector2(PANEL_X, 500), "G/D bouger  Haut/Entree tourner" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
-	draw_string(font, Vector2(PANEL_X, 520), "Bas = descente  Echap = hard drop" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PANEL_X, 114), "Cascades max %d" % cascades, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
+	var wy := 150
+	for w in last_words.slice(maxi(0, last_words.size() - 4)):
+		draw_string(font, Vector2(PANEL_X, wy), "MOT: %s" % w, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffee00"))
+		wy += 22
+	draw_string(font, Vector2(PANEL_X, 500), "G/D = colonne  Bas = vite" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PANEL_X, 520), "Echap = lacher  Mots >= 3 lettres, 4 directions" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
