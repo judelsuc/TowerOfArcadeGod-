@@ -715,5 +715,12 @@
 		"anecdotes": [
 			"Wordtris melange Tetris (Alexey Pajitnov, 1984) et les jeux de lettres : chaque ligne effacee offre ses lettres, et former un mot rapporte un gros bonus. / Wordtris mixes Tetris (Alexey Pajitnov, 1984) with word games: each cleared line yields its letters, and spelling a word earns a big bonus."
 		]
+	},
+	"95": {
+		"god": "Chevaucheur des vents, dieu des joutes aeriennes / Rider of the Winds, god of aerial jousts",
+		"domain": "Joust / chevaliers volants",
+		"anecdotes": [
+			"Joust (Williams, 1982) : deux chevaliers sur autruches volantes s'affrontent a la lance au-dessus d'un lac de lave, avec des oeufs qui eclosent. / Joust (Williams, 1982): two knights on flying ostriches joust with lances above a lava lake, with hatching eggs."
+		]
 	}
 }
