@@ -365,5 +365,12 @@
 		"anecdotes": [
 			"Alien Syndrome (1987, Sega) : top-down, sauver les captifs et exterminer les aliens avant la sortie. / Alien Syndrome (1987, Sega): top-down, rescue captives and wipe out aliens before the exit."
 		]
+	},
+	"45": {
+		"god": "Suzuki, dieu des motos / Suzuki, god of motorbikes",
+		"domain": "Hang-On / course moto pseudo-3D",
+		"anecdotes": [
+			"Hang-On (1985, Sega) : première moto pilotée en pseudo-3D avec le guidon hydraulique de la borne. / Hang-On (1985, Sega): first pseudo-3D motorbike with the hydraulic handlebar cabinet."
+		]
 	}
 }
