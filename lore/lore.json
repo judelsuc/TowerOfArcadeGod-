@@ -736,5 +736,12 @@
 		"anecdotes": [
 			"Scramble (Konami, 1981) : le premier shmup a scrolling dans des cavernes, avec une jauge de carburant a remplir via des depots. / Scramble (Konami, 1981): the first cave-scrolling shmup, with a fuel gauge refilled at ground depots."
 		]
+	},
+	"98": {
+		"god": "Freres des glaces, dieux jumeaux de la neige / Brothers of Ice, twin gods of snow",
+		"domain": "Snow Bros / boules de neige",
+		"anecdotes": [
+			"Snow Bros (Taito, 1990) : deux freres poussent des boules de neige qui grossissent en emprisonnant les ennemis, puis les font exploser. / Snow Bros (Taito, 1990): two brothers push snowballs that grow while trapping enemies, then burst them."
+		]
 	}
 }
