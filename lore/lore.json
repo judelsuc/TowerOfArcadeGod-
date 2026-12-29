@@ -484,5 +484,12 @@
 		"anecdotes": [
 			"Turican (1990, Factor 5) : side-scroller culte sur Amiga, célèbre pour son power-up en croix et ses énormes boss. / Turican (1990, Factor 5): cult Amiga side-scroller famous for its multi-shot power-up and huge bosses."
 		]
+	},
+	"62": {
+		"god": "Kong, dieu du tonneau / Kong, god of the barrel",
+		"domain": "Donkey Kong / niveau de grimpe",
+		"anecdotes": [
+			"Donkey Kong (1981, Nintendo) : le jeu qui a lancé Mario, des tonneaux roulent sur des poutres. / Donkey Kong (1981, Nintendo): the game that launched Mario, with barrels rolling down girders."
+		]
 	}
 }
