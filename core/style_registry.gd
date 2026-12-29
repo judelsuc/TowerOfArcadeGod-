@@ -1,7 +1,7 @@
 class_name StyleRegistry
 extends RefCounted
 
-const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy", "cookingmama", "versusfighting", "tron", "centipede", "tank", "galaxy2d", "turican", "donkeykong", "flappy", "jackpot", "hotline", "frogger", "jonglage", "kickoff", "starraiders"]
+const FAMILIES := ["shmup", "maze", "sokoban", "fight", "platformer", "rungun", "breakout", "pinball", "rhythm", "beatnup", "skate", "match3", "supercar", "solomon", "digdug", "loderunner", "motocross", "twinstick", "bomberman", "shmupv", "redbaron", "galaga", "angrybirds", "spindizzy", "marblemadness", "westphaser", "shufflepuck", "spyhunter", "spaceharrier", "punchout", "tetris", "solitaire", "demineur", "shoplifter", "moonpatrol", "enduro", "paperboy", "bioniccommando", "strider", "princeofpersia", "rickdangerous", "cairn", "outrun", "contra", "aliensyndrome", "hangon", "puyopuyo", "bombjack", "gauntlet", "pachinko", "rampage", "mahjong", "lemmings", "puzzlebobble", "meatboy", "cookingmama", "versusfighting", "tron", "centipede", "tank", "galaxy2d", "turican", "donkeykong", "flappy", "jackpot", "hotline", "frogger", "jonglage", "kickoff", "starraiders", "bubblebobble"]
 const SCENES := {
 	"shmup": "res://styles/shmup_horizontal/shmup_horizontal.tscn",
 	"maze": "res://styles/maze/maze.tscn",
@@ -73,6 +73,7 @@ const SCENES := {
 	"jonglage": "res://styles/jonglage/jonglage.tscn",
 	"kickoff": "res://styles/kickoff/kickoff.tscn",
 	"starraiders": "res://styles/starraiders/starraiders.tscn",
+	"bubblebobble": "res://styles/bubblebobble/bubblebobble.tscn",
 }
 
 static func family_of(style_id: int) -> String:

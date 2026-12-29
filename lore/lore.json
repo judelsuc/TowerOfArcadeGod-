@@ -540,5 +540,12 @@
 		"anecdotes": [
 			"Star Raiders (1979, Atari) : défendre sa base contre des vagues de vaisseaux ennemis. / Star Raiders (1979, Atari): defend your base against waves of enemy ships."
 		]
+	},
+	"70": {
+		"god": "Bub, dieu des bulles / Bub, god of bubbles",
+		"domain": "Bubble Bobble / ennemis en bulles",
+		"anecdotes": [
+			"Bubble Bobble (1986, Taito) : enfermer les dragons dans des bulles et les faire éclater. / Bubble Bobble (1986, Taito): trap dragons in bubbles and pop them."
+		]
 	}
 }
