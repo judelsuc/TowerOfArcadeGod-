@@ -5,14 +5,14 @@ const PARENTS := [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9]
 const LENGTHS := [0.0, 30.0, 0.0, 18.0, 18.0, 18.0, 18.0, 22.0, 22.0, 22.0, 22.0]
 const HEAD_RADIUS := 10.0
 
-const IDLE := [0.0, 0.0, 2.6, 2.7, -2.6, -2.7, 0.15, 0.1, -0.15, 0.1]
-const WALK_A := [0.0, 0.05, 2.4, 2.6, -2.8, -2.9, 0.5, 0.2, -0.4, 0.5]
-const WALK_B := [0.0, -0.05, 2.8, 2.9, -2.4, -2.5, -0.4, 0.5, 0.5, 0.2]
-const PUNCH := [0.0, 0.15, 2.6, 2.7, -1.57, -1.57, 0.15, 0.1, -0.15, 0.3]
-const KICK := [0.0, -0.1, 2.6, 2.7, -2.6, -2.7, 0.15, 0.1, -1.45, -1.45]
-const HIT := [-0.35, -0.3, 2.2, 2.0, -2.9, -3.0, 0.2, 0.1, -0.2, 0.4]
-const KO := [0.0, 0.2, 2.8, 2.9, -2.8, -2.9, 0.4, 0.3, -0.4, 0.3]
-const WIN := [0.0, -0.1, 2.6, 2.7, -2.9, -2.8, 0.15, 0.1, -0.15, 0.1]
+const IDLE := [0.0, 0.0, 0.0, 2.6, 2.7, -2.6, -2.7, 0.15, 0.1, -0.15, 0.1]
+const WALK_A := [0.0, 0.05, 0.0, 2.4, 2.6, -2.8, -2.9, 0.5, 0.2, -0.4, 0.5]
+const WALK_B := [0.0, -0.05, 0.0, 2.8, 2.9, -2.4, -2.5, -0.4, 0.5, 0.5, 0.2]
+const PUNCH := [0.0, 0.15, 0.0, 2.6, 2.7, -1.57, -1.57, 0.15, 0.1, -0.15, 0.3]
+const KICK := [0.0, -0.1, 0.0, 2.6, 2.7, -2.6, -2.7, 0.15, 0.1, -1.45, -1.45]
+const HIT := [-0.35, -0.3, 0.0, 2.2, 2.0, -2.9, -3.0, 0.2, 0.1, -0.2, 0.4]
+const KO := [0.0, 0.2, 0.0, 2.8, 2.9, -2.8, -2.9, 0.4, 0.3, -0.4, 0.3]
+const WIN := [0.0, -0.1, 0.0, 2.6, 2.7, -2.9, -2.8, 0.15, 0.1, -0.15, 0.1]
 
 var pos := Vector2.ZERO
 var facing := 1
@@ -58,10 +58,10 @@ func _ragdoll_step(delta: float) -> void:
 			var dist := diff.length()
 			if dist == 0.0:
 				continue
-			var rest := (LENGTHS[a] + LENGTHS[b]) * 0.5
+			var rest: float = (LENGTHS[a] + LENGTHS[b]) * 0.5
 			if rest <= 0.0:
 				rest = HEAD_RADIUS * 2.0
-			var corr := diff * ((dist - rest) / dist) * 0.5
+			var corr: Vector2 = diff * ((dist - rest) / dist) * 0.5
 			points[a] += corr
 			points[b] -= corr
 
@@ -86,7 +86,7 @@ func joints() -> Array[Vector2]:
 		var wa: float = tilt if i == 0 else world_ang[PARENTS[i]] + angles[i]
 		world_ang.append(wa)
 		var base: Vector2 = pos if i == 0 else pts[PARENTS[i]]
-		var p := base + Vector2(sin(wa), -cos(wa)) * LENGTHS[i]
+		var p: Vector2 = base + Vector2(sin(wa), -cos(wa)) * LENGTHS[i]
 		if facing < 0:
 			p.x = pos.x - (p.x - pos.x)
 		pts.append(p)

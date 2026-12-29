@@ -24,7 +24,7 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 5353
 	palette = data.params.get("palette", {})
-	time_left = data.params.get("pb_time", 120.0)
+	time_left = data.params.get("pz_time", 120.0)
 	grid.clear()
 	for r in ROWS:
 		var row: Array = []
