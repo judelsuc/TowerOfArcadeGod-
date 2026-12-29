@@ -386,5 +386,12 @@
 		"anecdotes": [
 			"Bomb Jack (1984, Tecmo) : sauter de plateforme en plateforme pour désamorcer toutes les bombes. / Bomb Jack (1984, Tecmo): jump across platforms to defuse all the bombs."
 		]
+	},
+	"48": {
+		"god": "Gaunt, dieu du donjon / Gaunt, god of the dungeon",
+		"domain": "Gauntlet / donjon top-down",
+		"anecdotes": [
+			"Gauntlet (1985, Atari) : jusqu'à 4 joueurs contre des hordes de monstres, des clés et la sortie. / Gauntlet (1985, Atari): up to 4 players against monster hordes, keys and the exit."
+		]
 	}
 }
