@@ -33,6 +33,7 @@ var balls: Array = []
 var ball_cd := [0.0, 0.0]
 var sparks: Array = []
 var fx := Fx.new()
+var queued := ""          # touche pressée pendant l'arrêt sur image
 var freeze := 0.0
 var clock := 0.0
 var cheer := 0.0
@@ -69,6 +70,12 @@ func _start_round() -> void:
 	banner = "ROUND %d" % round_no
 	pause_t = 0.8
 
+func _tapped(action: String) -> bool:
+	if Input.is_action_just_pressed(action) or queued == action:
+		queued = ""
+		return true
+	return false
+
 func _physics_process(delta: float) -> void:
 	clock += delta
 	cheer = maxf(0.0, cheer - delta)
@@ -79,6 +86,9 @@ func _physics_process(delta: float) -> void:
 	sparks = sparks.filter(func(s): return s.t > 0.0)
 	queue_redraw()
 	if freeze > 0.0 and not finished:
+		for a in ["btn_b", "btn_c", "ui_accept", "ui_up"]:
+			if Input.is_action_just_pressed(a):
+				queued = a
 		return
 	if finished:
 		player.update(delta)
@@ -96,16 +106,16 @@ func _physics_process(delta: float) -> void:
 	time_left -= delta
 	for i in 2:
 		ball_cd[i] = maxf(0.0, ball_cd[i] - delta)
-	if Input.is_action_just_pressed("ui_accept"):
+	if _tapped("ui_accept"):
 		if player.strike("punch"):
 			Snd.play(self, "swish")
-	elif Input.is_action_just_pressed("btn_c"):
+	elif _tapped("btn_c"):
 		if player.strike("kick"):
 			Snd.play(self, "swish", 0.8)
-	elif Input.is_action_just_pressed("btn_b"):
+	elif _tapped("btn_b"):
 		_cast(player)
 	_ai(delta)
-	var a: String = player.step(delta, Input.get_axis("ui_left", "ui_right"), SPEED, Input.is_action_just_pressed("ui_up"), enemy.feet.x)
+	var a: String = player.step(delta, Input.get_axis("ui_left", "ui_right"), SPEED, _tapped("ui_up"), enemy.feet.x)
 	var b: String = enemy.step(delta, ai_dir, AI_SPEED, ai_jump, player.feet.x)
 	ai_jump = false
 	Fighter.separate(player, enemy)
