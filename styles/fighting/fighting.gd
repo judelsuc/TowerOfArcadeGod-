@@ -23,6 +23,7 @@ var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var sparks: Array = []
 var fx := Fx.new()
+var queued := ""          # touche pressée pendant l'arrêt sur image
 var freeze := 0.0        # arrêt sur image des gros coups
 var clock := 0.0
 var petals: Array = []
@@ -51,6 +52,12 @@ func setup(data: LevelData) -> void:
 	ai_kick = rng.randf_range(0.25, 0.6)
 	ai_aggro = rng.randf_range(0.75, 0.95)
 
+func _tapped(action: String) -> bool:
+	if Input.is_action_just_pressed(action) or queued == action:
+		queued = ""
+		return true
+	return false
+
 func _physics_process(delta: float) -> void:
 	clock += delta
 	fx.update(delta)
@@ -63,16 +70,19 @@ func _physics_process(delta: float) -> void:
 	sparks = sparks.filter(func(s): return s.t > 0.0)
 	queue_redraw()
 	if freeze > 0.0 and not finished:
+		for a in ["btn_c", "ui_accept"]:
+			if Input.is_action_just_pressed(a):
+				queued = a
 		return
 	if finished:
 		player.update(delta)
 		enemy.update(delta)
 		return
 	round_time -= delta
-	if Input.is_action_just_pressed("ui_accept"):
+	if _tapped("ui_accept"):
 		if player.strike("punch"):
 			Snd.play(self, "swish")
-	elif Input.is_action_just_pressed("btn_c"):
+	elif _tapped("btn_c"):
 		if player.strike("kick"):
 			Snd.play(self, "swish", 0.8)
 	_ai(delta)
