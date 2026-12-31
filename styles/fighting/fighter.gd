@@ -1,0 +1,169 @@
+extends StickMan
+## Combattant des jeux de duel : repère aux pieds, coups avec élan, impact et récupération, garde en reculant.
+
+const SCALE := 1.7
+const MOVES := {
+	"punch": {"hit": 0.12, "len": 0.34, "reach": 84.0, "dmg": 5.0, "stun": 0.3, "push": 170.0},
+	"kick": {"hit": 0.18, "len": 0.5, "reach": 108.0, "dmg": 7.0, "stun": 0.38, "push": 260.0},
+	"cast": {"hit": 0.22, "len": 0.6, "reach": 0.0, "dmg": 0.0, "stun": 0.0, "push": 0.0},
+}
+const GRAV := 1900.0
+const STANCE := [0.0, 0.05, 0.0, 2.6, -1.5, 2.2, -1.5, 2.8, 0.35, -2.75, -0.4]
+const STANCE_B := [0.0, 0.1, 0.0, 2.5, -1.4, 2.1, -1.4, 2.7, 0.5, -2.65, -0.55]
+const GUARD := [0.0, -0.12, 0.0, 2.3, -2.0, 1.9, -1.7, 2.7, 0.4, -2.75, -0.35]
+const CAST := [0.0, 0.2, 0.0, 1.6, 0.0, 1.8, -0.2, 2.5, 0.4, -2.6, -0.2]
+
+var feet := Vector2.ZERO
+var vel := Vector2.ZERO
+var ground := 460.0
+var hp := 100.0
+var move := ""
+var move_t := 0.0
+var slow := 1.0       # > 1 : coups plus lents, donc lisibles
+var stun := 0.0
+var guard := false    # recule : pare les coups de face
+var flash := 0.0
+var clock := 0.0
+
+func reset(p: Vector2, dir: int) -> void:
+	feet = p
+	pos = p - Vector2(0, 44)
+	ground = p.y
+	vel = Vector2.ZERO
+	facing = dir
+	hp = 100.0
+	move = ""
+	stun = 0.0
+	guard = false
+	flash = 0.0
+	ragdoll = false
+	tilt = 0.0
+	set_pose(STANCE)
+	angles = STANCE.duplicate()
+
+func grounded() -> bool:
+	return feet.y >= ground
+
+func is_free() -> bool:
+	return move == "" and stun <= 0.0 and not ragdoll
+
+func strike(m: String) -> bool:
+	if not is_free():
+		return false
+	move = m
+	move_t = 0.0
+	guard = false
+	if m == "cast":
+		set_pose(CAST)
+	else:
+		current_anim = ""
+		play(m, false)
+	return true
+
+func hurt(dmg: float, stun_t: float, push: float) -> void:
+	hp = maxf(0.0, hp - dmg)
+	stun = stun_t
+	move = ""
+	guard = false
+	flash = 0.15
+	vel.x = push
+	set_pose(HIT)
+	angles = HIT.duplicate()
+
+## dir : -1, 0, 1 ; jump : saute si possible. Renvoie le nom du coup qui porte à cette image, ou "".
+func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> String:
+	clock += delta
+	flash = maxf(0.0, flash - delta)
+	var impact := ""
+	if ragdoll:
+		update(delta)
+		return ""
+	if move != "":
+		var before := move_t
+		move_t += delta / slow
+		if before < MOVES[move].hit and move_t >= MOVES[move].hit:
+			impact = move
+		if move_t >= MOVES[move].len:
+			move = ""
+	stun = maxf(0.0, stun - delta)
+	guard = false
+	if is_free():
+		if grounded():
+			facing = 1 if foe_x >= feet.x else -1
+			vel.x = dir * speed
+			guard = dir * facing < 0
+			if jump:
+				vel.y = -720.0
+				guard = false
+		_pose(dir)
+	elif grounded():
+		vel.x = move_toward(vel.x, 0.0, 900.0 * delta)
+	if not grounded() or vel.y < 0.0:
+		vel.y += GRAV * delta
+	feet += vel * delta
+	if feet.y >= ground:
+		feet.y = ground
+		vel.y = 0.0
+	feet.x = clampf(feet.x, 80, 880)
+	pos = feet - Vector2(0, 44)
+	update(delta / slow)
+	return impact
+
+func _pose(dir: float) -> void:
+	if not grounded():
+		set_pose(JUMP_AIR)
+	elif guard:
+		set_pose(GUARD)
+	elif dir != 0:
+		if current_anim != "walk":
+			current_anim = ""
+			play("walk", false)
+	else:
+		set_pose(STANCE if fmod(clock, 0.6) < 0.3 else STANCE_B)
+
+func reaches(m: String, foe) -> bool:
+	var dx: float = (foe.feet.x - feet.x) * facing
+	return dx > -20.0 and dx < MOVES[m].reach and absf(foe.feet.y - feet.y) < 90.0
+
+func chest() -> Vector2:
+	return feet - Vector2(0, 105)
+
+func paint(c: CanvasItem, color: Color) -> void:
+	c.draw_set_transform(Vector2(feet.x, ground), 0.0, Vector2(1.0, 0.25))
+	c.draw_circle(Vector2.ZERO, 44, Color(0, 0, 0, 0.45))
+	c.draw_set_transform(feet * (1.0 - SCALE), 0.0, Vector2(SCALE, SCALE))
+	draw_on(c, Color.WHITE if flash > 0.0 and not ragdoll else color, 5.0)
+	c.draw_set_transform(Vector2.ZERO)
+
+## Deux corps ne se traversent pas au sol.
+static func separate(a, b) -> void:
+	if a.ragdoll or b.ragdoll or absf(a.feet.y - b.feet.y) > 90.0:
+		return
+	var d: float = b.feet.x - a.feet.x
+	var overlap := 50.0 - absf(d)
+	if overlap > 0.0:
+		var s := 1.0 if d >= 0.0 else -1.0
+		a.feet.x = clampf(a.feet.x - s * overlap * 0.5, 80, 880)
+		b.feet.x = clampf(b.feet.x + s * overlap * 0.5, 80, 880)
+
+## Une animation peut laisser `angles` sur un tableau constant : on le copie avant d'interpoler dessus.
+func set_pose(pose: Array) -> void:
+	super.set_pose(pose)
+	if angles.is_read_only():
+		angles = angles.duplicate()
+
+## La version de base vide les articulations avant de les lire.
+func start_ragdoll(floor_y: float, impulse := Vector2(120, -260)) -> void:
+	points = joints()
+	super.start_ragdoll(floor_y, impulse)
+
+## La version de base retourne deux fois les membres quand on regarde à gauche : on calcule à droite puis on reflète.
+func joints() -> Array[Vector2]:
+	if ragdoll or facing > 0:
+		return super.joints()
+	facing = 1
+	var pts := super.joints()
+	facing = -1
+	for i in pts.size():
+		pts[i].x = 2.0 * pos.x - pts[i].x
+	return pts

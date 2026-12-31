@@ -144,7 +144,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"tu_wave": 10 + rng.randi_range(0, 8),
 		"tu_time": 100.0 + rng.randf() * 40.0,
 		"dk_time": 100.0 + rng.randf() * 50.0,
-		"fl_target": 8 + rng.randi_range(0, 8),
+		"fl_target": 12 + rng.randi_range(0, 8),
 		"jp_target": 150 + rng.randi_range(0, 200),
 		"jp_credits": 8 + rng.randi_range(0, 6),
 		"hl_time": 80.0 + rng.randf() * 40.0,
