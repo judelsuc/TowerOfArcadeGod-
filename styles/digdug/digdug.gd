@@ -1,318 +1,421 @@
 extends StyleBase
+## Dig Dug : creuser, gonfler les monstres jusqu'à ce qu'ils éclatent, faire tomber les rochers.
+## Un acteur = {cell, from, t} : il va de from vers cell, t de 0 à 1.
 
-var man := StickMan.new()
+const INFO := {
+	"title": "Dig Dug",
+	"stick4": true,
+	"fr": "Flèches : creuser   Espace (maintenir) : gonfler",
+	"en": "Arrows: dig   Space (hold): pump",
+	"goal_fr": "Gonfle ou écrase tous les monstres. Un rocher tombe quand tu creuses dessous.",
+	"goal_en": "Pump or crush every monster. A rock falls once you dig under it.",
+}
+
+const COLS := 22
+const ROWS := 13
+const CELL := 41.0
+const OX := 29.0
+const OY := 3.0
+const DIRS := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+const KEYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
+const WALK := 5.0
+const DIG := 3.4
+const ENEMY := 2.4
+const GHOST := 1.5
+const PUMP_REACH := 3
+const PUMP_TIME := 0.3
+const FIRE_WARN := 0.9
+const FIRE_TIME := 0.5
+const SOIL := [Color("ffd9a0"), Color("f2b07c"), Color("cf8a6a"), Color("a56a63")]
+const Kit := preload("res://styles/kit.gd")
+const ART := "res://assets/sprites/digdug/"
+
 var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
 var finished := false
-
-var cols := 28
-var rows := 15
-var cell := 34.0
-var ox := 4.0
-var oy := 40.0
-var grid: Array = []
-var gems: Dictionary = {}
-var rocks: Array = []
+var won := false
+var open := {}
+var rocks: Array = []  # {cell, y, state, t}
 var enemies: Array = []
-var particles: Array = []
-var player := {"pos": Vector2.ZERO, "dir": Vector2i(1, 0), "moving": false}
-var round_time := 90.0
-var walk_t := 0.0
-var pump_cd := 0.0
-var spawned := 0
-var total_enemies := 5
-var spawn_timer := 0.0
-
-const SPEED := 130.0
-const DIG_SPEED := 90.0
-const ENEMY_SPEED := 70.0
-const ENEMY_DIG_SPEED := 30.0
+var player := {}
+var face := Vector2i.RIGHT
+var last_key := ""
+var hose: Dictionary = {}  # monstre accroché par la pompe
+var hose_t := 0.0  # temps d'affichage de la pompe
+var pump_t := 0.0
+var total := 0
+var fx := Fx.new()
+var anim_t := 0.0
+var man := StickMan.new()
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 8888
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("dig_time", 90.0)
-	total_enemies = data.params.get("dig_enemies", 5)
-	var n_gems: int = data.params.get("dig_gems", 8)
-	_init_grid(n_gems)
-	player.pos = _cell_center(Vector2i(1, 1))
-	player.dir = Vector2i(1, 0)
-	man.pos = player.pos + Vector2(0, 10)
-	man.facing = 1
-	spawned = 0
-	spawn_timer = 2.0
+	_generate(data.params.get("dig_enemies", 5))
 
-func _init_grid(n_gems: int) -> void:
-	grid.clear()
-	gems.clear()
-	rocks.clear()
-	for r in rows:
-		var row: Array = []
-		for c in cols:
-			if r == 0 or r == rows - 1 or c == 0 or c == cols - 1:
-				row.append(0)
-			else:
-				row.append(1)
-		grid.append(row)
-	for dc in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-		grid[1 + dc.y][1 + dc.x] = 0
-	for i in n_gems:
-		var c := rng.randi_range(2, cols - 3)
-		var r := rng.randi_range(2, rows - 3)
-		if grid[r][c] == 1:
-			gems[Vector2i(c, r)] = true
-	for i in 2 + rng.randi_range(0, 2):
-		var c := rng.randi_range(3, cols - 4)
-		var r := rng.randi_range(2, rows - 4)
-		if grid[r][c] == 1 and not gems.has(Vector2i(c, r)):
-			rocks.append({"cell": Vector2i(c, r), "pos": _cell_center(Vector2i(c, r)), "falling": false, "vy": 0.0})
-			grid[r][c] = 2
+func _generate(n: int) -> void:
+	for x in COLS:
+		open[Vector2i(x, 0)] = true
+	var mid := Vector2i(COLS / 2, ROWS / 2)
+	for y in range(1, mid.y + 1):
+		open[Vector2i(mid.x, y)] = true
+	for dx in [-1, 1]:
+		open[mid + Vector2i(dx, 0)] = true
+	player = {"cell": mid, "from": mid, "t": 1.0}
+	# Une poche fermée par monstre, une par secteur de la carte.
+	var zones := []
+	for zx in [1, 6, 13, 17]:
+		for zy in [2, 8]:
+			zones.append(Vector2i(zx, zy))
+	for i in n:
+		var z: Vector2i = zones.pop_at(rng.randi_range(0, zones.size() - 1))
+		var across := rng.randf() < 0.6
+		var start := z + (Vector2i(0, rng.randi_range(0, 3)) if across else Vector2i(rng.randi_range(0, 2), 0))
+		for k in 4:
+			open[start + (Vector2i(k, 0) if across else Vector2i(0, k))] = true
+		var c := start + (Vector2i(1, 0) if across else Vector2i(0, 1))
+		enemies.append({"cell": c, "from": c, "t": 1.0, "dir": Vector2i.RIGHT if across else Vector2i.DOWN, "kind": "fygar" if i % 3 == 1 else "pooka", "air": 0.0, "ghost": false, "ghost_t": rng.randf_range(6.0, 14.0) + i * 1.5, "fire": -rng.randf_range(2.0, 4.0), "face": 1})
+	total = n
+	while rocks.size() < 5:
+		var c := Vector2i(rng.randi_range(1, COLS - 2), rng.randi_range(2, ROWS - 4))
+		if open.has(c) or open.has(c + Vector2i.DOWN) or open.has(c + Vector2i.UP) or rocks.any(func(r): return absi(r.cell.x - c.x) < 2):
+			continue
+		rocks.append({"cell": c, "y": float(c.y), "state": "still", "t": 0.0})
 
-func _cell_center(c: Vector2i) -> Vector2:
-	return Vector2(ox + c.x * cell + cell / 2, oy + c.y * cell + cell / 2)
+func inside(c: Vector2i) -> bool:
+	return c.x >= 0 and c.x < COLS and c.y >= 0 and c.y < ROWS
 
-func _cell_at(p: Vector2) -> Vector2i:
-	return Vector2i(int((p.x - ox) / cell), int((p.y - oy) / cell))
+func rock_at(c: Vector2i) -> bool:
+	return rocks.any(func(r): return r.cell == c and r.state != "fall")
+
+func _center(c: Vector2i) -> Vector2:
+	return Vector2(OX, OY) + (Vector2(c) + Vector2(0.5, 0.5)) * CELL
+
+func pos_of(a: Dictionary) -> Vector2:
+	return _center(a.from).lerp(_center(a.cell), a.t)
+
+func cell_at(a: Dictionary) -> Vector2i:
+	return a.cell if a.t >= 0.5 else a.from
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		man.update(delta)
-		_update_particles(delta)
-		queue_redraw()
-		return
-	round_time -= delta
-	pump_cd = max(0.0, pump_cd - delta)
-	if round_time <= 0.0:
-		_end(false)
-		return
-	spawn_timer -= delta
-	if spawn_timer <= 0.0 and spawned < total_enemies:
-		spawn_timer = rng.randf_range(1.5, 3.0)
-		_spawn_enemy()
-	_handle_player(delta)
-	_update_enemies(delta)
-	_update_rocks(delta)
-	_update_particles(delta)
-	man.pos = player.pos + Vector2(0, 10)
+	anim_t += delta
+	fx.update(delta)
 	man.update(delta)
-	if enemies.is_empty() and spawned >= total_enemies:
-		_end(true)
-		return
 	queue_redraw()
-
-func _spawn_enemy() -> void:
-	spawned += 1
-	var c := Vector2i(cols / 2, 1)
-	grid[1][cols / 2] = 0
-	enemies.append({"pos": _cell_center(c), "dir": Vector2i(0, 1), "inflate": 0, "stun": 0.0, "alive": true, "kind": "pooka" if rng.randf() < 0.7 else "fygar"})
-
-func _handle_player(delta: float) -> void:
-	var dir := Vector2i.ZERO
-	if Input.is_action_pressed("ui_left"):
-		dir = Vector2i(-1, 0)
-	elif Input.is_action_pressed("ui_right"):
-		dir = Vector2i(1, 0)
-	elif Input.is_action_pressed("ui_up"):
-		dir = Vector2i(0, -1)
-	elif Input.is_action_pressed("ui_down"):
-		dir = Vector2i(0, 1)
-	if dir != Vector2i.ZERO:
-		player.dir = dir
-		walk_t += delta * 10.0
-		man.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
-		man.facing = 1 if dir.x > 0 else (-1 if dir.x < 0 else man.facing)
-		var target_cell := _cell_at(player.pos) + dir
-		var target_px := _cell_center(target_cell)
-		var dist = player.pos.distance_to(target_px)
-		var cell_type: int = grid[target_cell.y][target_cell.x] if (target_cell.x >= 0 and target_cell.x < cols and target_cell.y >= 0 and target_cell.y < rows) else 0
-		var spd := DIG_SPEED if cell_type == 1 else SPEED
-		var step := spd * delta
-		if dist <= step:
-			player.pos = target_px
-			if cell_type == 1:
-				grid[target_cell.y][target_cell.x] = 0
-				_spawn_dig_particles(target_px)
-				if gems.has(target_cell):
-					gems.erase(target_cell)
-					GameManager.add_score(50)
-				_check_rock_above(target_cell)
-		elif cell_type != 2:
-			player.pos = player.pos.move_toward(target_px, step)
-	else:
-		man.set_pose(StickMan.IDLE)
-	if Input.is_action_just_pressed("ui_accept") and pump_cd <= 0.0:
-		pump_cd = 0.3
-		_try_pump()
-
-func _check_rock_above(c: Vector2i) -> void:
-	for rk in rocks:
-		if rk.falling or rk.cell.x != c.x or rk.cell.y >= c.y:
-			continue
-		var clear := true
-		for rr in range(rk.cell.y + 1, c.y + 1):
-			if grid[rr][c.x] != 0:
-				clear = false
-				break
-		if clear:
-			rk.falling = true
-			rk.vy = 0.0
-
-func _try_pump() -> void:
-	var p = player.pos
+	if finished:
+		return
+	_update_player(delta)
 	for e in enemies:
-		if e.alive and e.inflate < 4 and p.distance_to(e.pos) < 40.0:
-			e.inflate += 1
-			e.stun = 0.4
-			GameManager.add_score(10)
-			if e.inflate >= 4:
-				_pop(e)
-			return
-
-func _pop(e: Dictionary) -> void:
-	e.alive = false
-	GameManager.add_score(200)
-	for i in 12:
-		particles.append({"pos": e.pos, "vel": Vector2(cos(i * TAU / 12), sin(i * TAU / 12)) * rng.randf_range(60, 200), "life": rng.randf_range(0.3, 0.6)})
-	enemies = enemies.filter(func(x): return x.alive)
-
-func _update_enemies(delta: float) -> void:
+		_update_enemy(e, delta)
+	_update_rocks(delta)
+	if finished:
+		return
 	for e in enemies:
-		if not e.alive:
-			continue
-		if e.inflate > 0:
-			if e.stun > 0.0:
-				e.stun -= delta
-			else:
-				e.inflate = max(0, e.inflate - delta * 0.7)
-			continue
-		var to_p = player.pos - e.pos
-		if to_p.length() > 8.0:
-			var options: Array = []
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if d == -e.dir:
-					continue
-				var nc = _cell_at(e.pos) + d
-				if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
-					continue
-				var t: int = grid[nc.y][nc.x]
-				if t == 2:
-					continue
-				var w := 1.0
-				if t == 1:
-					w = 0.6
-				options.append({"d": d, "w": w * (3.0 if (Vector2(d) * to_p.normalized()).length() > 0.5 else 1.0)})
-			if not options.is_empty():
-				var total := 0.0
-				for o in options:
-					total += o.w
-				var pick := rng.randf() * total
-				var chosen: Vector2i = options[0].d
-				for o in options:
-					pick -= o.w
-					if pick <= 0.0:
-						chosen = o.d
-						break
-				e.dir = chosen
-		var target_cell = _cell_at(e.pos) + e.dir
-		if target_cell.x < 0 or target_cell.x >= cols or target_cell.y < 0 or target_cell.y >= rows:
-			e.dir = -e.dir
-			target_cell = _cell_at(e.pos) + e.dir
-		var t: int = grid[target_cell.y][target_cell.x]
-		var spd := ENEMY_DIG_SPEED if t == 1 else ENEMY_SPEED
-		var target_px := _cell_center(target_cell)
-		var dist = e.pos.distance_to(target_px)
-		var step := spd * delta
-		if dist <= step:
-			e.pos = target_px
-			if t == 1:
-				grid[target_cell.y][target_cell.x] = 0
-				_check_rock_above(target_cell)
-		elif t != 2:
-			e.pos = e.pos.move_toward(target_px, step)
-		if e.pos.distance_to(player.pos) < 24.0:
-			if e.inflate > 0:
-				_pop(e)
-			else:
-				_end(false)
-				return
-
-func _update_rocks(delta: float) -> void:
-	for rk in rocks:
-		if not rk.falling:
-			continue
-		rk.vy += 900.0 * delta
-		rk.pos.y += rk.vy * delta
-		var cell := _cell_at(rk.pos)
-		for e in enemies:
-			if e.alive and e.pos.distance_to(rk.pos) < 26.0:
-				_pop(e)
-		if player.pos.distance_to(rk.pos) < 26.0:
+		if e.air <= 0.0 and pos_of(e).distance_to(pos_of(player)) < CELL * 0.6:
 			_end(false)
 			return
-		var below_y := cell.y + 1
-		var stop = below_y >= rows or grid[below_y][cell.x] != 0
-		if stop and cell.y >= 0 and cell.y < rows:
-			rk.falling = false
-			rk.pos = _cell_center(cell)
-			if grid[cell.y][cell.x] == 0:
-				grid[cell.y][cell.x] = 2
+		if e.fire > 0.0 and cell_at(player) in fire_cells(e):
+			_end(false)
+			return
+	if enemies.is_empty():
+		_end(true)
 
-func _spawn_dig_particles(p: Vector2) -> void:
-	for i in 5:
-		particles.append({"pos": p + Vector2(rng.randf_range(-10, 10), rng.randf_range(-10, 10)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-90, -20)), "life": rng.randf_range(0.2, 0.45)})
+func _update_player(delta: float) -> void:
+	for k in KEYS:
+		if Input.is_action_just_pressed(k):
+			last_key = k
+	if last_key == "" or not Input.is_action_pressed(last_key):
+		last_key = ""
+		for k in KEYS:
+			if Input.is_action_pressed(k):
+				last_key = k
+	hose_t -= delta
+	pump_t -= delta
+	if player.t < 1.0:
+		var way: Vector2i = player.cell - player.from
+		if last_key != "" and KEYS[last_key] == -way:
+			var c: Vector2i = player.cell
+			player.cell = player.from
+			player.from = c
+			player.t = 1.0 - player.t
+			face = -way
+		player.t = minf(1.0, player.t + delta * (WALK if open.has(player.cell) else DIG))
+		if player.t >= 0.5 and not open.has(player.cell):
+			open[player.cell] = true
+			GameManager.add_score(1)
+			fx.burst(pos_of(player), SOIL[mini(3, (player.cell.y - 1) / 3)], 5, 90.0, 3.5)
+		man.play("walk")
+	elif not Input.is_action_pressed("ui_accept"):
+		man.play("idle")
+	if Input.is_action_pressed("ui_accept"):
+		_pump()
+		if hose_t > 0.0 and player.t >= 1.0:
+			return
+	elif last_key != "":
+		hose = {}
+	if player.t >= 1.0:
+		player.from = player.cell
+		if last_key != "":
+			face = KEYS[last_key]
+			if face.x != 0:
+				man.facing = face.x
+			var to: Vector2i = player.cell + face
+			if inside(to) and not rock_at(to):
+				player.cell = to
+				player.t = 0.0
 
-func _update_particles(delta: float) -> void:
-	for p in particles:
-		p.vel.y += 500.0 * delta
-		p.pos += p.vel * delta
-		p.life -= delta
-	particles = particles.filter(func(p): return p.life > 0.0)
+func _pump() -> void:
+	if pump_t > 0.0:
+		return
+	pump_t = PUMP_TIME
+	hose_t = PUMP_TIME
+	man.play("punch", false)
+	if hose.is_empty() or not hose in enemies or hose.air <= 0.0:
+		hose = {}
+		var c := cell_at(player)
+		for i in PUMP_REACH + 1:
+			if not open.has(c):
+				break
+			for e in enemies:
+				if hose.is_empty() and not e.ghost and (e.cell == c or e.from == c):
+					hose = e
+			if not hose.is_empty():
+				break
+			c += face
+	if hose.is_empty():
+		return
+	hose.air = floorf(hose.air + 0.999) + 1.0
+	if hose.air >= 4.0:
+		_kill(hose, 100 + 25 * int(hose.cell.y / 3))
+		hose = {}
+
+func _kill(e: Dictionary, pts: int) -> void:
+	enemies.erase(e)
+	GameManager.add_score(pts)
+	fx.boom(pos_of(e), 0.8)
+	fx.popup(pos_of(e), str(pts))
+
+func _update_enemy(e: Dictionary, delta: float) -> void:
+	if e.air > 0.0:
+		e.air = maxf(0.0, e.air - delta * 0.8)
+		e.fire = minf(e.fire, -1.0)
+		return
+	if e.kind == "fygar" and not e.ghost:
+		var before: float = e.fire
+		if e.fire < 0.0 and e.fire + delta >= 0.0:
+			# Ne crache que si le joueur est à peu près sur la même ligne.
+			if absi(cell_at(player).y - e.cell.y) <= 1 and absi(cell_at(player).x - e.cell.x) <= 6:
+				e.fire = -0.0001
+				e["warn"] = e.get("warn", 0.0) + delta
+				e.face = 1 if cell_at(player).x >= e.cell.x else -1
+				if e.warn >= FIRE_WARN:
+					e.warn = 0.0
+					e.fire = FIRE_TIME
+				return
+			e["warn"] = 0.0
+			e.fire = -1.0
+		elif before > 0.0:
+			e.fire -= delta
+			if e.fire <= 0.0:
+				e.fire = -4.0
+			return
+		else:
+			e.fire += delta
+	e.ghost_t -= delta
+	if e.t < 1.0:
+		e.t = minf(1.0, e.t + delta * (GHOST if e.ghost else ENEMY))
+		if e.t < 1.0:
+			return
+	e.from = e.cell
+	var target := cell_at(player)
+	if e.ghost and open.has(e.cell) and e.get("left", 0) <= 0:
+		e.ghost = false
+		e.ghost_t = rng.randf_range(8.0, 14.0)
+	elif not e.ghost and e.ghost_t <= 0.0:
+		e.ghost = true
+		e["left"] = 2  # traverse au moins deux cases avant de redevenir solide
+	if e.ghost:
+		e.left -= 1
+		var gap: Vector2i = target - e.cell
+		var d := Vector2i(signi(gap.x), 0) if absi(gap.x) >= absi(gap.y) else Vector2i(0, signi(gap.y))
+		e.dir = d
+	else:
+		var options: Array = DIRS.filter(func(d): return open.has(e.cell + d) and not rock_at(e.cell + d) and not _swollen_at(e.cell + d))
+		if options.is_empty():
+			return
+		var chase := _hunt(e.cell, target)
+		if chase in options and rng.randf() < 0.85:
+			e.dir = chase
+		elif not e.dir in options or rng.randf() < 0.3:
+			if options.size() > 1:
+				options.erase(-e.dir)
+			e.dir = options[rng.randi_range(0, options.size() - 1)]
+	if e.dir.x != 0:
+		e.face = e.dir.x
+	if e.dir != Vector2i.ZERO:
+		e.cell += e.dir
+		e.t = 0.0
+
+## Un monstre gonflé bouche le tunnel.
+func _swollen_at(c: Vector2i) -> bool:
+	return enemies.any(func(e): return e.air > 0.0 and (e.cell == c or e.from == c))
+
+## Premier pas vers le joueur par les tunnels (12 cases au plus), ZERO s'il est inaccessible.
+func _hunt(from: Vector2i, to: Vector2i) -> Vector2i:
+	var dist := {to: 0}
+	var todo: Array[Vector2i] = [to]
+	var i := 0
+	while i < todo.size():
+		var c := todo[i]
+		i += 1
+		if dist[c] >= 12:
+			break
+		for d: Vector2i in DIRS:
+			var n := c - d
+			if n == from:
+				return d
+			if not dist.has(n) and open.has(n) and not rock_at(n):
+				dist[n] = dist[c] + 1
+				todo.append(n)
+	return Vector2i.ZERO
+
+func fire_cells(e: Dictionary) -> Array:
+	var out := []
+	for i in range(1, 4):
+		var c: Vector2i = e.cell + Vector2i(e.face * i, 0)
+		if not open.has(c):
+			break
+		out.append(c)
+	return out
+
+func _update_rocks(delta: float) -> void:
+	for r in rocks.duplicate():
+		match r.state:
+			"still":
+				if open.has(r.cell + Vector2i.DOWN) and cell_at(player) != r.cell + Vector2i.DOWN:
+					r.state = "shake"
+					r.t = 0.0
+			"shake":
+				r.t += delta
+				if r.t >= 0.8:
+					r.state = "fall"
+					open[r.cell] = true
+			"fall":
+				r.y += delta * 9.0
+				var p := Vector2(OX + (r.cell.x + 0.5) * CELL, OY + (r.y + 0.5) * CELL)
+				for e in enemies.duplicate():
+					if pos_of(e).distance_to(p) < CELL * 0.8 and not e.ghost:
+						r["hits"] = r.get("hits", 0) + 1
+						_kill(e, 250 * r.hits)
+				if pos_of(player).distance_to(p) < CELL * 0.7:
+					_end(false)
+					return
+				var below := Vector2i(r.cell.x, int(r.y) + 1)
+				if not open.has(below) or rock_at(below):
+					r.state = "broken"
+					fx.burst(p, Color("aab4bd"), 18, 200.0, 6.0)
+					fx.puff(p + Vector2(0, 14))
+					fx.shake(5.0)
+					r.t = 0.0
+			"broken":
+				r.t += delta
+				if r.t > 0.6:
+					rocks.erase(r)
 
 func _end(victory: bool) -> void:
 	finished = true
+	won = victory
 	if victory:
-		GameManager.add_score(500 + int(round_time) * 5)
+		man.play("win")
+		GameManager.add_score(200)
 		level_won.emit()
 	else:
+		man.play("ko")
+		fx.shake(8.0)
+		fx.burst(pos_of(player), Color("ff5a5a"), 20)
 		level_lost.emit()
 
+func _img(name: String, center: Vector2, size: float, flip := false, tint := Color.WHITE) -> void:
+	Kit.sprite(self, ART + name + ".png", center, Vector2(size, size), flip, tint)
+
+## Galerie : cases arrondies reliées entre elles, agrandies de grow.
+func _cave(c: Vector2i, grow: float, color: Color) -> void:
+	var p := _center(c)
+	var r := CELL * 0.46 + grow
+	draw_circle(p, r, color)
+	for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		if open.has(c + d) and c.y + d.y > 0:
+			var side := Vector2(d.y, d.x) * r
+			draw_rect(Rect2(p - side, side * 2.0 + Vector2(d) * CELL), color)
+
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var enemy_col := Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color("ff5566")
-	var dirt_col := Color(0.45, 0.3, 0.16)
-	draw_rect(Rect2(0, 0, 960, 540), bg)
-	for r in rows:
-		for c in cols:
-			if grid[r][c] == 1:
-				draw_rect(Rect2(ox + c * cell, oy + r * cell, cell, cell), dirt_col)
-				draw_rect(Rect2(ox + c * cell, oy + r * cell, cell, cell), Color(0.35, 0.22, 0.1), false, 1.0)
-	for g in gems.keys():
-		var p := _cell_center(g)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0)]), Color("44ffcc"))
-	for rk in rocks:
-		var rp = rk.pos
-		draw_rect(Rect2(rp.x - 13, rp.y - 11, 26, 22), Color(0.55, 0.55, 0.6))
-		draw_rect(Rect2(rp.x - 13, rp.y - 11, 26, 22), Color(0.3, 0.3, 0.35), false, 2.0)
+	draw_set_transform(fx.offset)
+	draw_texture_rect(Sprites.tex(ART + "background_clouds.png"), Rect2(-10, -150, 980, 220), false)
+	for x in range(-1, 25):
+		for y in range(1, ROWS + 1):
+			_img("terrain_dirt_block_center", Vector2(OX + (x + 0.5) * CELL, OY + (y + 0.5) * CELL), CELL + 1, (x + y) % 2 == 0, SOIL[mini(3, (y - 1) / 3)])
+	# Cailloux décoratifs dans la terre.
+	for i in 26:
+		var c := Vector2i((i * 7 + 3) % COLS, 1 + (i * 5) % (ROWS - 1))
+		if not open.has(c) and not rock_at(c):
+			_img("rock", _center(c) + Vector2(i % 5 * 4 - 8, i % 3 * 5 - 4), 13 + i % 4 * 3, i % 2 == 0, Color(0.72, 0.6, 0.55))
+	for c in open:
+		if c.y > 0:
+			_cave(c, 4.0, Color(0.16, 0.07, 0.04, 0.9))
+	for c in open:
+		if c.y > 0:
+			_cave(c, 0.0, Color("1d1016"))
+			if c.y == 1:
+				draw_rect(Rect2(_center(c) - Vector2(CELL * 0.46, CELL * 0.52), Vector2(CELL * 0.92, CELL * 0.52)), Color("1d1016"))
+	if player.t < 1.0 and not open.has(player.cell):
+		draw_circle(pos_of(player), CELL * 0.46, Color("1d1016"))
+	# Herbe : coupée là où un puits débouche.
+	var turf := Sprites.tex(ART + "terrain_grass_block_top.png")
+	for x in range(-1, 25):
+		if not open.has(Vector2i(x, 1)):
+			draw_texture_rect_region(turf, Rect2(OX + x * CELL, OY + CELL - 3, CELL + 1, CELL * 0.42), Rect2(0, 0, 64, 27))
+	for d in [[1, "bush"], [5, "grass"], [8, "mushroom_red"], [15, "grass"], [18, "bush"], [21, "mushroom_red"]]:
+		if not open.has(Vector2i(d[0], 1)):
+			_img(d[1], _center(Vector2i(d[0], 0)) + Vector2(0, 4), 38)
+	Kit.glow(self, pos_of(player), 130.0, Color(1.0, 0.85, 0.55, 0.28))
+	for r in rocks:
+		var p := Vector2(OX + (r.cell.x + 0.5) * CELL, OY + (r.y + 0.5) * CELL)
+		if r.state == "shake":
+			p.x += sin(r.t * 50.0) * 3.0
+		if r.state != "broken":
+			_img("rock", p, CELL * 1.12, r.cell.x % 2 == 0)
 	for e in enemies:
-		if not e.alive:
-			continue
-		var ep = e.pos
-		var er = 13 + e.inflate * 5
-		draw_circle(ep, er, enemy_col if e.inflate == 0 else Color(1, 0.6, 0.6))
-		draw_circle(ep + Vector2(-5, -3), 2.5, Color.BLACK)
-		draw_circle(ep + Vector2(5, -3), 2.5, Color.BLACK)
-		if e.kind == "fygar":
-			draw_line(ep + Vector2(0, -er), ep + Vector2(0, -er - 8), Color("ffaa33"), 3.0)
-	for p in particles:
-		draw_circle(p.pos, 3, Color("cc9955", clamp(p.life * 2, 0, 1)))
-	draw_circle(player.pos + Vector2(0, 12), 13, Color(0, 0, 0, 0.35))
-	man.draw_on(self, player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(12, 28), "Ennemis / Foes: %d/%d" % [spawned - enemies.size(), total_enemies], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(840, 28), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
-	var hint := "Flèches: creuser · Entrée: gonfler" if SaveSystem.lang == "fr" else "Arrows: dig · Enter: pump"
-	draw_string(ThemeDB.fallback_font, Vector2(12, 534), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)
+		_draw_enemy(e)
+	var pp := pos_of(player)
+	if hose_t > 0.0 and not finished:
+		var tip := pp + Vector2(face) * CELL * (PUMP_REACH - 0.3)
+		if hose:
+			tip = pos_of(hose)
+		draw_line(pp, tip, Color("20242e"), 7.0)
+		draw_line(pp, tip, Color("7fd8ff"), 3.0)
+		draw_circle(tip, 6, Color("20242e"))
+		draw_circle(tip, 4, Color.WHITE)
+	Kit.hero(self, man, pp + Vector2(0, CELL * 0.48), CELL * 1.0, Color.WHITE, Color("2e7bff"), 8.0, fx.offset)
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
+	_img("slime_fire_rest", Vector2(24, 20), 34)
+	UiTheme.text(self, Vector2(46, 28), "%d/%d" % [enemies.size(), total], 14)
+
+func _draw_enemy(e: Dictionary) -> void:
+	var p := pos_of(e)
+	var name := "slime_fire" if e.kind == "pooka" else "slime_spike"
+	if e.ghost:
+		_img(name + "_rest", p, CELL, e.face > 0, Color(0.7, 0.8, 1.0, 0.45))
+		return
+	var warn: bool = e.get("warn", 0.0) > 0.0
+	var size: float = CELL * (1.0 + 0.28 * e.air)
+	if e.air > 0.0:
+		size += sin(anim_t * 20.0) * 1.5
+	var img := name + ("_rest" if e.air > 0.0 else ("_walk_a" if fposmod(anim_t * 6.0, 2.0) < 1.0 else "_walk_b"))
+	var tint := Color(1.6, 0.9, 0.5) if warn and fposmod(anim_t, 0.2) < 0.1 else Color.WHITE
+	_img(img, p - Vector2(0, 2), size, e.face > 0, tint)
+	if e.fire > 0.0:
+		for c in fire_cells(e):
+			var q := _center(c)
+			Kit.glow(self, q, CELL, Color(1.0, 0.5, 0.1, 0.7))
+			Sprites.draw_rotated(self, ART + "fireball.png", q, anim_t * 20.0 + c.x, CELL * 0.95 / 64.0)
+		draw_set_transform(fx.offset)

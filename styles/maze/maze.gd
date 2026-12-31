@@ -19,6 +19,8 @@ const EYES_SPEED := 12.0
 const FRIGHT_TIME := 7.0
 const SCATTER_TIME := 7.0
 const CHASE_TIME := 14.0
+const Kit := preload("res://styles/kit.gd")
+const GLOWS := [Color("ff3b30"), Color("ff7ac0"), Color("5fe03a"), Color("ffa030")]
 const SPRITES := [Vector2(3, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 2)]
 const RELEASE := [0.0, 3.0, 8.0, 14.0]
 
@@ -41,7 +43,7 @@ var fright := 0.0
 var clock := 0.0
 var finished := false
 var anim_t := 0.0
-var popups: Array = []
+var fx := Fx.new()
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var ghost_tex := load("res://assets/sprites/pacman/ghosts.png")
@@ -158,9 +160,7 @@ func open(c: Vector2i) -> bool:
 func _physics_process(delta: float) -> void:
 	anim_t += delta
 	queue_redraw()
-	for p in popups:
-		p.t -= delta
-	popups = popups.filter(func(p): return p.t > 0.0)
+	fx.update(delta)
 	if finished:
 		return
 	if pause > 0.0:
@@ -254,9 +254,12 @@ func _update_ghost(g: Dictionary, delta: float) -> void:
 		ghost_combo += 1
 		var pts := 25 * int(pow(2, ghost_combo))
 		GameManager.add_score(pts)
-		popups.append({"pos": pos_of(g), "text": str(pts), "t": 1.0})
+		fx.popup(pos_of(g), str(pts), Color("7df9ff"))
+		fx.burst(pos_of(g), Color("5b7bff"), 18, 200.0, 4.0, 0.0)
 		return
 	tries -= 1
+	fx.burst(pos_of(player), Color("ffd400"), 26, 200.0, 5.0, 0.0)
+	fx.shake(7.0)
 	if tries == 0:
 		finished = true
 		level_lost.emit()
@@ -329,6 +332,7 @@ func _eat() -> void:
 	if power_pellets.erase(pc):
 		GameManager.add_score(25)
 		fright = FRIGHT_TIME
+		fx.ring(_center(pc), Color.WHITE, cell * 2.5)
 		ghost_combo = 0
 		for g in ghosts:
 			if g.state != "eyes":
@@ -340,50 +344,77 @@ func _draw() -> void:
 	var bg := Color(palette.get("background", "050510"))
 	var wall := Color(palette.get("wall", "00ffff"))
 	var dot := Color(palette.get("pellet", "ffffff"))
-	draw_rect(Rect2(0, 0, 960, 540), bg.darkened(0.5))
-	draw_rect(Rect2(origin, Vector2(cols, rows) * cell), bg)
+	draw_rect(Rect2(0, 0, 960, 540), bg.darkened(0.6))
+	Kit.glow(self, Vector2(480, 270), 700.0, Color(wall, 0.16))
+	for i in 60:
+		var q := Vector2(fposmod(i * 197.0, 960.0), fposmod(i * 131.0, 540.0))
+		draw_circle(q, 1.0 + i % 3 * 0.4, Color(1, 1, 1, 0.15 + 0.12 * sin(anim_t * 2.0 + i)))
+	draw_set_transform(fx.offset)
 	for y in rows:
 		for x in cols:
 			if not grid[y][x]:
 				continue
 			var o := origin + Vector2(x, y) * cell
-			draw_rect(Rect2(o, Vector2(cell, cell)), Color(wall, 0.22))
+			draw_rect(Rect2(o, Vector2(cell, cell)), Color(wall.darkened(0.75), 0.75))
 			for d: Vector2i in DIRS:
 				var n := Vector2i(x, y) + d
 				if n.x >= 0 and n.y >= 0 and n.x < cols and n.y < rows and not grid[n.y][n.x]:
 					var m := o + (Vector2(d) + Vector2.ONE) * cell / 2.0
 					var side := Vector2(d.y, d.x).abs() * cell / 2.0
+					var into := -Vector2(d)
+					for k in 4:
+						draw_line(m - side + into * k * 3.0, m + side + into * k * 3.0, Color(wall, 0.3 - k * 0.07), 5.0)
 					draw_line(m - side, m + side, wall, 3.0)
+					draw_line(m - side, m + side, wall.lerp(Color.WHITE, 0.6), 1.0)
+					draw_circle(m - side, 1.5, wall)
+					draw_circle(m + side, 1.5, wall)
 	draw_line(_center(door) - Vector2(cell / 2.0, 0), _center(door) + Vector2(cell / 2.0, 0), Color("ffb8de"), 5.0)
 	draw_rect(Rect2(origin + Vector2(home.x - 2, home.y) * cell, Vector2(5, 1) * cell), bg)
 	for p in pellets:
+		Kit.glow(self, _center(p), cell * 0.3, Color(dot, 0.35))
 		draw_circle(_center(p), cell * 0.1, dot)
 	for p in power_pellets:
-		draw_circle(_center(p), cell * (0.24 + 0.06 * sin(anim_t * 8.0)), dot)
+		var r := cell * (0.24 + 0.05 * sin(anim_t * 8.0))
+		Kit.glow(self, _center(p), r * 3.2, Color(dot, 0.7))
+		draw_circle(_center(p), r, dot)
+		draw_circle(_center(p) - Vector2(r, r) * 0.3, r * 0.3, Color.WHITE)
 	var pp := pos_of(player)
 	var f: Vector2 = Vector2(player.face)
 	for i in tries - 1:
-		draw_circle(Vector2(20, 24 + i * 30), 11, Color("ffe600"))
+		var q := Vector2(22, 26 + i * 30)
+		draw_circle(q, 11, Color("ffd400"))
+		draw_colored_polygon([q, q + Vector2(12, -8), q + Vector2(12, 8)], bg.darkened(0.6))
 	var mouth := absf(sin(anim_t * 12.0)) * 0.7 + 0.1 if player.dir != Vector2i.ZERO else 0.4
 	var pts := PackedVector2Array([pp])
 	if pause > 0.0:
 		mouth = lerpf(PI - 0.1, 0.4, pause / 1.2)
 	for i in 21:
 		pts.append(pp + Vector2.from_angle(f.angle() + lerpf(mouth, TAU - mouth, i / 20.0)) * cell * 0.44)
-	draw_colored_polygon(pts, Color("ffe600"))
+	Kit.glow(self, pp, cell * 1.1, Color(1.0, 0.85, 0.1, 0.45))
+	draw_colored_polygon(pts, Color("ffd400"))
+	pts.append(pp)
+	draw_polyline(pts, Color("a86a00"), 2.5, true)
+	var up := Vector2(f.y, -f.x) if f.x > 0 else Vector2(-f.y, f.x)
+	if f.x == 0:
+		up = Vector2(-1, 0)
+	draw_circle(pp + up * cell * 0.22 + f * cell * 0.04, cell * 0.065, Color("2a1a00"))
+	draw_circle(pp + up * cell * 0.2 - f * cell * 0.18, cell * 0.07, Color(1, 1, 0.8, 0.8))
 	for g in ghosts:
 		var gp := pos_of(g)
 		var s := cell * 1.0
 		var ending := fright < 2.0 and fposmod(anim_t, 0.4) < 0.2
 		if g.state == "eyes" or g.fright:
 			if g.fright:
-				var c := Color("f0f0ff") if ending else Color("2244ff")
-				draw_circle(gp - Vector2(0, s * 0.08), s * 0.4, c)
-				draw_rect(Rect2(gp + Vector2(-s * 0.4, -s * 0.08), Vector2(s * 0.8, s * 0.46)), c)
+				var c := Color("f0f0ff") if ending else Color("3d62ff")
+				Kit.glow(self, gp, s * 0.9, Color(0.3, 0.45, 1.0, 0.5))
+				Kit.sprite(self, "res://assets/sprites/maze/ghost.png", gp + Vector2(sin(anim_t * 30.0) * 1.2, 0), Vector2(s * 0.72, s * 1.02), false, c)
+				continue
 			for sx in [-1, 1]:
 				draw_circle(gp + Vector2(sx * s * 0.16, -s * 0.1), s * 0.12, Color.WHITE)
 				draw_circle(gp + Vector2(sx * s * 0.16, -s * 0.1) + Vector2(g.dir) * s * 0.05, s * 0.06, Color("1122aa"))
 		else:
+			gp.y += sin(anim_t * 7.0 + g.index) * 1.5
+			Kit.glow(self, gp, s * 0.9, Color(GLOWS[g.index], 0.45))
 			draw_texture_rect_region(ghost_tex, Rect2(gp - Vector2(s, s * 1.1) * 0.5, Vector2(s, s * 1.1)), Rect2(SPRITES[g.index] * 40, Vector2(40, 40)))
-	for p in popups:
-		draw_string(UiTheme.font(), p.pos + Vector2(-20, -10 - (1.0 - p.t) * 20), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("66ffff"))
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
