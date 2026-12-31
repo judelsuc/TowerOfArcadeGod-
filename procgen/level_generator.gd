@@ -58,7 +58,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"solomon_blocks": 3 + rng.randi_range(0, 4),
 		"solomon_spikes": 2 + rng.randi_range(0, 5),
 		"dig_time": 75.0 + rng.randf() * 40.0,
-		"dig_enemies": 4 + rng.randi_range(0, 4),
+		"dig_enemies": 4 + rng.randi_range(0, 2),
 		"dig_gems": 6 + rng.randi_range(0, 6),
 		"lr_time": 75.0 + rng.randf() * 40.0,
 		"lr_gold": 5 + rng.randi_range(0, 5),
