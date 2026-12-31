@@ -13,6 +13,10 @@ const STANCE_B := [0.0, 0.1, 0.0, 2.5, -1.4, 2.1, -1.4, 2.7, 0.5, -2.65, -0.55]
 const GUARD := [0.0, -0.12, 0.0, 2.3, -2.0, 1.9, -1.7, 2.7, 0.4, -2.75, -0.35]
 const CAST := [0.0, 0.2, 0.0, 1.6, 0.0, 1.8, -0.2, 2.5, 0.4, -2.6, -0.2]
 
+var size := SCALE
+var min_x := 80.0
+var max_x := 880.0
+var down := false      # à terre jusqu'à la fin du stun
 var feet := Vector2.ZERO
 var vel := Vector2.ZERO
 var ground := 460.0
@@ -42,7 +46,7 @@ func reset(p: Vector2, dir: int) -> void:
 	angles = STANCE.duplicate()
 
 func grounded() -> bool:
-	return feet.y >= ground
+	return feet.y >= ground - 0.01
 
 func is_free() -> bool:
 	return move == "" and stun <= 0.0 and not ragdoll
@@ -70,6 +74,13 @@ func hurt(dmg: float, stun_t: float, push: float) -> void:
 	set_pose(HIT)
 	angles = HIT.duplicate()
 
+func knock_down(t: float, push: float) -> void:
+	down = true
+	stun = t
+	move = ""
+	vel = Vector2(push, -330.0)
+	set_pose(KO)
+
 ## dir : -1, 0, 1 ; jump : saute si possible. Renvoie le nom du coup qui porte à cette image, ou "".
 func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> String:
 	clock += delta
@@ -86,6 +97,8 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 		if move_t >= MOVES[move].len:
 			move = ""
 	stun = maxf(0.0, stun - delta)
+	if stun <= 0.0:
+		down = false
 	guard = false
 	if is_free():
 		if grounded():
@@ -104,8 +117,8 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 	if feet.y >= ground:
 		feet.y = ground
 		vel.y = 0.0
-	feet.x = clampf(feet.x, 80, 880)
-	pos = feet - Vector2(0, 44)
+	feet.x = clampf(feet.x, min_x, max_x)
+	pos = feet - Vector2(0, 12 if down else 44)
 	update(delta / slow)
 	return impact
 
@@ -128,12 +141,12 @@ func reaches(m: String, foe) -> bool:
 func chest() -> Vector2:
 	return feet - Vector2(0, 105)
 
-func paint(c: CanvasItem, color: Color) -> void:
-	c.draw_set_transform(Vector2(feet.x, ground), 0.0, Vector2(1.0, 0.25))
-	c.draw_circle(Vector2.ZERO, 44, Color(0, 0, 0, 0.45))
-	c.draw_set_transform(feet * (1.0 - SCALE), 0.0, Vector2(SCALE, SCALE))
+func paint(c: CanvasItem, color: Color, cam := Vector2.ZERO) -> void:
+	c.draw_set_transform(Vector2(feet.x, ground) - cam, 0.0, Vector2(1.0, 0.25))
+	c.draw_circle(Vector2.ZERO, 26.0 * size, Color(0, 0, 0, 0.45))
+	c.draw_set_transform(feet * (1.0 - size) - cam, 0.0, Vector2(size, size))
 	draw_on(c, Color.WHITE if flash > 0.0 and not ragdoll else color, 5.0)
-	c.draw_set_transform(Vector2.ZERO)
+	c.draw_set_transform(-cam)
 
 ## Deux corps ne se traversent pas au sol.
 static func separate(a, b) -> void:
@@ -143,8 +156,8 @@ static func separate(a, b) -> void:
 	var overlap := 50.0 - absf(d)
 	if overlap > 0.0:
 		var s := 1.0 if d >= 0.0 else -1.0
-		a.feet.x = clampf(a.feet.x - s * overlap * 0.5, 80, 880)
-		b.feet.x = clampf(b.feet.x + s * overlap * 0.5, 80, 880)
+		a.feet.x = clampf(a.feet.x - s * overlap * 0.5, a.min_x, a.max_x)
+		b.feet.x = clampf(b.feet.x + s * overlap * 0.5, b.min_x, b.max_x)
 
 ## Une animation peut laisser `angles` sur un tableau constant : on le copie avant d'interpoler dessus.
 func set_pose(pose: Array) -> void:
@@ -167,3 +180,6 @@ func joints() -> Array[Vector2]:
 	for i in pts.size():
 		pts[i].x = 2.0 * pos.x - pts[i].x
 	return pts
+
+func hand() -> Vector2:
+	return feet + (joints()[4] - feet) * size

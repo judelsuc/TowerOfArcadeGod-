@@ -45,7 +45,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"beatnup_enemies": 6 + rng.randi_range(0, 9),
 		"beatnup_spawn": max(0.5, 1.6 - rng.randf() * 0.7),
 		"beatnup_hp": 100.0 + rng.randf() * 50.0,
-		"beatnup_time": 75.0 + rng.randf() * 30.0,
+		"beatnup_time": 110.0 + rng.randf() * 30.0,
 		"skate_time": 60.0 + rng.randf() * 30.0,
 		"skate_features": 6 + rng.randi_range(0, 6),
 		"match3_moves": 18 + rng.randi_range(0, 12),
