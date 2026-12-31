@@ -20,6 +20,10 @@ const GRAVITY := 1400.0
 const JUMP := 450.0
 const SPEED := 150.0
 
+const Kit := preload("res://styles/kit.gd")
+const HAT_Y := 19.0
+const ART := "res://assets/sprites/solomon/"
+
 enum {EMPTY, STONE, ORANGE}
 
 var rng := RandomNumberGenerator.new()
@@ -34,7 +38,7 @@ var door := Vector2i.ZERO
 var has_key := false
 var gems := {}
 var enemies: Array = []  # {kind, pos (centre), dir, vy, fall}
-var sparks: Array = []
+var fx := Fx.new()
 var time_left := 100.0
 var time_max := 100.0
 var anim_t := 0.0
@@ -114,9 +118,7 @@ func _blocked(f: Vector2) -> bool:
 func _physics_process(delta: float) -> void:
 	anim_t += delta
 	man.update(delta)
-	for s in sparks:
-		s.t -= delta
-	sparks = sparks.filter(func(s): return s.t > 0.0)
+	fx.update(delta)
 	queue_redraw()
 	if finished:
 		return
@@ -130,8 +132,12 @@ func _physics_process(delta: float) -> void:
 	var c := here()
 	if c == key and not has_key:
 		has_key = true
+		fx.burst(_center(key), Color("ffd23f"), 24)
+		fx.popup(_center(key), "+100")
 		GameManager.add_score(100)
 	if gems.erase(c):
+		fx.burst(_center(c), Color("7dffcf"), 12)
+		fx.popup(_center(c), "+50")
 		GameManager.add_score(50)
 	if c == door and has_key:
 		_end(true)
@@ -202,11 +208,12 @@ func _cast() -> void:
 		if _blocked(feet):
 			# Le bloc tient compte du corps du joueur : on le pousse sur le côté.
 			feet.x = (here().x + 0.5) * CELL
-		sparks.append({"c": c, "t": 0.3})
+		fx.burst(_center(c), Color("ffe9a8"), 12, 160.0, 3.0, 0.0)
+		fx.ring(_center(c), Color("ffe9a8"), 34.0)
 
 func _break(c: Vector2i) -> void:
 	grid[c.y][c.x] = EMPTY
-	sparks.append({"c": c, "t": 0.3})
+	fx.burst(_center(c), Color("d97a45"), 16, 230.0, 5.0)
 
 func _move_enemy(e: Dictionary, delta: float) -> void:
 	var c := cell_of(e.pos)
@@ -221,6 +228,8 @@ func _move_enemy(e: Dictionary, delta: float) -> void:
 				e.vy = 0.0
 				if e.fall > CELL * 1.5:
 					enemies.erase(e)
+					fx.boom(ORIGIN + e.pos, 0.7)
+					fx.popup(ORIGIN + e.pos, "+150")
 					GameManager.add_score(150)
 				e.fall = 0.0
 			return
@@ -239,71 +248,86 @@ func _end(victory: bool) -> void:
 		level_won.emit()
 	else:
 		man.play("ko")
+		fx.shake(8.0)
+		fx.burst(ORIGIN + feet - Vector2(0, 20), Color("ff5a5a"), 20)
 		level_lost.emit()
 
-func _draw_man(p: Vector2, h: float, color: Color) -> void:
-	draw_set_transform(p, 0.0, Vector2.ONE * h / 94.0)
-	man.pos = Vector2(0, -44)
-	man.draw_on(self, color, 12.0)
-	var top := Vector2(0, -88)
-	draw_colored_polygon([top + Vector2(-16, 0), top + Vector2(16, 0), top + Vector2(-4 * face, -30)], Color("5b8cff"))
+func _hero() -> void:
+	var h := BODY_H + 5.0
+	draw_set_transform(ORIGIN + feet, 0.0, Vector2.ONE * h / 98.0)
+	man.pos = Vector2(0, -46)
+	man.draw_on(self, Color("8fbcff"), 8.0, Color("ffd23f"))
+	# Chapeau pointu de magicien.
+	var p: Vector2 = man.joints()[2] + Vector2(0, -HAT_Y)
+	var hat := PackedVector2Array([p + Vector2(-20, 0), p + Vector2(20, 0), p + Vector2(4 * -face, -36)])
+	draw_colored_polygon(hat, Color("3b4fc4"))
+	draw_polyline(hat + PackedVector2Array([hat[0]]), Color("171a3a"), 4.0)
+	draw_circle(p + Vector2(0, -11), 4, Color("ffe066"))
 	draw_set_transform(Vector2.ZERO)
 
+func _sprite(name: String, center: Vector2, size: float, flip := false, tint := Color.WHITE) -> void:
+	var t := Sprites.tex(ART + name + ".png")
+	draw_texture_rect(t, Rect2(center - Vector2(size, size) / 2.0, Vector2(-size if flip else size, size)), false, tint)
+
+func _center(c: Vector2i) -> Vector2:
+	return ORIGIN + (Vector2(c) + Vector2(0.5, 0.5)) * CELL
+
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("11131f"))
-	draw_rect(Rect2(ORIGIN, Vector2(COLS, ROWS) * CELL), Color("1b2140"))
+	draw_rect(Rect2(0, 0, 960, 540), Color("0c0e1a"))
+	draw_set_transform(fx.offset)
+	for y in range(-1, 13):
+		for x in range(-4, 18):
+			var c := Vector2i(x, y)
+			var inside := x > 0 and y > 0 and x < COLS - 1 and y < ROWS - 1
+			_sprite("terrain_stone_block_center", _center(c), CELL + 1, false, Color(0.27, 0.3, 0.5) if inside else Color(0.13, 0.14, 0.24))
+	for x in [3, 8, 12]:
+		var p := _center(Vector2i(x, 1)) + Vector2(0, 6)
+		var k := 1.0 + 0.06 * sin(anim_t * 9.0 + x)
+		Kit.glow(self, p, 190.0 * k, Color(1.0, 0.62, 0.25, 0.4))
+		_sprite("torch_on_a" if fposmod(anim_t * 5.0 + x, 2.0) < 1.0 else "torch_on_b", p, 40)
+	# Ombre portée des blocs sur le mur du fond.
+	for y in ROWS - 1:
+		for x in COLS - 1:
+			if grid[y][x] != EMPTY and (grid[y + 1][x] == EMPTY or grid[y][x + 1] == EMPTY):
+				draw_rect(Rect2(ORIGIN + Vector2(x, y) * CELL + Vector2(7, 9), Vector2(CELL, CELL)), Color(0, 0, 0.05, 0.4))
 	for y in ROWS:
 		for x in COLS:
-			var r := Rect2(ORIGIN + Vector2(x, y) * CELL, Vector2(CELL, CELL))
-			match grid[y][x]:
-				STONE:
-					draw_rect(r, Color("4a5478"))
-					draw_rect(r.grow(-3), Color("6f7ba6"))
-					draw_line(r.position + Vector2(3, CELL / 2), r.position + Vector2(CELL - 3, CELL / 2), Color("4a5478"), 2.0)
-				ORANGE:
-					draw_rect(r, Color("8f4a14"))
-					draw_rect(r.grow(-3), Color("e8872b"))
-					draw_rect(r.grow(-13), Color("f5b061"))
-	var dp := ORIGIN + Vector2(door) * CELL
-	draw_rect(Rect2(dp + Vector2(7, 3), Vector2(34, 45)), Color("caa04a"))
-	draw_rect(Rect2(dp + Vector2(11, 8), Vector2(26, 40)), Color("fff2b0") if has_key else Color("4b2d12"))
+			var c := Vector2i(x, y)
+			if grid[y][x] == STONE:
+				var edge := x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 1
+				_sprite("bricks_grey", _center(c), CELL, (x * 7 + y * 3) % 2 == 0, Color(0.55, 0.58, 0.78) if edge else Color(0.85, 0.88, 1.0))
+			elif grid[y][x] == ORANGE:
+				_sprite("bricks_brown", _center(c), CELL)
+	var dc := _center(door)
+	if has_key:
+		Kit.glow(self, dc, 80.0 + sin(anim_t * 5.0) * 6.0, Color(1.0, 0.9, 0.5, 0.8))
+	_sprite("door_open_top" if has_key else "door_closed_top", dc, CELL)
 	if not has_key:
-		draw_circle(dp + Vector2(24, 26), 4, Color("caa04a"))
-		var kp := ORIGIN + (Vector2(key) + Vector2(0.5, 0.5)) * CELL + Vector2(0, sin(anim_t * 4.0) * 3.0)
-		draw_arc(kp + Vector2(-8, 0), 7, 0, TAU, 16, Color("ffe066"), 4.0)
-		draw_line(kp, kp + Vector2(16, 0), Color("ffe066"), 4.0)
-		draw_line(kp + Vector2(14, 0), kp + Vector2(14, 8), Color("ffe066"), 4.0)
-		draw_line(kp + Vector2(8, 0), kp + Vector2(8, 6), Color("ffe066"), 4.0)
+		var kp := _center(key) + Vector2(0, sin(anim_t * 4.0) * 3.0)
+		Kit.glow(self, kp, 50.0 + sin(anim_t * 4.0) * 5.0, Color(1.0, 0.9, 0.4, 0.7))
+		_sprite("key_yellow", kp, 46)
 	for c in gems:
-		var p := ORIGIN + (Vector2(c) + Vector2(0.5, 0.5)) * CELL
-		draw_colored_polygon([p + Vector2(0, -11), p + Vector2(10, 0), p + Vector2(0, 11), p + Vector2(-10, 0)], Color("44e0c0"))
+		_sprite(["gem_green", "gem_blue", "gem_red"][(c.x + c.y) % 3], _center(c) + Vector2(0, sin(anim_t * 3.0 + c.x) * 2.0), 40)
 	for e in enemies:
 		var p: Vector2 = ORIGIN + e.pos
+		var beat := fposmod(anim_t * 6.0, 2.0) < 1.0
 		if e.kind == "goblin":
-			draw_circle(p + Vector2(0, -8), 12, Color("56c23d"))
-			draw_rect(Rect2(p + Vector2(-9, 2), Vector2(18, 14)), Color("8a4b2a"))
-			var step := sin(anim_t * 12.0) * 4.0
-			draw_line(p + Vector2(-5, 16), p + Vector2(-5 + step, 24), Color("56c23d"), 5.0)
-			draw_line(p + Vector2(5, 16), p + Vector2(5 - step, 24), Color("56c23d"), 5.0)
-			draw_circle(p + Vector2(e.dir * 5, -10), 3, Color("201010"))
+			var img := "slime_block_jump" if e.vy > 10.0 else ("slime_block_walk_a" if beat else "slime_block_walk_b")
+			_sprite(img, p + Vector2(0, 1), CELL - 2, e.dir > 0)
 		else:
-			var sway := sin(anim_t * 5.0) * 3.0
-			draw_circle(p + Vector2(0, sway - 4), 15, Color("d9c8ff"))
-			draw_colored_polygon([p + Vector2(-15, sway - 4), p + Vector2(15, sway - 4), p + Vector2(-e.dir * 16, sway + 19)], Color("d9c8ff"))
-			for sx in [-3, 5]:
-				draw_circle(p + Vector2(e.dir * sx, sway - 6), 3, Color("3a1a6a"))
+			_sprite("fly_a" if fposmod(anim_t * 14.0, 2.0) < 1.0 else "fly_b", p + Vector2(0, sin(anim_t * 5.0) * 3.0), CELL, e.dir > 0)
 	if not finished:
 		var t := target_cell()
 		if cell(t) != STONE:
-			draw_rect(Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL)).grow(-2), Color(1, 1, 1, 0.22), false, 2.0)
-	_draw_man(ORIGIN + feet, BODY_H, Color.WHITE)
-	for s in sparks:
-		var p := ORIGIN + (Vector2(s.c) + Vector2(0.5, 0.5)) * CELL
-		for i in 8:
-			draw_circle(p + Vector2.from_angle(i * TAU / 8) * (0.3 - s.t) * 110.0, 4, Color("ffe9a8"))
-	var font := UiTheme.font()
+			var q := Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL)).grow(-3)
+			draw_rect(q, Color(0.6, 0.85, 1.0, 0.12))
+			draw_rect(q, Color(0.7, 0.9, 1.0, 0.5), false, 2.0)
+	_hero()
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
-	draw_string(font, Vector2(12, 30), "Temps" if fr else "Time", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8c4e0"))
-	draw_rect(Rect2(12, 40, 140, 12), Color("2a3050"))
-	draw_rect(Rect2(12, 40, 140 * time_left / time_max, 12), Color("ff6655") if time_left < 20 else Color("66ddff"))
-	draw_string(font, Vector2(12, 84), ("Clé" if fr else "Key") if not has_key else ("Porte !" if fr else "Door!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe066"))
+	UiTheme.text(self, Vector2(14, 34), "Temps" if fr else "Time", 12, Color("b8d4ff"))
+	UiTheme.bar(self, Rect2(16, 46, 134, 14), time_left / time_max, Color("ff6655") if time_left < 20 else Color("4cc9f0"))
+	if has_key:
+		_sprite("key_yellow", Vector2(38, 92), 52)
+		UiTheme.text(self, Vector2(66, 98), "Porte !" if fr else "Door!", 12, Color("ffe066"))

@@ -1,0 +1,2 @@
+# Sources des images
+- bricks_grey.png, bricks_brown.png, brick_brown.png, terrain_stone_block_center.png, door_closed_top.png, door_open_top.png, key_yellow.png, gem_green.png, gem_blue.png, gem_red.png, torch_on_a.png, torch_on_b.png, window.png, slime_block_walk_a.png, slime_block_walk_b.png, slime_block_jump.png, fly_a.png, fly_b.png : pack « new-platformer-pack » de Kenney (www.kenney.nl), CC0, https://opengameart.org/content/new-platformer-pack

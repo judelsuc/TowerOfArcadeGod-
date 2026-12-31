@@ -4,6 +4,7 @@ extends BotBase
 var plan := {}
 var wait := 0
 var centering := false
+var climbing := false
 var stuck := 0
 var old := Vector2.ZERO
 
@@ -75,9 +76,14 @@ func tick(_f: int) -> void:
 		wait -= 1
 		return
 	hold("down", false)
-	if not g.on_ground:
-		return
 	var c: Vector2i = g.here()
+	if not g.on_ground:
+		if not climbing:
+			# Tomber droit dans la colonne.
+			var gap: float = (c.x + 0.5) * g.CELL - g.feet.x
+			axis_x(gap if absf(gap) > 3.0 else 0.0)
+		return
+	climbing = false
 	# Un ennemi arrive sur la même ligne : poser un bloc entre nous.
 	for e in g.enemies:
 		var gap: float = e.pos.x - g.feet.x
@@ -125,6 +131,7 @@ func tick(_f: int) -> void:
 		"climb":
 			axis_x(o[0].x)
 			tap("jump", 6)
+			climbing = true
 			wait = 4
 		"jump", "head":
 			axis_x(0)
