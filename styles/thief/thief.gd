@@ -47,7 +47,7 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 777
 	cs = 56.0
 	time_left = data.params.get("th_time", 125.0) + 40.0
-	target = clampi(data.params.get("th_target", 5), 3, 9)
+	target = clampi(data.params.get("th_target", 5), 3, 7)
 	_generate()
 	follow(pos)
 	see_room(pos)
