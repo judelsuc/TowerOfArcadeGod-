@@ -1,172 +1,240 @@
 extends StyleBase
 
-var man := StickMan.new()
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
-
-var player := {"pos": Vector2(480, 470), "hp": 3, "fire_cd": 0.0}
-var bullets: Array = []
-var enemies: Array = []
-var particles: Array = []
-var spawn_timer := 0.0
-var scroll := 0.0
-var round_time := 60.0
-var kills := 0
-var kill_target := 25
+const INFO := {
+	"title": "Pacific 42",
+	"fr": "Flèches : voler   Espace (maintenu) : tirer   X : looping (invincible)",
+	"en": "Arrows: fly   Space (hold): shoot   X: loop (invincible)",
+	"goal_fr": "Abats assez d'avions. Une escadrille rouge entièrement détruite lâche un bonus POW.",
+	"goal_en": "Shoot down enough planes. A fully destroyed red squadron drops a POW power-up.",
+}
 
 const PW := 960.0
 const PH := 540.0
+const LOOP_TIME := 1.0
+
+var rng := RandomNumberGenerator.new()
+var palette: Dictionary = {}
+var finished := false
+var ship := Vector2(480, 440)
+var hits := 3
+var loops := 3
+var loop_t := 0.0
+var invuln := 0.0
+var fire_cd := 0.0
+var guns := 2
+var kills := 0
+var kill_target := 40
+var interval := 2.5
+var spawn_t := 1.2
+var wave := 0
+var waves := {}
+var bullets: Array = []
+var foes: Array = []
+var shots: Array = []
+var pows: Array = []
+var fx: Array = []
+var islands: Array = []
+var scroll := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 111
 	palette = data.params.get("palette", {})
-	round_time = data.params.get("sv_time", 60.0)
-	kill_target = data.params.get("sv_kills", 25)
-	player.hp = data.params.get("player_hits", 3)
-	man.pos = player.pos + Vector2(0, 14)
+	hits = data.params.get("player_hits", 3)
+	kill_target = int(data.params.get("sv_kills", 25) * 2.0)
+	interval = data.params.get("spawn_interval", 1.0) + 1.3
+	for i in 5:
+		var pts := PackedVector2Array()
+		for k in 12:
+			pts.append(Vector2.from_angle(k * TAU / 12) * Vector2(1.3, 0.8) * rng.randf_range(45, 95))
+		islands.append({"p": Vector2(rng.randf_range(0, PW), i * 170.0), "pts": pts})
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		man.update(delta)
-		queue_redraw()
-		return
-	round_time -= delta
+	_update_fx(delta)
 	scroll += 60.0 * delta
-	player.fire_cd = max(0.0, player.fire_cd - delta)
-	spawn_timer -= delta
-	if spawn_timer <= 0.0:
-		spawn_timer = level_data.params.get("spawn_interval", 0.8) * rng.randf_range(0.7, 1.3)
-		_spawn()
-	_handle_player(delta)
-	_update_enemies(delta)
-	_update_bullets(delta)
-	_update_particles(delta)
-	man.pos = player.pos + Vector2(0, 14)
-	man.update(delta)
-	if player.hp <= 0 or round_time <= 0.0:
-		_end(false)
-		return
-	if kills >= kill_target:
-		_end(true)
-		return
 	queue_redraw()
-
-func _spawn() -> void:
-	var x := rng.randf_range(40, PW - 40)
-	var kind := rng.randf()
-	if kind < 0.6:
-		enemies.append({"pos": Vector2(x, -20), "vel": Vector2(rng.randf_range(-40, 40), rng.randf_range(60, 120)), "hp": 1, "t": 0.0, "kind": "drone"})
-	elif kind < 0.85:
-		enemies.append({"pos": Vector2(x, -20), "vel": Vector2(0, 90), "hp": 3, "t": 0.0, "kind": "gunner", "fire_cd": 1.0})
-	else:
-		enemies.append({"pos": Vector2(x, -20), "vel": Vector2(sin(rng.randf() * TAU) * 60, 80), "hp": 2, "t": 0.0, "kind": "weaver"})
-
-func _handle_player(delta: float) -> void:
-	var mv := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		mv.x -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv.x += 1
-	if Input.is_action_pressed("ui_up"):
-		mv.y -= 1
-	if Input.is_action_pressed("ui_down"):
-		mv.y += 1
-	player.pos += mv.normalized() * 260.0 * delta if mv.length() > 0 else Vector2.ZERO
-	player.pos.x = clamp(player.pos.x, 20, PW - 20)
-	player.pos.y = clamp(player.pos.y, 200, PH - 20)
-	man.facing = 1 if mv.x >= 0 else -1
-	if Input.is_action_pressed("ui_accept") and player.fire_cd <= 0.0:
-		player.fire_cd = 0.16
-		bullets.append({"pos": player.pos + Vector2(0, -18), "vel": Vector2(0, -560), "from_player": true})
-
-func _update_enemies(delta: float) -> void:
-	for e in enemies:
-		e.t += delta
-		e.pos += e.vel * delta
-		if e.kind == "weaver":
-			e.pos.x += sin(e.t * 4.0) * 60.0 * delta
-		if e.kind == "gunner":
-			e.fire_cd -= delta
-			if e.fire_cd <= 0.0 and e.pos.y > 0 and e.pos.y < PH * 0.7:
-				e.fire_cd = 1.4
-				var to_p = (player.pos - e.pos).normalized()
-				bullets.append({"pos": e.pos, "vel": to_p * 220, "from_player": false})
-		if e.pos.distance_to(player.pos) < 24.0:
-			player.hp -= 1
-			e.remove = true
-			GameManager.add_score(0)
-		if e.pos.y > PH + 30:
-			e.remove = true
-
-func _update_bullets(delta: float) -> void:
-	for b in bullets:
-		b.pos += b.vel * delta
-		if b.pos.y < -20 or b.pos.y > PH + 20 or b.pos.x < -20 or b.pos.x > PW + 20:
-			b.remove = true
-			continue
-		if b.from_player:
-			for e in enemies:
-				if not e.get("remove", false) and b.pos.distance_to(e.pos) < 18.0:
-					e.hp -= 1
-					b.remove = true
-					if e.hp <= 0:
-						e.remove = true
-						kills += 1
-						GameManager.add_score(50)
-						_spawn_particles(e.pos)
-					break
-		else:
-			if b.pos.distance_to(player.pos) < 18.0:
-				player.hp -= 1
-				b.remove = true
-	bullets = bullets.filter(func(b): return not b.get("remove", false))
-	enemies = enemies.filter(func(e): return not e.get("remove", false))
-
-func _spawn_particles(p: Vector2) -> void:
-	for i in 8:
-		particles.append({"pos": p, "vel": Vector2(cos(i * TAU / 8), sin(i * TAU / 8)) * rng.randf_range(60, 200), "life": 0.4})
-
-func _update_particles(delta: float) -> void:
-	for p in particles:
-		p.pos += p.vel * delta
-		p.vel *= 0.95
-		p.life -= delta
-	particles = particles.filter(func(p): return p.life > 0.0)
-
-func _end(victory: bool) -> void:
-	finished = true
-	if victory:
-		GameManager.add_score(500)
+	if finished:
+		return
+	invuln = maxf(0.0, invuln - delta)
+	loop_t = maxf(0.0, loop_t - delta)
+	fire_cd -= delta
+	var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down").normalized()
+	ship = (ship + dir * 280.0 * delta).clamp(Vector2(30, 90), Vector2(PW - 30, PH - 35))
+	if Input.is_action_just_pressed("btn_b") and loops > 0 and loop_t <= 0.0:
+		loops -= 1
+		loop_t = LOOP_TIME
+	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and loop_t <= 0.0:
+		fire_cd = 0.17
+		for i in guns:
+			bullets.append(ship + Vector2((i - (guns - 1) / 2.0) * 14.0, -22))
+	spawn_t -= delta
+	if spawn_t <= 0.0:
+		spawn_t = interval
+		_spawn_wave()
+	_update_foes(delta)
+	_update_shots(delta)
+	if kills >= kill_target and not finished:
+		finished = true
+		GameManager.add_score(200)
 		level_won.emit()
+
+func _spawn_wave() -> void:
+	wave += 1
+	var red := wave % 3 == 0
+	var kind := 0 if red else rng.randi_range(0, 3)
+	if wave < 3 and kind == 3:
+		kind = 1
+	var n := 1 if kind == 3 else 5
+	waves[wave] = n
+	var x := rng.randf_range(180, PW - 180)
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	for i in n:
+		var e := {"wave": wave, "kind": kind, "red": red, "t": -i * 0.28, "x": x, "side": side, "hp": 1, "p": Vector2(-99, -99), "a": 0.0, "cd": rng.randf_range(0.6, 3.5)}
+		if kind == 1:
+			e.t = -absf(i - 2) * 0.25
+			e.x = x + (i - 2) * 48.0
+		elif kind == 3:
+			e.hp = 9
+			e.cd = 0.8
+		foes.append(e)
+
+## Trajectoire d'un avion selon son âge.
+func _path(e: Dictionary, t: float) -> Vector2:
+	match e.kind:
+		0: return Vector2(e.x + sin(t * 1.7) * 150.0 * e.side, -40 + t * 165.0)
+		1: return Vector2(e.x, -40 + t * 210.0)
+		2:  # arrive par un côté, traverse en arc puis repart vers le haut
+			return Vector2(480 - e.side * (540 - t * 230.0), 60 + 230.0 * sin(clampf(t / 4.6, 0, 1) * PI))
+	return Vector2(e.x + sin(t) * 60.0, -50 + t * 62.0)
+
+func _update_foes(delta: float) -> void:
+	for e in foes:
+		e.t += delta
+		if e.t < 0.0:
+			continue
+		var np := _path(e, e.t)
+		e.a = (_path(e, e.t + 0.05) - np).angle()
+		e.p = np
+		e.cd -= delta
+		if e.cd <= 0.0 and np.y > 10 and np.y < ship.y - 120:
+			e.cd = 1.7 if e.kind == 3 else 9.0
+			var to := (ship - np).normalized()
+			for i in (3 if e.kind == 3 else 1):
+				shots.append({"p": np, "v": to.rotated((i - 1) * 0.3 if e.kind == 3 else 0.0) * 210.0})
+		if np.distance_to(ship) < (46.0 if e.kind == 3 else 30.0) and loop_t <= 0.0 and invuln <= 0.0:
+			e.hp = 0
+			_boom(np)
+			_hurt()
+	foes = foes.filter(func(e): return e.hp > 0 and (e.t < 1.0 or Rect2(-70, -70, PW + 140, PH + 140).has_point(e.p)))
+
+func _update_shots(delta: float) -> void:
+	for i in bullets.size():
+		bullets[i].y -= 680.0 * delta
+		for e in foes:
+			if e.hp > 0 and bullets[i].distance_to(e.p) < (40.0 if e.kind == 3 else 24.0):
+				bullets[i].y = -999.0
+				e.hp -= 1
+				if e.hp <= 0:
+					_kill(e)
+				break
+	bullets = bullets.filter(func(b): return b.y > -20)
+	foes = foes.filter(func(e): return e.hp > 0)
+	for s in shots:
+		s.p += s.v * delta
+		if s.p.distance_to(ship) < 15.0 and loop_t <= 0.0 and invuln <= 0.0:
+			s.p.y = 9999.0
+			_hurt()
+	shots = shots.filter(func(s): return Rect2(-20, -20, PW + 40, PH + 40).has_point(s.p))
+	for p in pows:
+		p.y += 70.0 * delta
+	pows = pows.filter(_keep_pow)
+
+func _keep_pow(p: Dictionary) -> bool:
+	if ship.distance_to(Vector2(p.x, p.y)) > 38.0:
+		return p.y < PH + 20
+	if guns < 4:
+		guns = 4
 	else:
+		loops += 1
+	GameManager.add_score(20)
+	return false
+
+func _kill(e: Dictionary) -> void:
+	kills += 1
+	GameManager.add_score(15 if e.kind == 3 else 5)
+	_boom(e.p)
+	waves[e.wave] -= 1
+	if waves[e.wave] == 0 and (e.red or e.kind == 3):
+		pows.append({"x": clampf(e.p.x, 40, PW - 40), "y": e.p.y})
+
+func _hurt() -> void:
+	if finished:
+		return
+	hits -= 1
+	invuln = 2.0
+	guns = 2
+	_boom(ship)
+	if hits <= 0:
+		finished = true
 		level_lost.emit()
 
+func _boom(p: Vector2) -> void:
+	for i in 12:
+		fx.append({"p": p, "v": Vector2.from_angle(i * TAU / 12) * rng.randf_range(40, 190), "t": 0.5})
+
+func _update_fx(delta: float) -> void:
+	for f in fx:
+		f.p += f.v * delta
+		f.t -= delta
+	fx = fx.filter(func(f): return f.t > 0.0)
+
+## Avion vu de dessus, nez vers l'angle a.
+func _plane(p: Vector2, a: float, s: float, body: Color, wing: Color) -> void:
+	draw_set_transform(p, a, Vector2(s, s))
+	draw_rect(Rect2(-2, -24, 12, 48), wing)
+	draw_rect(Rect2(-20, -9, 6, 18), wing)
+	draw_rect(Rect2(-20, -4, 38, 8), body)
+	draw_circle(Vector2(18, 0), 4, body)
+	draw_line(Vector2(23, -10), Vector2(23, 10), Color(1, 1, 1, 0.5), 2.0)
+	draw_circle(Vector2(4, 0), 3, Color("223344"))
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var enemy_col := Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color("ff5566")
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for i in 20:
-		var sy := fposmod(i * 90.0 + scroll, PH)
-		draw_circle(Vector2(fposmod(i * 173.0, PW), sy), 1.5, Color(1, 1, 1, 0.25))
-	for p in particles:
-		draw_circle(p.pos, 3, Color("ffaa44", clamp(p.life * 2, 0, 1)))
+	draw_rect(Rect2(0, 0, PW, PH), Color("14406e"))
+	for i in 26:
+		var w := Vector2(fposmod(i * 173.0, PW), fposmod(i * 97.0 + scroll, PH))
+		draw_line(w, w + Vector2(16, 0), Color(1, 1, 1, 0.12), 2.0)
+	for isl in islands:
+		draw_set_transform(Vector2(isl.p.x, fposmod(isl.p.y + scroll, PH + 300) - 150))
+		draw_colored_polygon(isl.pts, Color("c9b26a"))
+		draw_set_transform(Vector2(isl.p.x, fposmod(isl.p.y + scroll, PH + 300) - 150), 0.0, Vector2(0.8, 0.8))
+		draw_colored_polygon(isl.pts, Color("3f7d3a"))
+		draw_set_transform(Vector2.ZERO)
+	var shade := Color(0, 0, 0, 0.25)
+	for e in foes:
+		_plane(e.p + Vector2(14, 20), e.a, 1.7 if e.kind == 3 else 0.9, shade, shade)
+	for e in foes:
+		var c := Color("d8d8c0") if e.kind != 3 else Color("7d8a5a")
+		if e.red:
+			c = Color("ff4433")
+		_plane(e.p, e.a, 1.9 if e.kind == 3 else 1.0, c, c.darkened(0.25))
+	for p in pows:
+		draw_rect(Rect2(p.x - 22, p.y - 11, 44, 22), Color("ffcc22"))
+		draw_string(UiTheme.font(), Vector2(p.x - 18, p.y + 7), "POW", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("aa1111"))
 	for b in bullets:
-		draw_circle(b.pos, 4, player_col if b.from_player else Color("ff6666"))
-	for e in enemies:
-		match e.kind:
-			"drone":
-				draw_circle(e.pos, 12, enemy_col)
-			"gunner":
-				draw_rect(Rect2(e.pos - Vector2(14, 14), Vector2(28, 28)), Color("cc6633"))
-			"weaver":
-				draw_circle(e.pos, 12, Color("66ffcc"))
-	draw_circle(player.pos + Vector2(0, 14), 12, Color(0, 0, 0, 0.35))
-	man.draw_on(self, player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 30), "PV: %d  |  Kills: %d/%d" % [player.hp, kills, kill_target], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 100, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+		draw_rect(Rect2(b.x - 2, b.y - 8, 4, 14), Color("ffee66"))
+	for s in shots:
+		draw_circle(s.p, 6, Color("ff3344"))
+		draw_circle(s.p, 3, Color.WHITE)
+	if hits > 0 and (invuln <= 0.0 or loop_t > 0.0 or fmod(invuln, 0.2) < 0.12):
+		var s := 1.15 + sin(loop_t / LOOP_TIME * PI) * 0.8
+		var flip := PI if loop_t > 0.25 and loop_t < 0.75 else 0.0
+		_plane(ship + Vector2(16, 24) * s, -PI / 2 + flip, s * 0.9, shade, shade)
+		_plane(ship, -PI / 2 + flip, s, Color("f0f4ff"), Color("5aa0e8"))
+	for f in fx:
+		draw_circle(f.p, 9.0 * f.t + 1.0, Color(1.0, 0.4 + f.t, 0.2, f.t * 2.0))
+	for i in hits:
+		_plane(Vector2(26 + i * 38, 24), -PI / 2, 0.6, Color("f0f4ff"), Color("5aa0e8"))
+	var font := UiTheme.font()
+	draw_string(font, Vector2(150, 30), "LOOP x%d" % loops, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("99ddff"))
+	draw_string(font, Vector2(PW - 200, 30), "%d / %d" % [kills, kill_target], HORIZONTAL_ALIGNMENT_RIGHT, 180, 14, Color.WHITE)
