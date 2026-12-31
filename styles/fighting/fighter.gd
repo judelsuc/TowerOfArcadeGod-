@@ -28,6 +28,10 @@ var stun := 0.0
 var guard := false    # recule : pare les coups de face
 var flash := 0.0
 var clock := 0.0
+var late := 1.0        # vie affichée qui rattrape la vraie
+var gi := Color(0, 0, 0, 0)     # tenue (transparent = aucune)
+var belt := Color("1b1426")
+var band := Color("e23b4e")
 
 func reset(p: Vector2, dir: int) -> void:
 	feet = p
@@ -36,6 +40,7 @@ func reset(p: Vector2, dir: int) -> void:
 	vel = Vector2.ZERO
 	facing = dir
 	hp = 100.0
+	late = 1.0
 	move = ""
 	stun = 0.0
 	guard = false
@@ -85,6 +90,7 @@ func knock_down(t: float, push: float) -> void:
 func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> String:
 	clock += delta
 	flash = maxf(0.0, flash - delta)
+	late = move_toward(late, hp / 100.0, delta * 0.35)
 	var impact := ""
 	if ragdoll:
 		update(delta)
@@ -145,8 +151,32 @@ func paint(c: CanvasItem, color: Color, cam := Vector2.ZERO) -> void:
 	c.draw_set_transform(Vector2(feet.x, ground) - cam, 0.0, Vector2(1.0, 0.25))
 	c.draw_circle(Vector2.ZERO, 26.0 * size, Color(0, 0, 0, 0.45))
 	c.draw_set_transform(feet * (1.0 - size) - cam, 0.0, Vector2(size, size))
-	draw_on(c, Color.WHITE if flash > 0.0 and not ragdoll else color, 5.0)
+	var tint := Color.WHITE if flash > 0.0 and not ragdoll else color
+	draw_on(c, tint, 5.0, band)
+	if gi.a > 0.0:
+		_dress(c, tint)
 	c.draw_set_transform(-cam)
+
+## Veste croisée et ceinture par-dessus le tronc, puis le bras avant redessiné devant.
+func _dress(c: CanvasItem, tint: Color) -> void:
+	var p := joints()
+	var up := (p[1] - p[0]).normalized()
+	var side := up.orthogonal() * (-1.0 if facing > 0 else 1.0)
+	var cloth := Color.WHITE if flash > 0.0 else gi
+	var ink := cloth.darkened(0.75)
+	var pts := PackedVector2Array([p[1] + up * 2 - side * 8.5, p[1] + up * 2 + side * 8.5, p[0] + side * 8 - up * 1, p[0] + side * 10 - up * 9, p[0] - side * 10 - up * 9, p[0] - side * 8 - up * 1])
+	c.draw_colored_polygon(pts, cloth)
+	pts.append(pts[0])
+	c.draw_polyline(pts, ink, 2.0)
+	c.draw_line(p[1] + side * 6, p[0] + up * 5 - side * 3, ink, 1.6)
+	c.draw_line(p[1] - side * 4, p[0] + up * 12 + side * 3, ink, 1.6)
+	c.draw_line(p[0] + up * 3 - side * 8.5, p[0] + up * 3 + side * 8.5, belt, 4.0)
+	c.draw_line(p[0] + up * 3 + side * 3, p[0] - up * 8 + side * 7, belt, 3.0)
+	c.draw_line(p[0] + up * 3 + side * 3, p[0] - up * 9 + side * 2, belt, 3.0)
+	_limb(c, [p[1], p[3], p[4]], tint.darkened(0.78), 12.5)
+	_limb(c, [p[1], p[3], p[4]], tint, 8.5)
+	_limb(c, [p[1], p[1].lerp(p[3], 0.6)], ink, 14.0)
+	_limb(c, [p[1], p[1].lerp(p[3], 0.6)], cloth, 11.0)
 
 ## Deux corps ne se traversent pas au sol.
 static func separate(a, b) -> void:
@@ -169,17 +199,6 @@ func set_pose(pose: Array) -> void:
 func start_ragdoll(floor_y: float, impulse := Vector2(120, -260)) -> void:
 	points = joints()
 	super.start_ragdoll(floor_y, impulse)
-
-## La version de base retourne deux fois les membres quand on regarde à gauche : on calcule à droite puis on reflète.
-func joints() -> Array[Vector2]:
-	if ragdoll or facing > 0:
-		return super.joints()
-	facing = 1
-	var pts := super.joints()
-	facing = -1
-	for i in pts.size():
-		pts[i].x = 2.0 * pos.x - pts[i].x
-	return pts
 
 func hand() -> Vector2:
 	return feet + (joints()[4] - feet) * size
