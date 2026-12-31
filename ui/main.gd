@@ -1,92 +1,98 @@
 extends Node2D
+## Menu : la tour défile, chaque étage montre un des jeux.
 
-@onready var label: Label = $Label
-@onready var ladder_label: Label = $LadderLabel
+const TOWER := Rect2(590, 0, 290, 580)
+const FLOOR_H := 176.0
 
-const TOWER_W := 180.0
-const TOWER_X := 390.0
-const FLOOR_H := 60.0
-const PERIOD := 600.0
-var scroll := 0.0
+var t := 0.0
 var hero := StickMan.new()
-
-func _hash(n: float) -> float:
-	return fposmod(sin(n * 12.9898) * 43758.5453, 1.0)
-
-func _process(delta: float) -> void:
-	scroll += delta * 55.0
-	hero.pos = Vector2(480, 456)
-	hero.update(delta)
-	queue_redraw()
-
-func _draw() -> void:
-	draw_rect(Rect2(0, 380, 960, 200), Color(0.11, 0.16, 0.33, 0.55))
-	for i in 50:
-		var sx := _hash(i + 1.0) * 960.0
-		var sy := _hash(i + 77.0) * 300.0
-		draw_circle(Vector2(sx, sy), 1.5, Color("aaccff") if _hash(i + 33.0) > 0.3 else Color("556688"))
-	var cam := fposmod(scroll, PERIOD)
-	var wy_ground := cam + 560.0
-	var gy := 540.0 + cam - wy_ground + 540.0 - 540.0
-	var hill_y := 540.0 - fposmod(scroll * 0.25, PERIOD) * 0.0
-	draw_rect(Rect2(0, 500, 960, 80), Color("14301c"))
-	for i in 24:
-		var hx := i * 44.0
-		var hh := 26.0 + 20.0 * sin(i * 1.7)
-		draw_colored_polygon([Vector2(hx, 540), Vector2(hx + 22, 540 - hh), Vector2(hx + 44, 540)], Color("1d4526"))
-	var tower_top_world := cam + 540.0
-	var tower_bot_world := cam - 40.0
-	draw_rect(Rect2(TOWER_X, 0, TOWER_W, 580), Color("232338"))
-	draw_line(Vector2(TOWER_X, 0), Vector2(TOWER_X, 580), Color("4a4a70"), 2.0)
-	draw_line(Vector2(TOWER_X + TOWER_W, 0), Vector2(TOWER_X + TOWER_W, 580), Color("4a4a70"), 2.0)
-	var f0 := int(floor(tower_bot_world / FLOOR_H)) - 1
-	var f1 := int(ceil(tower_top_world / FLOOR_H)) + 1
-	for f in range(f0, f1 + 1):
-		var wy := f * FLOOR_H
-		var sy := 540.0 + cam - wy - FLOOR_H
-		var fy := fposmod(f + 1000.0, 10.0)
-		draw_rect(Rect2(TOWER_X + 6, sy + 8, TOWER_W - 12, FLOOR_H - 10), Color("2c2c48") if fy < 5.0 else Color("3a2c48"))
-		for w in 4:
-			var lit := _hash(fy * 91.7 + w * 17.3) > 0.45
-			var wx := TOWER_X + 18 + w * 40.0
-			draw_rect(Rect2(wx, sy + 16, 22, 26), Color("ffd75e") if lit else Color("101024"))
-	for g in range(-1, 5):
-		var wy := g * 200.0
-		var sy := 540.0 + cam - wy
-		if sy < -30 or sy > 570:
-			continue
-		for x in range(0, 961, 48):
-			var sag := 16.0 * sin(PI * (x % 240) / 240.0)
-			draw_circle(Vector2(x, sy + sag), 5.0, Color("dfe9ff"))
-			draw_circle(Vector2(x, sy + sag), 5.0, Color("ffffff"), false, 1.0)
-	draw_rect(Rect2(150, 40, 660, 330), Color(0.02, 0.02, 0.1, 0.8))
-	hero.draw_on(self, Color("ffee00"), 3.0)
+var order: Array = []
+var items: Array = []   # [texte, action]
 
 func _ready() -> void:
-	UiTheme.apply(label)
-	UiTheme.apply(ladder_label)
-	label.text = "THE TEMPLE OF ARCADE GODS\n\n%s\n%s\n%s\n%s\n\n%s" % [I18n.t("play"), I18n.t("practice"), I18n.t("options"), I18n.t("quit"), I18n.t("record") % SaveSystem.best_score]
-	label.add_theme_color_override("font_color", Color("ffee00"))
-	ladder_label.add_theme_color_override("font_color", Color("00ffff"))
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	order = GameInfo.repaired_ids()
+	order.shuffle()
+	items = [
+		[I18n.t("play"), func() -> void: LevelLoader.start_run(randi())],
+		[I18n.t("practice"), LevelLoader.show_select],
+		[I18n.t("options"), LevelLoader.show_options],
+	]
+	if not OS.has_feature("web"):
+		items.append([I18n.t("quit"), get_tree().quit])
 	MusicManager.play_theme("day")
-	_refresh_ladder()
 	var bg := ParallaxBG.new()
 	bg.z_index = -100
 	add_child(bg)
 	bg.setup_bg(7, {}, "title")
 	hero.play("walk")
 
-func _refresh_ladder() -> void:
-	var lines := [I18n.t("ladder_title")]
-	if SaveSystem.ladder.is_empty():
-		lines.append(I18n.t("ladder_empty"))
-	else:
-		for i in mini(5, SaveSystem.ladder.size()):
-			var e: Dictionary = SaveSystem.ladder[i]
-			lines.append("%d. %d pts — %d étages — seed %d" % [i + 1, e.score, e.floors, e.seed])
-	ladder_label.text = "\n".join(lines)
+func _process(delta: float) -> void:
+	t += delta
+	hero.pos = Vector2(TOWER.position.x - 34, 580 - 44 - 26)
+	hero.update(delta)
+	queue_redraw()
+
+func _item_rect(i: int) -> Rect2:
+	return Rect2(44, 196 + i * 48, 440, 38)
+
+func _draw() -> void:
+	Art.gradient(self, Rect2(0, 380, 960, 200), Color(0.05, 0.03, 0.15, 0.0), Color(0.05, 0.03, 0.15, 0.9))
+	_tower()
+	for y in [0.0, 1.0]:
+		var col := Color("ff4fa0") if y == 0.0 else Color("ffe14a")
+		UiTheme.text(self, Vector2(44 + 3 * (1 - y), 74 + 3 * (1 - y)), "THE TEMPLE OF", 22, col)
+		UiTheme.text(self, Vector2(44 + 4 * (1 - y), 126 + 4 * (1 - y)), "ARCADE GODS", 38, col)
+	for i in items.size():
+		var r := _item_rect(i)
+		Art.panel(self, r, Color("2b2f7a") if i == 0 else Color(0.07, 0.07, 0.2, 0.88), Color("ffe14a") if i == 0 else Color("6a74d8"), 9, 2, 5)
+		UiTheme.text(self, r.position + Vector2(16, 25), _label(items[i][0]), 11, Color("fff3b0") if i == 0 else Color("cfd8ff"))
+	_ladder()
+	hero.draw_on(self, Color("ffee00"), 4.0)
+
+## Au doigt, le nom de la touche n'a pas de sens.
+func _label(s: String) -> String:
+	if not TouchControls.active:
+		return s
+	var bare := s.get_slice(":", 1).strip_edges()
+	return bare.left(1).to_upper() + bare.substr(1)
+
+func _ladder() -> void:
+	var top := _item_rect(items.size()).position.y + 10
+	UiTheme.text(self, Vector2(48, top + 12), I18n.t("record") % SaveSystem.best_score, 11, Color("7fe8ff"))
+	for i in mini(3, SaveSystem.ladder.size()):
+		var e: Dictionary = SaveSystem.ladder[i]
+		UiTheme.text(self, Vector2(48, top + 34 + i * 19), I18n.t("ladder_line") % [i + 1, e.score, e.floors], 9, Color("a9b4e8"))
+
+func _tower() -> void:
+	draw_rect(TOWER.grow_individual(18, 0, 18, 0), Color("15122e"))
+	draw_rect(TOWER, Color("3a3463"))
+	for x in [TOWER.position.x - 18, TOWER.end.x]:
+		Art.gradient(self, Rect2(x, 0, 18, 580), Color("6d62b0"), Color("433b7c"))
+	var shift := fposmod(t * 26.0, FLOOR_H)
+	var base := int(t * 26.0 / FLOOR_H)
+	for k in range(-1, 4):
+		var y := k * FLOOR_H + shift
+		var n: int = base - k + 1000 * order.size()
+		var id: int = order[n % order.size()]
+		var screen := Rect2(TOWER.position.x + 18, y + 14, 254, 143)
+		draw_rect(Rect2(TOWER.position.x - 18, y - 10, TOWER.size.x + 36, 14), Color("8f83d6"))
+		draw_rect(Rect2(TOWER.position.x - 18, y + 1, TOWER.size.x + 36, 3), Color("2a2450"))
+		draw_rect(screen.grow(5), Color("0d0b20"))
+		var pic := GameInfo.picture(id)
+		if pic:
+			draw_texture_rect(pic, screen, false)
+		draw_rect(Rect2(screen.position + Vector2(0, 121), Vector2(254, 22)), Color(0, 0, 0, 0.6))
+		UiTheme.text(self, screen.position + Vector2(8, 137), GameInfo.title(id).to_upper().left(24), 9, Color("ffe14a"))
+		draw_rect(screen.grow(3), Color("ffe14a", 0.55), false, 2.0)
+	Art.gradient(self, Rect2(0, 536, 960, 44), Color("2a6b4a"), Color("143726"))
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in items.size():
+			if _item_rect(i).has_point(event.position):
+				items[i][1].call()
+				return
 	if event is InputEventKey and event.pressed:
 		if event.is_action_pressed("ui_accept"):
 			LevelLoader.start_run(randi())
@@ -94,5 +100,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			LevelLoader.show_select()
 		elif event.keycode == KEY_O:
 			LevelLoader.show_options()
-		elif event.keycode == KEY_ESCAPE:
+		elif event.keycode == KEY_ESCAPE and not OS.has_feature("web"):
 			get_tree().quit()
