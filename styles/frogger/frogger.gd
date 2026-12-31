@@ -5,8 +5,8 @@ const INFO := {
 	"title": "Frogger",
 	"fr": "Flèches : sauter d'une case",
 	"en": "Arrows: hop one step",
-	"goal_fr": "Traverse la route, puis la rivière sur les troncs et les tortues, et pose une grenouille sur chaque nénuphar.",
-	"goal_en": "Cross the road, then ride logs and turtles over the river, and put a frog on every lily pad.",
+	"goal_fr": "Traverse la route, puis la rivière sur les troncs, et remplis les nénuphars.",
+	"goal_en": "Cross the road, ride the logs over the river, and fill the lily pads.",
 	"stick4": true,
 }
 
@@ -56,7 +56,7 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 1981
 	texture_filter = TEXTURE_FILTER_NEAREST
-	target = clampi(data.params.get("fg_target", 4), 3, 5)
+	target = clampi(data.params.get("fg_target", 4), 4, 5)
 	for i in 5:
 		pads.append({"x": 96.0 + i * 192.0, "full": false})
 	var cars := [["sedan", "taxi", "sedan_blue", "police"], ["sports_green", "sports_yellow", "rounded_red"], ["van", "suv_travel", "ambulance"], ["bus", "truck", "firetruck", "trucktank"]]
