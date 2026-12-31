@@ -50,3 +50,12 @@ static func art(name: String, rows: Array, colors: Dictionary) -> Texture2D:
 static func figure(c: CanvasItem, path: String, layers: Array, center: Vector2, size: float, flip := false, tint := Color.WHITE) -> void:
 	for l: Vector2i in layers:
 		tile(c, path, Rect2(l * 17, Vector2(16, 16)), center, Vector2(size, size), flip, tint)
+
+## Suffixe de la tuile de terrain selon les côtés ouverts (haut, bas, gauche, droite).
+static func terrain(kind: String, t: bool, b: bool, l: bool, r: bool) -> String:
+	if l and r:
+		return "terrain_%s_%s.png" % [kind, "block" if t and b else ("vertical_top" if t else ("vertical_bottom" if b else "vertical_middle"))]
+	if t and b:
+		return "terrain_%s_horizontal_%s.png" % [kind, "left" if l else ("right" if r else "middle")]
+	var s := ("_top" if t else ("_bottom" if b else "")) + ("_left" if l else ("_right" if r else ""))
+	return "terrain_%s_block%s.png" % [kind, s if s else "_center"]

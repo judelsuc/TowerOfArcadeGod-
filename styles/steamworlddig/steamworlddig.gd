@@ -1,115 +1,376 @@
-extends StyleBase
+extends "res://styles/topdown.gd"
+## SteamWorld Dig, vu de côté : creuser, remonter vendre, acheter une pioche d'acier, percer la roche, trouver l'étoile.
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "SteamWorld Dig",
+	"fr": "←→ : marcher   ↑ : sauter, grimper aux murs   Espace + direction : piocher",
+	"en": "←→: walk   ↑: jump, climb walls   Space + direction: dig",
+	"goal_fr": "Vends du minerai à la boutique pour une pioche d'acier, perce la roche violette et trouve l'étoile.",
+	"goal_en": "Sell ore at the shop for a steel pick, break the purple rock and find the star.",
+}
 
-const PW := 960.0
-const PH := 540.0
-const TILE := 30.0
-const COLS := 32
-const ROWS := 18
-const OY := 60.0
+const DIR := "res://assets/sprites/steamworlddig/"
+const SKY := 4  # rangées de ciel
+const HALF := Vector2(13, 20)
+const RUN := 190.0
+const CLIMB := 150.0
+const JUMP := 400.0
+const GRAVITY := 1100.0
+const PRICE := 150
+const SHOP := Vector2i(3, 3)
+const ORES := {"coin_gold_side": 10, "gem_green": 15, "gem_blue": 20, "gem_red": 30}
 
-var soil: Array = []
-var gems: Array = []
-var rocks: Array = []
-var man: StickMan = null
-var hp := 100.0
-var depth_target := 12
-var time_left := 120.0
+var time_left := 180.0
+var kind := {}  # case -> sand, dirt, purple, stone, rock
+var hits := {}
+var ore := {}
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var facing := 1
+var floor_ok := false
+var climbing := false
+var dig_t := 0.0
+var dig_dir := Vector2i.ZERO
+var lamp := 1.0
+var hp := 4
+var safe_t := 0.0
+var bag := 0
+var bag_n := 0
+var money := 0
+var steel := false
+var beetles: Array = []
+var star := Vector2i.ZERO
+var band := 0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 7878
-	palette = data.params.get("palette", {})
-	depth_target = data.params.get("sd_depth", 12)
-	time_left = data.params.get("sd_time", 120.0)
-	soil.clear()
-	for i in COLS * ROWS:
-		soil.append(1)
-	for c in COLS:
-		soil[c] = 0
-	gems.clear()
-	rocks.clear()
-	for r in ROWS:
-		for c in COLS:
-			if soil[r * COLS + c] == 1:
-				if rng.randf() < 0.06:
-					gems.append(Vector2i(c, r))
-				elif rng.randf() < 0.05:
-					rocks.append(Vector2i(c, r))
-	man = StickMan.new()
-	man.pos = Vector2(PW / 2, OY + TILE / 2)
-	hp = 100.0
-	finished = false
+	cs = 48.0
+	time_left = data.params.get("sd_time", 120.0) + 70.0
+	_generate(clampi(data.params.get("sd_depth", 12), 10, 16) + 10)
+	follow(pos)
 
-func _cell(c: int, r: int) -> int:
-	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
-		return 0
-	return soil[r * COLS + c]
+func _generate(depth: int) -> void:
+	w = 20
+	h = SKY + depth
+	band = SKY + int(depth * 0.6)
+	for y in h:
+		var row: Array = []
+		for x in w:
+			row.append(FLOOR if y < SKY else WALL)
+			if y >= SKY:
+				kind[Vector2i(x, y)] = "stone" if y == band else ("sand" if y < SKY + depth * 0.3 else ("dirt" if y < band else "purple"))
+		grid.append(row)
+	# Rochers isolés : on peut toujours les contourner.
+	for i in 40:
+		var c := Vector2i(rng.randi_range(1, w - 2), rng.randi_range(SKY + 1, h - 2))
+		var alone := absi(c.y - band) > 1
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				alone = alone and kind.get(c + Vector2i(x, y)) != "rock"
+		if alone:
+			kind[c] = "rock"
+	star = Vector2i(rng.randi_range(3, w - 4), h - 2)
+	for x in range(-1, 2):
+		_empty(star + Vector2i(x, 0))
+	# Poches avec un scarabée.
+	for i in 5:
+		var c := Vector2i(rng.randi_range(2, w - 6), rng.randi_range(SKY + 2, h - 4))
+		if absi(c.y - band) > 1:
+			for x in 4:
+				_empty(c + Vector2i(x, 0))
+			beetles.append({"pos": center(c + Vector2i(1, 0)), "dir": 1, "hp": 2, "hit": 0.0})
+	var value := 0
+	var tries := 0
+	while (value < PRICE * 1.8 or ore.size() < 16) and tries < 900:
+		tries += 1
+		var c := Vector2i(rng.randi_range(0, w - 1), rng.randi_range(SKY + 1, band - 1))
+		if cell(c) == WALL and kind[c] != "rock" and not ore.has(c):
+			var low := float(c.y - SKY) / (band - SKY)
+			ore[c] = ["coin_gold_side", "gem_green", "gem_blue"][clampi(int(low * 2.2 + rng.randf() * 0.8), 0, 2)]
+			value += ORES[ore[c]]
+	for i in 8:
+		var c := Vector2i(rng.randi_range(0, w - 1), rng.randi_range(band + 1, h - 1))
+		if cell(c) == WALL and kind[c] != "rock":
+			ore[c] = "gem_red"
+	pos = Vector2((SHOP.x + 4.5) * cs, SKY * cs - HALF.y)
 
-func _dig(c: int, r: int) -> void:
-	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
-		return
-	soil[r * COLS + c] = 0
-	for i in gems.size() - 1:
-		if gems[i] == Vector2i(c, r):
-			gems.remove_at(i)
-			GameManager.add_score(30)
-	for i in rocks.size() - 1:
-		if rocks[i] == Vector2i(c, r):
-			rocks.remove_at(i)
-			hp -= 15
+func _empty(c: Vector2i) -> void:
+	grid[c.y][c.x] = FLOOR
+	kind.erase(c)
+	ore.erase(c)
 
-func _process(delta: float) -> void:
+func cell(c: Vector2i) -> int:
+	return FLOOR if c.y < 0 and c.x >= 0 and c.x < w else super.cell(c)
+
+func _blocked(p: Vector2) -> bool:
+	for o in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)]:
+		if solid(cell_at(p + o * (HALF - Vector2(0.1, 0.1)))):
+			return true
+	return false
+
+func wall_side(p: Vector2) -> int:
+	for s in [facing, -facing]:
+		if _blocked(p + Vector2(s * 4.0, 0)):
+			return s
+	return 0
+
+func can_break(c: Vector2i) -> bool:
+	return cell(c) == WALL and kind.has(c) and kind[c] != "rock" and (steel or kind[c] != "stone")
+
+func _physics_process(delta: float) -> void:
+	anim_t += delta
+	fx.update(delta)
+	queue_redraw()
 	if finished:
 		return
 	time_left -= delta
-	if time_left <= 0 or hp <= 0:
+	safe_t -= delta
+	dig_t -= delta
+	var under := pos.y > (SKY + 1) * cs
+	lamp = maxf(0.0, lamp - delta / 70.0) if under else minf(1.0, lamp + delta * 1.5)
+	_move(delta)
+	if Input.is_action_pressed("ui_accept") and dig_t <= 0.0:
+		_dig()
+	_beetles(delta)
+	_shop()
+	follow(pos, delta)
+	cam.y = maxf(cam.y, 0.0)
+	if pos.distance_to(center(star)) < 34.0:
 		finished = true
-		level_lost.emit()
-		return
-	var cell := Vector2i(int(man.pos.x / TILE), int((man.pos.y - OY) / TILE) + 0)
-	var mv := Vector2i.ZERO
-	if Input.is_action_just_pressed("ui_left"):
-		mv = Vector2i(-1, 0)
-	elif Input.is_action_just_pressed("ui_right"):
-		mv = Vector2i(1, 0)
-	elif Input.is_action_just_pressed("ui_down"):
-		mv = Vector2i(0, 1)
-	elif Input.is_action_just_pressed("ui_up"):
-		mv = Vector2i(0, -1)
-	if mv != Vector2i.ZERO:
-		var nc := cell + mv
-		if _cell(nc.x, nc.y) == 1:
-			_dig(nc.x, nc.y)
-			man.pos = Vector2((nc.x + 0.5) * TILE, OY + (nc.y + 0.5) * TILE)
-		elif _cell(nc.x, nc.y) == 0:
-			man.pos = Vector2((nc.x + 0.5) * TILE, OY + (nc.y + 0.5) * TILE)
-	man.set_pose(StickMan.WALK_A if mv != Vector2i.ZERO and int(Time.get_ticks_msec() / 140) % 2 == 0 else StickMan.IDLE)
-	man.update(delta)
-	var depth := int((man.pos.y - OY) / TILE)
-	if depth >= depth_target:
-		finished = true
-		GameManager.add_score(300)
+		GameManager.add_score(150 + int(time_left / 2.0))
+		fx.ring(center(star), Color("ffe66b"), 160.0)
+		fx.burst(center(star), Color("ffe66b"), 40)
 		level_won.emit()
+	elif hp <= 0 or time_left <= 0.0:
+		finished = true
+		fx.boom(pos, 0.9)
+		level_lost.emit()
+
+func _move(delta: float) -> void:
+	var ax := Input.get_axis("ui_left", "ui_right")
+	if absf(ax) > 0.3:
+		facing = 1 if ax > 0 else -1
+		vel.x = move_toward(vel.x, signf(ax) * RUN, 1600.0 * delta)
+	else:
+		vel.x = move_toward(vel.x, 0.0, 2200.0 * delta)
+	floor_ok = _blocked(pos + Vector2(0, 2))
+	var side := wall_side(pos)
+	climbing = Input.is_action_pressed("ui_up") and side != 0 and not (floor_ok and _blocked(pos - Vector2(0, 6)))
+	if Input.is_action_just_pressed("ui_up") and floor_ok:
+		vel.y = -JUMP
+		fx.puff(pos + Vector2(0, 20), Color(1, 0.9, 0.7, 0.5), 3)
+	elif climbing and vel.y > -CLIMB:
+		vel.y = -CLIMB
+	elif side != 0 and absf(ax) > 0.3 and vel.y > 60.0:
+		vel.y = 60.0  # glisse le long du mur
+	else:
+		vel.y = minf(vel.y + GRAVITY * delta, 620.0)
+	var step := vel * delta
+	var n := int(ceilf(maxf(absf(step.x), absf(step.y)) / 4.0))
+	for i in n:
+		if not _blocked(pos + Vector2(step.x / n, 0)):
+			pos.x += step.x / n
+		else:
+			vel.x = 0.0
+		if not _blocked(pos + Vector2(0, step.y / n)):
+			pos.y += step.y / n
+		else:
+			if step.y > 0.0:
+				pos.y = floorf((pos.y + HALF.y + 4.0) / cs) * cs - HALF.y
+			vel.y = 0.0
+			step.y = 0.0
+
+func _dig() -> void:
+	dig_t = 0.24 if steel else 0.29
+	dig_dir = Vector2i(facing, 0)
+	if Input.is_action_pressed("ui_down"):
+		dig_dir = Vector2i.DOWN
+	elif Input.is_action_pressed("ui_up") and absf(Input.get_axis("ui_left", "ui_right")) < 0.3:
+		dig_dir = Vector2i.UP
+	var tip := pos + Vector2(dig_dir) * 34.0
+	for b in beetles.duplicate():
+		if b.pos.distance_to(tip) < 38.0:
+			b.hp -= 2 if steel else 1
+			b.hit = 0.12
+			b.dir = signi(int(b.pos.x - pos.x)) if b.pos.x != pos.x else b.dir
+			fx.burst(b.pos, Color("e2304a"), 8)
+			if b.hp <= 0:
+				beetles.erase(b)
+				GameManager.add_score(15)
+				fx.popup(b.pos, "+15")
+	var c := cell_at(pos) + dig_dir
+	if cell(c) != WALL or not kind.has(c):
 		return
-	queue_redraw()
+	var spark := center(c) - Vector2(dig_dir) * 22.0
+	if not can_break(c):
+		fx.burst(spark, Color("dfe8ff"), 5, 160.0, 2.5)
+		if kind[c] == "stone" and int(anim_t * 4.0) % 5 == 0:
+			fx.popup(spark - Vector2(0, 30), "Trop dur !" if SaveSystem.lang == "fr" else "Too hard!", Color("dfe8ff"))
+		return
+	hits[c] = hits.get(c, 0) + (2 if steel and kind[c] != "stone" else 1)
+	var tone := {"sand": Color("f0b98a"), "dirt": Color("dc7d4c"), "purple": Color("b9c0cc"), "stone": Color("aab6bd")}[kind[c]] as Color
+	fx.burst(spark, tone, 5, 150.0, 4.0)
+	if hits[c] < (3 if kind[c] == "stone" else 2):
+		return
+	fx.burst(center(c), tone, 12, 190.0, 5.0)
+	fx.shake(1.5)
+	if ore.has(c):
+		bag += ORES[ore[c]]
+		bag_n += 1
+		GameManager.add_score(5)
+		fx.popup(center(c), "+%d $" % ORES[ore[c]], Color("ffe66b"))
+	_empty(c)
+
+func _beetles(delta: float) -> void:
+	for b in beetles:
+		b.hit -= delta
+		var ahead: Vector2 = b.pos + Vector2(b.dir * 22.0, 0)
+		if solid(cell_at(ahead)) or not solid(cell_at(ahead + Vector2(0, cs))):
+			b.dir = -b.dir
+		else:
+			b.pos.x += b.dir * 55.0 * delta
+		if not solid(cell_at(b.pos + Vector2(0, cs))):
+			b.pos.y += 260.0 * delta
+		else:
+			b.pos.y = lerpf(b.pos.y, center(cell_at(b.pos)).y, 0.3)
+		if b.pos.distance_to(pos) < 32.0 and safe_t <= 0.0:
+			hp -= 1
+			safe_t = 1.3
+			vel = Vector2(260.0 * (1.0 if pos.x > b.pos.x else -1.0), -220.0)
+			fx.shake(6.0)
+			fx.burst(pos, Color("ff5a5a"), 10)
+
+func _shop() -> void:
+	if pos.y > SKY * cs or absf(pos.x - center(SHOP).x) > 80.0:
+		return
+	if bag > 0:
+		money += bag
+		fx.popup(center(SHOP) - Vector2(0, 40), "+%d $" % bag, Color("ffe66b"), 20)
+		fx.burst(pos, Color("ffd84a"), 18)
+		bag = 0
+		bag_n = 0
+	hp = 4
+	if money >= PRICE and not steel:
+		money -= PRICE
+		steel = true
+		GameManager.add_score(50)
+		fx.ring(pos, Color("9fd4ff"), 90.0)
+		fx.popup(pos - Vector2(0, 50), "Pioche d'acier !" if SaveSystem.lang == "fr" else "Steel pick!", Color("9fd4ff"), 20)
+
+func _img(name: String, p: Vector2, size := Vector2(48, 48), flip := false, tint := Color.WHITE) -> void:
+	Kit.sprite(self, DIR + name + ".png", p, size, flip, tint)
 
 func _draw() -> void:
-	var sky: Color = Color(palette.get("bg", "0a1a3a"))
-	draw_rect(Rect2(0, 0, PW, OY), sky)
-	for r in ROWS:
-		for c in COLS:
-			if soil[r * COLS + c] == 1:
-				var shade := 0.25 + 0.5 * float(r) / ROWS
-				draw_rect(Rect2(c * TILE, OY + r * TILE, TILE, TILE), Color(0.45 * shade + 0.2, 0.3 * shade + 0.12, 0.15 * shade + 0.06))
-	for g in gems:
-		draw_circle(Vector2((g.x + 0.5) * TILE, OY + (g.y + 0.5) * TILE), 7, Color("66ffee"))
-	for rk in rocks:
-		draw_rect(Rect2(rk.x * TILE + 5, OY + rk.y * TILE + 5, TILE - 10, TILE - 10), Color("777777"))
-	man.draw_on(self, Color(palette.get("player", "ffee00")), 3.0)
-	var font := UiTheme.font()
-	var depth := int((man.pos.y - OY) / TILE)
-	draw_string(font, Vector2(16, 30), "Profondeur / Depth: %d/%d   PV: %d   Temps: %d   Fleches = creuser" % [depth, depth_target, int(hp), int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+	var o := world_origin()
+	draw_set_transform(o)
+	draw_rect(Rect2(cam - Vector2(20, 20), VIEW + Vector2(40, 40)), Color("bfe3ff"))
+	if cam.y < SKY * cs:
+		for i in 4:
+			_img("background_color_desert", Vector2(128 + i * 256, SKY * cs - 74), Vector2(256, 256))
+	var v := visible_cells()
+	for y in range(v.position.y, v.end.y):
+		for x in range(v.position.x, v.end.x):
+			var c := Vector2i(x, y)
+			var p := center(c)
+			if y < SKY:
+				continue
+			if x < 0 or x >= w or y >= h:
+				draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Color("2a1c2e"))
+			elif cell(c) == FLOOR:
+				var d := float(y - SKY) / (h - SKY)
+				draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Color("6b3d2e").lerp(Color("2f2746"), d))
+				if (x * 7 + y * 5) % 6 == 0:
+					draw_circle(p + Vector2(8, -6), 5, Color(0, 0, 0, 0.12))
+	for y in range(v.position.y, v.end.y):
+		for x in range(v.position.x, v.end.x):
+			var c := Vector2i(x, y)
+			if not kind.has(c):
+				continue
+			var p := center(c)
+			var k: String = kind[c]
+			var soil := k
+			if k == "rock":
+				soil = "sand" if y < band * 0.6 else ("dirt" if y < band else "purple")
+			_img(Kit.terrain(soil, cell(c + Vector2i.UP) == FLOOR, cell(c + Vector2i.DOWN) == FLOOR, cell(c + Vector2i.LEFT) == FLOOR, cell(c + Vector2i.RIGHT) == FLOOR).trim_suffix(".png"), p, Vector2(48, 48), false, Color(0.95, 0.7, 1.25) if k == "stone" else Color.WHITE)
+			if k == "rock":
+				_img("bricks_grey", p, Vector2(46, 46))
+			if ore.has(c):
+				Kit.glow(self, p, 26, Color(1, 1, 0.8, 0.45))
+				_img(ore[c], p, Vector2(40, 40))
+			if hits.has(c):
+				for i in 3:
+					var a := i * 2.1 + x
+					draw_line(p, p + Vector2.from_angle(a) * 20.0, Color(0.15, 0.08, 0.1, 0.8), 2.5)
+	_draw_shop()
+	var sp := center(star)
+	Kit.glow(self, sp, 80 + 10 * sin(anim_t * 4.0), Color(1.0, 0.9, 0.4, 0.9))
+	_img("star", sp + Vector2(0, sin(anim_t * 3.0) * 4.0), Vector2(60, 60))
+	for b in beetles:
+		_img("ladybug_walk_a" if fmod(anim_t, 0.3) < 0.15 else "ladybug_walk_b", b.pos + Vector2(0, 2), Vector2(46, 46), b.dir > 0, Color(3, 3, 3) if b.hit > 0.0 else Color.WHITE)
+	if hp > 0 and (safe_t <= 0.0 or fmod(anim_t, 0.16) < 0.1):
+		_draw_hero(o)
+	if pos.y > SKY * cs:
+		var under := clampf((pos.y - SKY * cs) / 200.0, 0.0, 1.0)
+		var lights: Array = [[pos, 170.0 + 210.0 * lamp, 1.0], [sp, 150.0, 0.8]]
+		for x in range(0, w + 1, 2):
+			if absf(cam.y) < 260.0:
+				lights.append([Vector2(x * cs, (SKY - 0.5) * cs), 210.0, 1.0])
+		draw_darkness(lights, Color(0.05, 0.02, 0.1, 0.86 * under))
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(0, 0, 960, 50), Color(0.12, 0.06, 0.12, 0.6))
+	for i in 4:
+		_img("heart", Vector2(26 + i * 30, 26), Vector2(40, 40), false, Color.WHITE if i < hp else Color(0.1, 0.1, 0.2, 0.6))
+	_img("coin_gold", Vector2(170, 26), Vector2(40, 40))
+	UiTheme.text(self, Vector2(192, 33), "%d$" % money if steel else "%d/%d$" % [money, PRICE], 15, Color("ffe66b"))
+	UiTheme.text(self, Vector2(310, 33), ("Sac %d$" if SaveSystem.lang == "fr" else "Bag %d$") % bag, 15)
+	UiTheme.bar(self, Rect2(450, 18, 130, 14), lamp, Color("ffb84d"))
+	UiTheme.text(self, Vector2(590, 33), "Lampe" if SaveSystem.lang == "fr" else "Lamp", 12, Color("ffb84d"))
+	UiTheme.text(self, Vector2(944, 33), "%d s" % ceili(time_left), 15, Color("ff6b6b") if time_left < 25 else Color.WHITE, 1)
+	var tip := ""
+	if steel:
+		tip = "Perce la roche violette et descends jusqu'à l'étoile" if SaveSystem.lang == "fr" else "Break the purple rock and go down to the star"
+	elif money + bag >= PRICE:
+		tip = "Remonte vendre à la boutique !" if SaveSystem.lang == "fr" else "Go back up and sell at the shop!"
+	if tip:
+		UiTheme.text(self, Vector2(480, 64), tip, 13, Color("9fffb0"), 0)
+
+func _draw_shop() -> void:
+	var p := center(SHOP)
+	if cam.y > SKY * cs:
+		return
+	for x in range(-1, 2):
+		for y in range(-1, 1):
+			_img("brick_brown", p + Vector2(x, y) * 48.0)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-88, -70), p + Vector2(88, -70), p + Vector2(62, -104), p + Vector2(-62, -104)]), Color("8a3b2e"))
+	for i in 8:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-88 + i * 22, -72), p + Vector2(-66 + i * 22, -72), p + Vector2(-66 + i * 22, -52), p + Vector2(-77 + i * 22, -44), p + Vector2(-88 + i * 22, -52)]), Color("fff3dc") if i % 2 else Color("e2543c"))
+	_img("door_closed_top", p + Vector2(0, -48))
+	_img("door_closed", p)
+	_img("window", p + Vector2(-48, -4), Vector2(44, 44))
+	_img("coin_gold", p + Vector2(50, -4), Vector2(52, 52))
+	_img("sign", p + Vector2(118, 0))
+	_img("cactus", Vector2(15.5 * cs, p.y))
+
+func _draw_hero(o: Vector2) -> void:
+	Kit.glow(self, pos + Vector2(0, 18), 20, Color(0, 0, 0, 0.4))
+	var img := "character_beige_idle"
+	if safe_t > 1.0:
+		img = "character_beige_hit"
+	elif climbing:
+		img = "character_beige_climb_a" if fmod(anim_t, 0.3) < 0.15 else "character_beige_climb_b"
+	elif not floor_ok:
+		img = "character_beige_jump"
+	elif absf(vel.x) > 20.0:
+		img = "character_beige_walk_a" if fmod(anim_t, 0.26) < 0.13 else "character_beige_walk_b"
+	# Les images ont de la marge : 62 px de haut pour un corps de 40.
+	_img(img, pos + Vector2(0, -10), Vector2(62, 62), facing < 0)
+	if climbing:
+		return
+	var a := 0.4
+	if dig_t > 0.0:
+		a = Vector2(dig_dir).angle() * (1.0 if facing > 0 or dig_dir.x == 0 else 0.0) + lerpf(0.5, -1.3, dig_t / 0.29)
+	draw_set_transform(o + pos + Vector2(facing * 10.0, 4), a if facing > 0 else -a, Vector2(facing, 1))
+	Kit.sprite(self, DIR + "pick.png", Vector2(12, -8), Vector2(30, 37), false, Color(0.7, 0.9, 1.4) if steel else Color.WHITE)
+	draw_set_transform(o)
