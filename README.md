@@ -36,6 +36,8 @@ res://
 
 Ouvrir le dossier du projet dans **Godot 4.x** (GDScript) et lancer la scène principale.
 
+Versions Windows et Mac : `tools/build_desktop.sh` (résultat dans `export/desktop`). F11 : plein écran.
+
 ## 🎮 Touches
 
 Flèches, Entrée ou Espace (action), Haut ou X (saut), Maj ou C (action secondaire), Échap (pause).
