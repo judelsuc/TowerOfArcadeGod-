@@ -120,7 +120,8 @@ func _advance(b: Dictionary, delta: float) -> bool:
 	if b.id == 0:
 		while turns:
 			var d: Vector2i = turns.pop_front()
-			if d != b.dir and d != -b.dir:
+			# Un virage qui mènerait droit dans un mur collé est ignoré.
+			if d != b.dir and d != -b.dir and open_cell(b.cell + d):
 				b.dir = d
 				break
 		# Une flèche tenue depuis un moment aide aussi à tourner devant un mur.
