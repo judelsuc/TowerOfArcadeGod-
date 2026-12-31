@@ -3,7 +3,8 @@ extends StyleBase
 ## Terrain en cases de 3 px. Trois étages : creuser le premier, passer l'obstacle du deuxième, franchir l'eau du troisième.
 
 const INFO := {
-	"title": "Lemmings",
+	"title": "Suivez le Guide",
+	"title_en": "Follow the Leader",
 	"fr": "Clic : choisir un métier en bas, puis toucher un lemming   Espace : accélérer",
 	"en": "Click: pick a job below, then tap a lemming   Space: speed up",
 	"goal_fr": "Conduis assez de lemmings jusqu'à la porte. Ils marchent tout droit, même dans l'eau !",

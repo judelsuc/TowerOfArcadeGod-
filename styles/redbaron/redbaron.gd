@@ -1,11 +1,12 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Red Baron",
+	"title": "Baron Grognon",
+	"title_en": "Grumpy Baron",
 	"fr": "Flèches : diriger l'avion   Espace (maintenu) : mitrailler",
 	"en": "Arrows: steer the plane   Space (hold): machine gun",
-	"goal_fr": "Abats toute l'escadrille, puis le Baron Rouge. Ne percute pas le sol.",
-	"goal_en": "Shoot down the whole squadron, then the Red Baron. Do not hit the ground.",
+	"goal_fr": "Abats toute l'escadrille, puis le Baron Grognon. Ne percute pas le sol.",
+	"goal_en": "Shoot down the whole squadron, then the Grumpy Baron. Do not hit the ground.",
 }
 
 const PW := 960.0

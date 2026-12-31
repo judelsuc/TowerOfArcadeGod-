@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Joust : des cavaliers sur des oiseaux ; au choc, la lance la plus haute l'emporte.
 
 const INFO := {
-	"title": "Joust",
+	"title": "Autruches en Colère",
+	"title_en": "Ostrich Rage",
 	"fr": "←→ : voler, courir   Espace : battre des ailes (garder appuyé pour monter)",
 	"en": "←→: fly, run   Space: flap (keep pressed to climb)",
 	"goal_fr": "Percute les cavaliers d'en haut, puis ramasse leurs œufs avant l'éclosion.",

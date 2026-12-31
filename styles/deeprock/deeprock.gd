@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Deep Rock : un nain creuse la roche, remplit son quota de cristaux, puis court à la capsule sous les morsures.
 
 const INFO := {
-	"title": "Deep Rock",
+	"title": "Mine de Rien",
+	"title_en": "Mine Your Business",
 	"fr": "Flèches : marcher et creuser   Espace (maintenir) : tirer   X : grenade",
 	"en": "Arrows: walk and dig   Space (hold): shoot   X: grenade",
 	"goal_fr": "Creuse assez de cristaux, puis cours à la capsule avant qu'elle ne reparte !",

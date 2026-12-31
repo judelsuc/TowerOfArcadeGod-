@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Strider : ninja rapide, sabre à grand arc, glissade sous les barrières, escalade, boss final.
 
 const INFO := {
-	"title": "Strider",
+	"title": "Ninja Pressé",
+	"title_en": "Ninja in a Hurry",
 	"fr": "←→ : courir et grimper aux murs   Haut ou X : sauter   Espace : sabre   Maj : glisser",
 	"en": "←→: run and climb walls   Up or X: jump   Space: sword   Shift: slide",
 	"goal_fr": "Traverse la ville, tranche les gardes et abats le robot final.",

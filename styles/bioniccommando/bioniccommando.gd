@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Bionic Commando : on ne saute pas, on se balance au bout d'un bras bionique.
 
 const INFO := {
-	"title": "Bionic Commando",
+	"title": "Bras de Fer Volant",
+	"title_en": "Swing Low",
 	"fr": "←→ : courir, se balancer   Espace : lancer / lâcher le bras   Haut : monter   X : tirer",
 	"en": "←→: run, swing   Space: throw / release the arm   Up: climb   X: shoot",
 	"goal_fr": "Accroche les poutres, balance-toi au-dessus du vide jusqu'au drapeau.",

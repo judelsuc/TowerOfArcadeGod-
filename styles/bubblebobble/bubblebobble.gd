@@ -2,7 +2,8 @@ extends "res://styles/arena_base.gd"
 ## Bubble Bobble : enfermer les monstres dans des bulles, puis les faire éclater.
 
 const INFO := {
-	"title": "Bubble Bobble",
+	"title": "Bulles de Bain",
+	"title_en": "Bath Time Bubbles",
 	"fr": "←→ : bouger   Haut ou X : sauter   Espace : souffler une bulle",
 	"en": "←→: move   Up or X: jump   Space: blow a bubble",
 	"goal_fr": "Enferme chaque monstre dans une bulle, puis touche-la pour l'éclater.",

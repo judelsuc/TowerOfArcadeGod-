@@ -1,6 +1,6 @@
 class_name GameInfo
 extends RefCounted
-## Lit la constante INFO d'un jeu : {"title", "fr", "en", "goal_fr", "goal_en"}.
+## Lit la constante INFO d'un jeu : {"title", "title_en" (si différent), "fr", "en", "goal_fr", "goal_en"}.
 
 static func of(style_id: int) -> Dictionary:
 	var path: String = StyleRegistry.SCENES[StyleRegistry.family_of(style_id)]
@@ -8,7 +8,9 @@ static func of(style_id: int) -> Dictionary:
 	return script.get_script_constant_map().get("INFO", {})
 
 static func title(style_id: int) -> String:
-	return of(style_id).get("title", StyleRegistry.family_of(style_id).capitalize())
+	var info := of(style_id)
+	var title: String = info.get("title", StyleRegistry.family_of(style_id).capitalize())
+	return info.get("title_en", title) if SaveSystem.lang == "en" else title
 
 ## Sur téléphone, les touches du clavier sont remplacées par le nom des boutons.
 static func controls(style_id: int) -> String:

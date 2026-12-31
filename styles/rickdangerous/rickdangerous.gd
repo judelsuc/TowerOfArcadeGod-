@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Rick Dangerous : rocher qui roule, pièges à déclencher, indigènes, pistolet et dynamite, échelles.
 
 const INFO := {
-	"title": "Rick Dangerous",
+	"title": "Riri le Téméraire",
+	"title_en": "Reckless Roger",
 	"fr": "Flèches : courir, échelles   X ou Haut : sauter   Espace : tirer   Maj : dynamite",
 	"en": "Arrows: run, ladders   X or Up: jump   Space: shoot   Shift: dynamite",
 	"goal_fr": "Descends jusqu'au trésor. Fuis le rocher, déjoue les pièges.",

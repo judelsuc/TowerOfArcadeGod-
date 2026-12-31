@@ -2,6 +2,7 @@ extends StyleBase
 
 const INFO := {
 	"title": "Démineur",
+	"title_en": "Mine Sweeper",
 	"fr": "Clic : ouvrir une case   Espace : passer en mode drapeau",
 	"en": "Click: open a square   Space: switch to flag mode",
 	"goal_fr": "Ouvre toutes les cases sans mine. Un chiffre compte les voisines minées.",

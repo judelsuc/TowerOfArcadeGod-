@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Defender",
+	"title": "Touche pas à mon Humain",
+	"title_en": "Hands Off My Human",
 	"fr": "Flèches : voler   Espace : tirer   X : bombe   Maj : hyperespace",
 	"en": "Arrows: fly   Space: shoot   X: smart bomb   Shift: hyperspace",
 	"goal_fr": "Détruis tous les envahisseurs. Rattrape en vol les humains qu'ils enlèvent.",

@@ -2,7 +2,8 @@ extends StyleBase
 ## La boule colle tout ce qui est plus petit qu'elle, grossit, et la vue recule à mesure. Unités du monde : cm.
 
 const INFO := {
-	"title": "Katamari",
+	"title": "Boule de Tout",
+	"title_en": "Ball of Stuff",
 	"fr": "Flèches : pousser la boule   Espace : élan",
 	"en": "Arrows: push the ball   Space: dash",
 	"goal_fr": "Roule sur ce qui est plus petit que la boule pour atteindre la taille demandée.",

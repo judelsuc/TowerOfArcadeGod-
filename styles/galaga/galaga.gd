@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Galaga",
+	"title": "Moustiques de l'Espace",
+	"title_en": "Space Mosquitoes",
 	"fr": "← → : bouger   Espace : tirer",
 	"en": "← →: move   Space: shoot",
 	"goal_fr": "Élimine chaque vague. Abats le chef qui a capturé ton vaisseau pour obtenir le double tir.",

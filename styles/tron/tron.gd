@@ -2,7 +2,8 @@ extends StyleBase
 ## Tron : motos de lumière sur une grille ; chaque moto laisse un mur derrière elle.
 
 const INFO := {
-	"title": "Tron",
+	"title": "Motos Fluo",
+	"title_en": "Neon Bikes",
 	"fr": "Flèches : tourner   Espace (maintenir) : turbo",
 	"en": "Arrows: turn   Space (hold): turbo",
 	"goal_fr": "Ne touche aucun mur de lumière et fais tomber les trois motos rivales.",

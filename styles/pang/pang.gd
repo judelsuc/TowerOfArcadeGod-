@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Pang",
+	"title": "Bulles à Harpon",
+	"title_en": "Harpoon Bubbles",
 	"fr": "← → : courir   Espace : harpon",
 	"en": "← →: run   Space: harpoon",
 	"goal_fr": "Éclate toutes les bulles des 3 pays : elles se divisent. Le fil du harpon perce aussi.",

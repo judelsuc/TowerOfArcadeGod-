@@ -1,12 +1,13 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Puyo Puyo",
+	"title": "Gélatine Party",
+	"title_en": "Jelly Party",
 	"fr": "Flèches : bouger, haut : tourner, bas : vite   Espace : lâcher",
 	"en": "Arrows: move, up: rotate, down: faster   Space: drop",
 	"stick4": true,
-	"goal_fr": "Groupe 4 puyos de même couleur. Éclates-en assez pour gagner.",
-	"goal_en": "Join 4 puyos of the same colour. Pop enough of them to win.",
+	"goal_fr": "Groupe 4 gelées de même couleur. Éclates-en assez pour gagner.",
+	"goal_en": "Join 4 jellies of the same colour. Pop enough of them to win.",
 }
 
 const COLS := 6

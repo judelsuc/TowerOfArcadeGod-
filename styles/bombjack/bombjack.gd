@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Bomb Jack : bonds immenses, vol plané, et une mèche allumée à suivre de bombe en bombe.
 
 const INFO := {
-	"title": "Bomb Jack",
+	"title": "Cape et Pétards",
+	"title_en": "Cape and Firecrackers",
 	"fr": "←→ : bouger   Haut ou X : sauter (très haut), garder appuyé pour planer",
 	"en": "←→: move   Up or X: jump (very high), keep pressed to glide",
 	"goal_fr": "Ramasse toutes les bombes ; la bombe allumée vaut double. L'étoile change les monstres en or.",

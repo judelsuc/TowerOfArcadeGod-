@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Thief : vider un manoir la nuit, sous le nez des gardes, puis ressortir par où l'on est entré.
 
 const INFO := {
-	"title": "Thief",
+	"title": "Pas de Loup",
+	"title_en": "Tiptoe Heist",
 	"fr": "Flèches : marcher   Maj (maintenir) : marcher sans bruit",
 	"en": "Arrows: walk   Shift (hold): sneak without noise",
 	"goal_fr": "Vole assez de trésors puis reviens à l'entrée. Évite les lampes des gardes !",

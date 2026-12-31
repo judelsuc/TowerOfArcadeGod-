@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Super Mario : courir, sauter sur les ennemis, frapper les blocs « ? », atteindre le drapeau.
 
 const INFO := {
-	"title": "Super Jumpman",
+	"title": "Saute Qui Peut",
+	"title_en": "Jump For It",
 	"fr": "←→ : courir   Haut ou X : sauter   Espace : boule de feu (avec la fleur)",
 	"en": "←→: run   Up or X: jump   Space: fireball (with the flower)",
 	"goal_fr": "Atteins le drapeau. Écrase les ennemis et frappe les blocs « ? ».",

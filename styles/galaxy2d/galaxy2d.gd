@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Little Galaxy",
+	"title": "Petites Planètes",
+	"title_en": "Tiny Planets",
 	"fr": "← → : courir autour des planètes   Haut ou X : sauter",
 	"en": "← →: run around the planets   Up or X: jump",
 	"goal_fr": "Saute de planète en planète jusqu'à la grande étoile, avant que le trou noir ne te rattrape.",

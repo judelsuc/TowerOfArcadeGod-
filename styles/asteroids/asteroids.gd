@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Asteroids",
+	"title": "Cailloux Cosmiques",
+	"title_en": "Cosmic Pebbles",
 	"fr": "← → : tourner   Haut (flèches) : pousser   Espace : tirer   Maj : hyperespace",
 	"en": "← →: turn   Up (arrows): thrust   Space: shoot   Shift: hyperspace",
 	"goal_fr": "Pulvérise tous les astéroïdes : les gros se brisent en deux, puis encore en deux.",

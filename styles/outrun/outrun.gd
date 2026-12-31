@@ -1,7 +1,8 @@
 extends "res://styles/road3d.gd"
 
 const INFO := {
-	"title": "OutRun",
+	"title": "Cheveux au Vent",
+	"title_en": "Wind in My Hair",
 	"fr": "Flèches : diriger, accélérer, freiner   Espace : accélérer",
 	"en": "Arrows: steer, accelerate, brake   Space: accelerate",
 	"goal_fr": "Atteins l'arrivée avant la fin du temps. Choisis ta route aux fourches.",

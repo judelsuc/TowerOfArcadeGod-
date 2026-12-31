@@ -2,7 +2,8 @@ extends StyleBase
 ## Des cellules se mangent entre elles dans une goutte d'eau. La plus grosse avale la plus petite.
 
 const INFO := {
-	"title": "Agar.io",
+	"title": "Cellule Vorace",
+	"title_en": "Hungry Blob",
 	"fr": "Flèches ou Glisser vers un point : nager   Espace : se diviser",
 	"en": "Arrows or Drag towards a point: swim   Space: split",
 	"goal_fr": "Grossis jusqu'à la masse demandée. Fuis les cellules plus grosses.",

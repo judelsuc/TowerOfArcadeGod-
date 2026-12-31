@@ -1,7 +1,8 @@
 extends "res://styles/road3d.gd"
 
 const INFO := {
-	"title": "Enduro",
+	"title": "Bouchons de Nuit",
+	"title_en": "Night Traffic",
 	"fr": "Flèches : diriger, accélérer, freiner   Espace : accélérer",
 	"en": "Arrows: steer, accelerate, brake   Space: accelerate",
 	"goal_fr": "Double assez de voitures avant la fin de la journée.",

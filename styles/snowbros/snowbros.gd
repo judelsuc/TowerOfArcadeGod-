@@ -2,7 +2,8 @@ extends "res://styles/arena_base.gd"
 ## Snow Bros : couvrir les monstres de neige, puis envoyer la boule rouler sur les autres.
 
 const INFO := {
-	"title": "Snow Bros",
+	"title": "Boules de Neige",
+	"title_en": "Snowball Fight",
 	"fr": "←→ : bouger, pousser   Haut ou X : sauter   Espace : neige, puis lancer la boule",
 	"en": "←→: move, push   Up or X: jump   Space: snow, then kick the ball",
 	"goal_fr": "Couvre un monstre de neige et lance-le : la boule écrase les autres.",

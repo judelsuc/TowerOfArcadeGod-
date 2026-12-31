@@ -2,7 +2,8 @@ extends StyleBase
 
 const INFO := {
 	"touch": {KEY_SPACE: ["tirer", "shoot"]},
-	"title": "Puzzle Bobble",
+	"title": "Bulles au Plafond",
+	"title_en": "Ceiling Bubbles",
 	"fr": "Souris : viser, relâcher le clic : tirer (ou flèches et Espace)",
 	"en": "Mouse: aim, release the click: shoot (or arrows and Space)",
 	"goal_fr": "Groupe 3 bulles de même couleur. Vide tout avant la ligne rouge.",

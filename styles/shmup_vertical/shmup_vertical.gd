@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Pacific 42",
+	"title": "Pacifique Agité",
+	"title_en": "Restless Pacific",
 	"fr": "Flèches : voler   Espace (maintenu) : tirer   X : looping (invincible)",
 	"en": "Arrows: fly   Space (hold): shoot   X: loop (invincible)",
 	"goal_fr": "Abats assez d'avions. Une escadrille rouge entièrement détruite lâche un bonus POW.",

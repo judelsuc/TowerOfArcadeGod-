@@ -1,11 +1,12 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Où est Charlie ?",
-	"fr": "Clic : montrer Charlie dans la foule (erreur : -5 s)",
-	"en": "Click: point at Charlie in the crowd (mistake: -5 s)",
-	"goal_fr": "Trouve Charlie : bonnet, lunettes ET pull rayé rouge et blanc.",
-	"goal_en": "Find Charlie: bobble hat, glasses AND red and white striped top.",
+	"title": "Où est Marcel ?",
+	"title_en": "Where's Marcel?",
+	"fr": "Clic : montrer Marcel dans la foule (erreur : -5 s)",
+	"en": "Click: point at Marcel in the crowd (mistake: -5 s)",
+	"goal_fr": "Trouve Marcel : bonnet violet, lunettes ET pull rayé violet et jaune.",
+	"goal_en": "Find Marcel: purple hat, glasses AND purple and yellow striped top.",
 }
 
 const BAR := 52.0
@@ -76,7 +77,7 @@ func _new_crowd() -> void:
 				p.stripe = Color.WHITE
 			if rng.randf() < 0.18:
 				p.hat = _any(SHIRTS)
-			_avoid_red_stripes(p)
+			_avoid_twin(p)
 			if rng.randf() < 0.1 + found * 0.03:
 				_make_decoy(p, rng.randi_range(0, 3))
 			if is_charlie:
@@ -84,12 +85,12 @@ func _new_crowd() -> void:
 				charlie = people.size()
 			people.append(p)
 
-func _avoid_red_stripes(p: Dictionary) -> void:
-	if p.stripe != Color.TRANSPARENT and p.shirt == Color("c93636"):
+func _avoid_twin(p: Dictionary) -> void:
+	if p.stripe != Color.TRANSPARENT and p.shirt == Color("8a55c9"):
 		p.shirt = Color("3b7dd8")
 
 func _dress(p: Dictionary) -> void:
-	p.merge({"shirt": Color("d42020"), "stripe": Color.WHITE, "hat": Color("d42020"), "glasses": true, "pants": Color("3558a8"), "hair": Color("6b3f1d"), "skin": Color("f6d3b3")}, true)
+	p.merge({"shirt": Color("7a35c4"), "stripe": Color("ffd83a"), "hat": Color("7a35c4"), "glasses": true, "pants": Color("3558a8"), "hair": Color("6b3f1d"), "skin": Color("f6d3b3")}, true)
 
 ## Sosies : il leur manque toujours un détail visible.
 func _make_decoy(p: Dictionary, kind: int) -> void:
@@ -100,8 +101,8 @@ func _make_decoy(p: Dictionary, kind: int) -> void:
 		1:
 			p.stripe = Color.TRANSPARENT
 		2:
-			p.shirt = Color("2c62c9")
-			p.hat = Color("2c62c9")
+			p.shirt = Color("d8402f")
+			p.hat = Color("d8402f")
 		3:
 			p.shirt = Color("2fa66a")
 
@@ -232,9 +233,9 @@ func _draw() -> void:
 	Art.panel(self, Rect2(-4, -8, 968, BAR + 6), Color("23304ff2"), Color("ffd84a"), 10, 3)
 	var model := {"arms": 0}
 	_dress(model)
-	Art.panel(self, Rect2(12, 2, 58, BAR - 2), Color("fff8e4"), Color("d42020"), 8, 3, 3)
+	Art.panel(self, Rect2(12, 2, 58, BAR - 2), Color("fff8e4"), Color("7a35c4"), 8, 3, 3)
 	_person(Vector2(41, BAR - 3), model, 0.7)
-	UiTheme.text(self, Vector2(86, 32), "CHARLIE  %d/%d" % [found, target], 18)
+	UiTheme.text(self, Vector2(86, 32), "MARCEL  %d/%d" % [found, target], 18)
 	UiTheme.text(self, Vector2(530, 31), "bonnet + lunettes + rayures" if fr else "hat + glasses + stripes", 13, Color("ffd9d9"), 0)
 	UiTheme.text(self, Vector2(940, 32), "%s %d" % ["TEMPS" if fr else "TIME", ceili(time_left)], 18, Color("ff7766") if time_left < 20 else Color.WHITE, 1)
 	fx.draw(self)

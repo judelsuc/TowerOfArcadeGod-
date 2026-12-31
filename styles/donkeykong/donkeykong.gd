@@ -3,11 +3,12 @@ extends "res://styles/side_base.gd"
 ## ascenseurs (lifts.gd), rivets (rivets.gd).
 
 const INFO := {
-	"title": "Donkey Kong",
+	"title": "Gorille et Barriques",
+	"title_en": "Gorilla and Barrels",
 	"fr": "←→ : courir   Haut / Bas : échelles   X : sauter les tonneaux",
 	"en": "←→: run   Up / Down: ladders   X: jump over the barrels",
-	"goal_fr": "Rejoins la prisonnière, ou fais tomber Kong. Quatre tableaux tirés au sort.",
-	"goal_en": "Reach the captive, or bring Kong down. Four boards drawn at random.",
+	"goal_fr": "Rejoins la prisonnière, ou fais tomber le gorille. Quatre tableaux tirés au sort.",
+	"goal_en": "Reach the captive, or bring the gorilla down. Four boards drawn at random.",
 }
 
 const RUN := 145.0

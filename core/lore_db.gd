@@ -3,41 +3,38 @@ extends RefCounted
 
 const PATH := "res://lore/lore.json"
 const CHALLENGES := [
-	"%s vous accueille. Serez-vous de taille à le défier ? / %s welcomes you. Are you worthy to face it?",
-	"%s se dresse devant vous. Osez-vous le défier ? / %s stands before you. Dare you challenge it?",
-	"Le dieu %s vous attend. Saurez-vous triompher ? / God %s awaits you. Will you triumph?",
-	"%s ouvre ses portes. Relèverez-vous son épreuve ? / %s opens its gates. Will you rise to its trial?",
-	"Attention, %s ne pardonne pas. / Beware, %s shows no mercy.",
-	"%s vous observe du haut de la tour. / %s watches you from the top of the tower.",
-	"Défi lancé par %s. À vous de jouer. / Challenge issued by %s. Your move.",
-	"%s vous tend la main... / %s extends a hand to you...",
-	"Le regard de %s se pose sur vous. / The gaze of %s falls upon you.",
-	"%s sourit. L'épreuve commence. / %s smiles. The trial begins.",
-	"Vous entrez dans le domaine de %s. / You enter the domain of %s.",
-	"%s murmure votre nom. / %s whispers your name.",
-	"Face à %s, il n'y a pas de retour possible. / Before %s, there is no turning back.",
-	"%s vous défie du regard. / %s challenges you with its gaze.",
-	"L'ombre de %s s'étend sur l'étage. / The shadow of %s stretches across the floor.",
-	"%s : « Prouve ta valeur, pèlerin. » / %s: 'Prove your worth, pilgrim.'",
-	"Bienvenue chez %s. Survivrez-vous ? / Welcome to %s. Will you survive?",
-	"%s dégaine ses épreuves. / %s draws its trials.",
-	"Le sceau de %s est brisé. L'étage s'ouvre. / The seal of %s is broken. The floor opens.",
-	"Dernier avertissement avant %s. / Final warning before %s.",
+	"%s vous attend. Ça fait déjà vingt minutes. / %s is waiting for you. For twenty minutes already.",
+	"%s se dresse devant vous, puis se rassoit. / %s stands before you, then sits back down.",
+	"%s a parié deux pièces contre vous. / %s bet two coins against you.",
+	"%s ouvre ses portes. Essuyez vos pieds. / %s opens the gates. Wipe your feet.",
+	"Attention, %s ne pardonne pas. Sauf avec un gâteau. / Beware, %s never forgives. Except for cake.",
+	"%s vous observe du haut de la tour, avec des jumelles à l'envers. / %s watches you from the top of the tower, binoculars backwards.",
+	"Défi lancé par %s, raté de peu, veuillez le ramasser. / %s threw down a challenge. Please pick it up.",
+	"%s vous tend la main. Elle colle un peu. / %s extends a hand to you. It is a bit sticky.",
+	"%s vous regarde droit dans les yeux et cligne en premier. / %s looks you straight in the eye and blinks first.",
+	"%s sourit. Il y a de la salade entre ses dents. / %s smiles. There is salad in those teeth.",
+	"Bienvenue chez %s. Les toilettes sont en panne. / Welcome to the home of %s. The toilet is out of order.",
+	"%s murmure votre nom, mais se trompe. / %s whispers your name, and gets it wrong.",
+	"Face à %s, impossible de reculer : le sol vient d'être lavé. / Facing %s, there is no going back: the floor is wet.",
+	"%s vous défie, puis cherche ses lunettes. / %s challenges you, then looks for the missing glasses.",
+	"%s a répété son entrée toute la nuit. Faites semblant d'avoir peur. / %s rehearsed this entrance all night. Please look scared.",
+	"%s : « Prouve ta valeur ! Ou au moins ton ticket. » / %s: 'Prove your worth! Or at least your ticket.'",
+	"%s avait prévu un discours, mais le chien l'a mangé. / %s had a speech ready, but the dog ate it.",
+	"%s dégaine ses épreuves, et un mouchoir. / %s draws a trial, and a handkerchief.",
+	"%s ne perd jamais. En tout cas, c'est ce que dit sa mère. / %s never loses. According to mum, anyway.",
+	"Dernier avertissement : %s n'a pas encore pris son café. / Final warning: %s has not had coffee yet.",
 ]
 
 const VARIANTS := [
 	"Variante #%d — le dieu a corrompu cette épreuve. / Variant #%d — the god corrupted this trial.",
 ]
 
-const GOD_SYL_A := ["Xar", "Zeph", "Glor", "Nyx", "Tor", "Vex", "Kor", "Aeth", "Dra", "On", "Bel", "Mor"]
-const GOD_SYL_B := ["a", "io", "e", "ys", "o", "u", "ae", "i"]
-const GOD_SYL_C := ["n", "k", "r", "th", "x", "m", "l", "s", "gon", "dor"]
-
 static var _cache: Dictionary = {}
 
-static func god_name(rng: RandomNumberGenerator) -> String:
-	var n: String = GOD_SYL_A[rng.randi_range(0, GOD_SYL_A.size() - 1)] + GOD_SYL_B[rng.randi_range(0, GOD_SYL_B.size() - 1)] + GOD_SYL_C[rng.randi_range(0, GOD_SYL_C.size() - 1)]
-	return n.capitalize()
+## « Nom, dieu de … » du jeu, dans la langue choisie.
+static func god(style_id: int) -> String:
+	_load()
+	return _pick(_cache.get(str(style_id % StyleRegistry.FAMILIES.size()), _cache["default"]).god)
 
 static func _lang_idx() -> int:
 	return 1 if SaveSystem.lang == "en" else 0
@@ -45,14 +42,6 @@ static func _lang_idx() -> int:
 static func _pick(bilingual: String) -> String:
 	var parts := bilingual.split(" / ")
 	return parts[min(_lang_idx(), parts.size() - 1)]
-
-static func god_epithet(style_id: int) -> String:
-	_load()
-	var entry: Dictionary = _cache.get(str(style_id % StyleRegistry.FAMILIES.size()), _cache.get("default", {}))
-	var domain: String = entry.get("domain", "l'arcade / arcade")
-	if SaveSystem.lang == "en":
-		return "god of %s" % domain.split(" / ")[min(1, domain.split(" / ").size() - 1)]
-	return "dieu/déesse de %s" % domain.split(" / ")[0]
 
 static func _load() -> void:
 	if not _cache.is_empty():

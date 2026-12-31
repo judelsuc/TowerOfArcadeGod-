@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "West Phaser",
+	"title": "Haut les Mains",
+	"title_en": "Stick 'em Up",
 	"fr": "Souris / Clic : viser et tirer   Espace : recharger (6 balles)",
 	"en": "Mouse / Click: aim and shoot   Space: reload (6 bullets)",
 	"goal_fr": "Abats les bandits (foulard rouge) avant qu'ils tirent. Épargne les habitants mains en l'air.",

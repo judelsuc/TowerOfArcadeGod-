@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Cairn : ascension d'une paroi, prise après prise, en ménageant son souffle et ses pitons.
 
 const INFO := {
-	"title": "Cairn",
+	"title": "Pitons et Jurons",
+	"title_en": "Pitons and Profanity",
 	"fr": "Flèches : attraper une prise dans cette direction   Espace : planter un piton",
 	"en": "Arrows: grab a hold in that direction   Space: place a piton",
 	"goal_fr": "Atteins le sommet. Souffle sur les corniches ; le dernier piton arrête les chutes.",

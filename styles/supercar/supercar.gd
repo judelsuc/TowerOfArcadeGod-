@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Super Cars",
+	"title": "Tôle Froissée",
+	"title_en": "Crumpled Fenders",
 	"fr": "Flèches : conduire   Espace : missile   X : mine   Maj : nitro",
 	"en": "Arrows: drive   Space: missile   X: mine   Shift: nitro",
 	"goal_fr": "Termine la course à la première place, tous les coups sont permis.",

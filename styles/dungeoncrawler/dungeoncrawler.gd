@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Rogue : au tour par tour, brouillard, deux étages reliés par un escalier, l'amulette au fond.
 
 const INFO := {
-	"title": "Dungeon Crawler",
+	"title": "Donjon à Petits Pas",
+	"title_en": "Tiptoe Dungeon",
 	"fr": "Flèches : avancer d'une case ou frapper   Espace : attendre un tour   X : boire une potion",
 	"en": "Arrows: step or strike   Space: wait a turn   X: drink a potion",
 	"goal_fr": "Les monstres ne bougent que si tu bouges. Descends l'escalier et prends l'amulette !",

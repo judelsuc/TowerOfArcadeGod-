@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Run & Gun façon Commando / Ikari Warriors : vu de haut, on remonte la zone ennemie jusqu'au fort.
 
 const INFO := {
-	"title": "Run & Gun",
+	"title": "Fonce et Mitraille",
+	"title_en": "Run & Gun",
 	"fr": "Flèches : courir   Espace : tirer   X : grenade",
 	"en": "Arrows: run   Space: fire   X: grenade",
 	"goal_fr": "Remonte jusqu'au fort, bats sa garnison et entre par la porte.",

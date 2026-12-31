@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "La Ferme",
+	"title": "La Ferme !",
+	"title_en": "Silence of the Yams",
 	"fr": "Flèches ou Clic : aller   Espace : agir   Maj : graine   X : dormir",
 	"en": "Arrows or Click: walk   Space: act   Shift: seed   X: sleep",
 	"goal_fr": "Laboure, sème, arrose chaque jour, récolte : gagne assez de pièces.",

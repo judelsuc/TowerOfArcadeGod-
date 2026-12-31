@@ -2,7 +2,8 @@ extends StyleBase
 ## Frogger : quatre voies de voitures, cinq bras de rivière, des nénuphars à remplir.
 
 const INFO := {
-	"title": "Frogger",
+	"title": "Grenouille Express",
+	"title_en": "Frog Crossing",
 	"fr": "Flèches : sauter d'une case",
 	"en": "Arrows: hop one step",
 	"goal_fr": "Traverse la route, puis la rivière sur les troncs, et remplis les nénuphars.",

@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Tower Defense",
+	"title": "Tours de Garde",
+	"title_en": "Tower Defense",
 	"fr": "Clic : choisir une tour, la poser, l'améliorer   Espace : vague",
 	"en": "Click: pick a tower, place it, upgrade it   Space: next wave",
 	"goal_fr": "Construis le long du chemin. Ne laisse pas entrer 10 ennemis.",

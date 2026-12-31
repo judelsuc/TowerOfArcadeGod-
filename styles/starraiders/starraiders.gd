@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Star Raiders",
+	"title": "Embouteillage Galactique",
+	"title_en": "Galactic Traffic Jam",
 	"fr": "Clic maintenu : viser et tirer   Flèches : virer de bord   Espace : tirer aussi",
 	"en": "Hold Click: aim and fire   Arrows: steer the ship   Space: also fires",
 	"goal_fr": "Nettoie les 3 secteurs, puis détruis le vaisseau mère. Vire de bord ou tire sur les boules de plasma.",

@@ -2,7 +2,8 @@ extends StyleBase
 ## Angry Birds : vraie physique (RigidBody2D). On tend l'élastique au doigt, les tours s'écroulent sur les cochons.
 
 const INFO := {
-	"title": "Angry Birds",
+	"title": "Piafs en Colère Noire",
+	"title_en": "Grumpy Feathers",
 	"fr": "Glisser : tendre l'élastique vers l'arrière, relâcher pour tirer",
 	"en": "Drag: pull the slingshot back, release to shoot",
 	"goal_fr": "Élimine tous les cochons avant de manquer d'oiseaux. Fais tomber les tours !",

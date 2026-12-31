@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Tank City",
+	"title": "Tanks à l'Affût",
+	"title_en": "Tanks a Lot",
 	"fr": "Flèches : rouler   Espace : tirer",
 	"en": "Arrows: drive   Space: shoot",
 	"goal_fr": "Détruis tous les chars ennemis et protège le drapeau (4 coups). L'étoile double tes canons.",

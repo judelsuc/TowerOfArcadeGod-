@@ -2,7 +2,8 @@ extends StyleBase
 ## SkiFree : on descend une piste, on passe les portes, on saute, et le yéti finit par se montrer.
 
 const INFO := {
-	"title": "SkiFree",
+	"title": "Yéti y es-tu ?",
+	"title_en": "Yeti or Not",
 	"fr": "Flèches : tourner (Bas : foncer, Haut : freiner)   Espace : sauter",
 	"en": "Arrows: turn (Down: tuck, Up: brake)   Space: jump",
 	"goal_fr": "Atteins l'arrivée. Évite les arbres, sinon le yéti te rattrape !",

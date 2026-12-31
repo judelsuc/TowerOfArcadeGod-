@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Wordtris",
+	"title": "Lettres Tombantes",
+	"title_en": "Falling Letters",
 	"fr": "Flèches : bouger la lettre, bas : vite   Espace : lâcher",
 	"en": "Arrows: move the letter, down: faster   Space: drop",
 	"stick4": true,

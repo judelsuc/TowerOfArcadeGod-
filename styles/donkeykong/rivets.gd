@@ -12,7 +12,7 @@ var landed := false
 
 func _init() -> void:
 	kind = "rivets"
-	hint = ["Passe sur les 8 rivets jaunes pour faire tomber Kong", "Step on all 8 yellow rivets to bring Kong down"]
+	hint = ["Passe sur les 8 rivets jaunes pour faire tomber le gorille", "Step on all 8 yellow rivets to bring the gorilla down"]
 
 func build() -> void:
 	var rng: RandomNumberGenerator = g.rng

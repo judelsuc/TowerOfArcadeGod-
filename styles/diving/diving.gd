@@ -6,7 +6,8 @@ const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const ART := "res://assets/sprites/diving/%s.png"
 const INFO := {
-	"title": "Treasure Diver",
+	"title": "Palmes et Trésors",
+	"title_en": "Flippers and Treasure",
 	"fr": "Flèches : nager   Espace : harpon",
 	"en": "Arrows: swim   Space: harpoon",
 	"goal_fr": "Ramasse les trésors (trois à la fois) et rapporte-les à la barque. Surveille l'oxygène.",

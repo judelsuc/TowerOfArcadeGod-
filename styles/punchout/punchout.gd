@@ -4,7 +4,8 @@ extends StyleBase
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
-	"title": "Punch-Out",
+	"title": "Bourre-Pif",
+	"title_en": "Nose Buster",
 	"fr": "←→ : esquiver  ↓ : garde  Espace : frapper  Maj : uppercut (1 étoile)",
 	"en": "←→: dodge  ↓: block  Space: punch  Shift: uppercut (1 star)",
 	"goal_fr": "Esquive quand son gant clignote, puis frappe. Rouge : la garde ne suffit pas !",

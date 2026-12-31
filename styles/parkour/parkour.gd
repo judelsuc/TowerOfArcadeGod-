@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Parkour : course automatique sur les toits, un drone aux trousses.
 
 const INFO := {
-	"title": "Parkour",
+	"title": "Toits et Moi",
+	"title_en": "Roof Runner",
 	"fr": "Haut ou X : sauter (appui long = plus loin)   Bas : glisser",
 	"en": "Up or X: jump (hold = further)   Down: slide",
 	"goal_fr": "Cours jusqu'à l'hélicoptère. Trébucher laisse le drone te rattraper.",

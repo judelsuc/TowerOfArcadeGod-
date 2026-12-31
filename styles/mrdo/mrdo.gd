@@ -2,7 +2,8 @@ extends StyleBase
 ## Mr. Do! dans un gâteau : creuser, cueillir les oranges, lancer la balle, faire tomber les cupcakes.
 
 const INFO := {
-	"title": "Mr. Do!",
+	"title": "Oranges et Cupcakes",
+	"title_en": "Oranges and Cupcakes",
 	"fr": "Flèches : creuser et marcher   Espace : lancer la balle magique",
 	"en": "Arrows: dig and walk   Space: throw the magic ball",
 	"goal_fr": "Cueille toutes les oranges, ou assomme tous les monstres. Les cupcakes écrasent !",

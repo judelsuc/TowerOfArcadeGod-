@@ -5,7 +5,8 @@ const Fighter := preload("res://styles/fighting/fighter.gd")
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
-	"title": "Versus Fighting",
+	"title": "Rue de la Castagne",
+	"title_en": "Knuckle Street",
 	"fr": "←→ : bouger/garde  ↑ : saut  Espace : poing  Maj : pied  X : boule de feu",
 	"en": "←→: move/guard  ↑: jump  Space: punch  Shift: kick  X: fireball",
 	"goal_fr": "Gagne deux manches : mets le rival K.O. ou finis avec plus de vie.",

@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Star Raid",
+	"title": "Pluie de Lasers",
+	"title_en": "Laser Rain",
 	"fr": "Flèches : voler   Espace (maintenu) : tirer",
 	"en": "Arrows: fly   Space (hold): shoot",
 	"goal_fr": "Traverse l'essaim puis détruis le vaisseau-mère. Une vague entière abattue lâche un bonus.",
