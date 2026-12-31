@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq78m8ulcusqg"
-path="res://.godot/imported/head_right.png-9facbf179364d69f7c6a748fd63c1c8c.ctex"
+uid="uid://0xn33sacxdji"
+path="res://.godot/imported/tileGrass1.png-716de5030949c7a0ed65f962c347f443.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/centipede/head_right.png"
-dest_files=["res://.godot/imported/head_right.png-9facbf179364d69f7c6a748fd63c1c8c.ctex"]
+source_file="res://assets/sprites/centipede/tileGrass1.png"
+dest_files=["res://.godot/imported/tileGrass1.png-716de5030949c7a0ed65f962c347f443.ctex"]
 
 [params]
 

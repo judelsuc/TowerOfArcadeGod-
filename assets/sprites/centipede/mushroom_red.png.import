@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpbpyjpt8ekpr"
-path="res://.godot/imported/mushroom.png-bdf5426de7c2a54295b3c575f6c813ce.ctex"
+uid="uid://68j0imign2gn"
+path="res://.godot/imported/mushroom_red.png-94d3f3672bcd90338c28c547ba802e69.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/centipede/mushroom.png"
-dest_files=["res://.godot/imported/mushroom.png-bdf5426de7c2a54295b3c575f6c813ce.ctex"]
+source_file="res://assets/sprites/centipede/mushroom_red.png"
+dest_files=["res://.godot/imported/mushroom_red.png-94d3f3672bcd90338c28c547ba802e69.ctex"]
 
 [params]
 
