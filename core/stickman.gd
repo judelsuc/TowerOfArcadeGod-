@@ -61,9 +61,9 @@ var ragdoll_floor := 470.0
 const LINKS := [[0, 1], [1, 2], [1, 3], [3, 4], [1, 5], [5, 6], [0, 7], [7, 8], [0, 9], [9, 10]]
 
 func start_ragdoll(floor_y: float, impulse := Vector2(120, -260)) -> void:
+	points = joints()
 	ragdoll = true
 	ragdoll_floor = floor_y
-	points = joints()
 	vels.clear()
 	for p in points:
 		vels.append(impulse * randf_range(0.6, 1.3) + Vector2(randf_range(-40, 40), randf_range(-60, 0)))
@@ -107,7 +107,7 @@ func set_pose(pose: Array) -> void:
 func play(anim_name: String, with_blend := true, fade := 0.25) -> void:
 	if not ANIMS.has(anim_name):
 		return
-	if anim_name == current_anim and next_anim == "":
+	if anim_name == (next_anim if next_anim != "" else current_anim):
 		return
 	anim_playing = true
 	if with_blend and current_anim != "":
@@ -165,7 +165,7 @@ func _update_anim(delta: float) -> void:
 			anim_time += delta
 	else:
 		anim_time += delta
-		angles = _sample_anim(current_anim, anim_time)
+		angles = _sample_anim(current_anim, anim_time).duplicate()  # les poses constantes sont en lecture seule
 	var tilt_target := 1.35 if current_anim == "ko" else 0.0
 	tilt = lerp_angle(tilt, tilt_target, 1.0 - exp(-blend * delta))
 
