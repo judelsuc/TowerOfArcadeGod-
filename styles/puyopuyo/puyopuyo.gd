@@ -1,196 +1,311 @@
 extends StyleBase
 
+const INFO := {
+	"title": "Puyo Puyo",
+	"fr": "Flèches : bouger, haut : tourner, bas : vite   Espace : lâcher",
+	"en": "Arrows: move, up: rotate, down: faster   Space: drop",
+	"stick4": true,
+	"goal_fr": "Groupe 4 puyos de même couleur. Éclates-en assez pour gagner.",
+	"goal_en": "Join 4 puyos of the same colour. Pop enough of them to win.",
+}
+
+const COLS := 6
+const ROWS := 12
+const CELL := 40.0
+const OX := 360.0
+const OY := 44.0
+const START := 2  # colonne d'arrivée : si elle est pleine, c'est perdu
+const EMPTY := -1
+const OJAMA := 4  # puyo gris : ne s'éclate qu'à côté d'un groupe
+const OJAMA_EVERY := 7
+const FALL_SPEED := 640.0
+const COLORS := ["ff4455", "44aaff", "ffdd33", "55dd55", "9a9aa8"]
+const OFFSETS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+
+enum S { DROP, SETTLE, POP }
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
-
-var cols := 6
-var rows := 12
-var cell := 40.0
-var ox := 320.0
-var oy := 40.0
 var grid: Array = []
-var pair := {"x": 2, "y": 0, "a": 0, "b": 1, "rot": 0, "fall_t": 0.0}
+var offs: Array = []
+var state := S.DROP
+var timer := 0.0
+var px := START
+var py := 0
+var rot := 0
+var pair := [0, 0]
+var next_pair := [0, 0]
+var fall_t := 0.0
 var fall_speed := 0.5
-var score := 0
+var repeat_t := 0.0
+var popped := 0
+var target := 30
 var chain := 0
 var clearing: Array = []
-var clear_timer := 0.0
-var game_over := false
-var target := 1500
-
-const COLORS := ["ff5566", "44ddff", "ffee44", "66ff88", "cc77ff"]
+var pairs := 0
+var ojama := 0  # puyos gris en attente
+var msg := ""
+var msg_t := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 7171
 	palette = data.params.get("palette", {})
 	fall_speed = data.params.get("py_speed", 0.5)
-	target = data.params.get("py_target", 1500)
-	for r in rows:
-		var row: Array = []
-		for c in cols:
-			row.append(-1)
-		grid.append(row)
-	for r in range(rows - 3, rows):
-		for c in cols:
-			if rng.randf() < 0.3:
-				grid[r][c] = rng.randi_range(0, 4)
+	target = 24 + (int(data.params.get("py_target", 1500)) - 1200) / 100
+	for r in ROWS:
+		var a: Array = []
+		var o: Array = []
+		for c in COLS:
+			a.append(EMPTY)
+			o.append(0.0)
+		grid.append(a)
+		offs.append(o)
+	next_pair = _new_pair()
+	_spawn()
 
-func _physics_process(delta: float) -> void:
-	if finished or game_over:
-		queue_redraw()
-		return
-	if clear_timer > 0.0:
-		clear_timer -= delta
-		if clear_timer <= 0.0:
-			_apply_clear()
-		queue_redraw()
-		return
-	pair.fall_t += delta
-	var step := fall_speed
-	while pair.fall_t >= step:
-		pair.fall_t -= step
-		if not _collides(pair.x, pair.y + 1):
-			pair.y += 1
-		else:
-			_lock()
-			break
-	if Input.is_action_just_pressed("ui_left") and not _collides(pair.x - 1, pair.y):
-		pair.x -= 1
-	elif Input.is_action_just_pressed("ui_right") and not _collides(pair.x + 1, pair.y):
-		pair.x += 1
-	elif Input.is_action_just_pressed("ui_up"):
-		pair.rot = (pair.rot + 1) % 4
-	elif Input.is_action_just_pressed("ui_down"):
-		pair.fall_t += step * 0.8
-	if score >= target:
-		_end(true)
-		return
-	queue_redraw()
+func _new_pair() -> Array:
+	return [rng.randi_range(0, 3), rng.randi_range(0, 3)]
 
-func _pair_cells() -> Array:
-	var off = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)][pair.rot]
-	return [Vector2i(pair.x, pair.y), Vector2i(pair.x, pair.y) + off]
-
-func _collides(px: int, py: int) -> bool:
-	if px < 0 or px >= cols or py >= rows:
-		return true
-	if py >= 0 and grid[py][px] >= 0:
-		return true
-	return false
-
-func _lock() -> void:
-	var cells := _pair_cells()
-	for i in 2:
-		var c: Vector2i = cells[i]
-		if c.y >= 0 and c.y < rows and c.x >= 0 and c.x < cols:
-			grid[c.y][c.x] = pair.a if i == 0 else pair.b
-	if grid[0][pair.x] >= 0:
-		game_over = true
+func _spawn() -> void:
+	if grid[0][START] != EMPTY:
 		_end(false)
 		return
-	pair = {"x": 2, "y": 0, "a": rng.randi_range(0, 4), "b": rng.randi_range(0, 4), "rot": 0, "fall_t": 0.0}
-	_resolve()
+	pair = next_pair
+	next_pair = _new_pair()
+	px = START
+	py = 0
+	rot = 0
+	fall_t = 0.0
+	pairs += 1
+	state = S.DROP
 
-func _resolve() -> void:
-	chain = 0
-	while true:
-		var groups := _find_groups()
-		if groups.is_empty():
-			break
-		chain += 1
-		clearing = []
-		for g in groups:
-			for c in g:
-				clearing.append(c)
-		clear_timer = 0.35
+func _free(p: Vector2i) -> bool:
+	return p.x >= 0 and p.x < COLS and p.y < ROWS and (p.y < 0 or grid[p.y][p.x] == EMPTY)
+
+func _fits(x: int, y: int, r: int) -> bool:
+	return _free(Vector2i(x, y)) and _free(Vector2i(x, y) + OFFSETS[r])
+
+func _physics_process(delta: float) -> void:
+	queue_redraw()
+	msg_t = maxf(0.0, msg_t - delta)
+	for r in ROWS:
+		for c in COLS:
+			offs[r][c] = minf(0.0, offs[r][c] + FALL_SPEED * delta)
+	if finished:
 		return
+	timer -= delta
+	match state:
+		S.DROP:
+			_control(delta)
+		S.SETTLE:
+			if timer <= 0.0:
+				_find_pops()
+		S.POP:
+			if timer <= 0.0:
+				_apply_pops()
 
-func _find_groups() -> Array:
+func _control(delta: float) -> void:
+	var dir := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
+	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
+		repeat_t = 0.2
+		if _fits(px + dir, py, rot):
+			px += dir
+	elif dir != 0:
+		repeat_t -= delta
+		if repeat_t <= 0.0:
+			repeat_t = 0.07
+			if _fits(px + dir, py, rot):
+				px += dir
+	if Input.is_action_just_pressed("ui_up"):
+		_rotate()
+	if Input.is_action_just_pressed("ui_accept"):
+		_lock()
+		return
+	fall_t += delta
+	var step := minf(0.05, fall_speed) if Input.is_action_pressed("ui_down") else fall_speed
+	if fall_t >= step:
+		fall_t = 0.0
+		if _fits(px, py + 1, rot):
+			py += 1
+		else:
+			_lock()
+
+func _rotate() -> void:
+	for n in [(rot + 1) % 4, (rot + 2) % 4]:  # coincé entre deux colonnes : demi-tour
+		for k in [Vector2i.ZERO, -OFFSETS[n]]:
+			if _fits(px + k.x, py + k.y, n):
+				px += k.x
+				py += k.y
+				rot = n
+				return
+
+## Chaque moitié tombe seule jusqu'à son appui. La plus basse d'abord.
+func _lock() -> void:
+	var cells := [Vector2i(px, py), Vector2i(px, py) + OFFSETS[rot]]
+	for i in ([1, 0] if rot == 2 else [0, 1]):
+		_drop(cells[i].x, cells[i].y, pair[i])
+	_settle()
+
+func _drop(c: int, from: int, col: int) -> void:
+	var r := -1
+	while r + 1 < ROWS and grid[r + 1][c] == EMPTY:
+		r += 1
+	if r >= 0:
+		grid[r][c] = col
+		offs[r][c] = (from - r) * CELL
+
+func _settle() -> void:
+	var worst := 0.0
+	for r in ROWS:
+		for c in COLS:
+			worst = minf(worst, offs[r][c])
+	state = S.SETTLE
+	timer = -worst / FALL_SPEED + 0.08
+
+func groups_of(g: Array) -> Array:
 	var seen := {}
-	var groups: Array = []
-	for r in rows:
-		for c in cols:
-			var t: int = grid[r][c]
-			if t < 0 or seen.has(Vector2i(c, r)):
+	var out: Array = []
+	for r in ROWS:
+		for c in COLS:
+			var t: int = g[r][c]
+			if t == EMPTY or t == OJAMA or seen.has(Vector2i(c, r)):
 				continue
-			var stack := [Vector2i(c, r)]
+			var todo := [Vector2i(c, r)]
 			var group: Array = []
-			seen[Vector2i(c, r)] = true
-			while not stack.is_empty():
-				var cur: Vector2i = stack.pop_back()
+			seen[todo[0]] = true
+			while not todo.is_empty():
+				var cur: Vector2i = todo.pop_back()
 				group.append(cur)
-				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var nc = cur + d
-					if nc.x >= 0 and nc.x < cols and nc.y >= 0 and nc.y < rows and not seen.has(nc) and grid[nc.y][nc.x] == t:
-						seen[nc] = true
-						stack.append(nc)
-			if group.size() >= 4:
-				groups.append(group)
-	return groups
+				for d in OFFSETS:
+					var n: Vector2i = cur + d
+					if n.x >= 0 and n.x < COLS and n.y >= 0 and n.y < ROWS and not seen.has(n) and g[n.y][n.x] == t:
+						seen[n] = true
+						todo.append(n)
+			out.append(group)
+	return out
 
-func _apply_clear() -> void:
-	for c in clearing:
-		grid[c.y][c.x] = -1
-	var pts = clearing.size() * 10 * max(1, chain)
-	score += pts
-	GameManager.add_score(pts)
-	for c in cols:
-		var write := rows - 1
-		for r in range(rows - 1, -1, -1):
-			if grid[r][c] >= 0:
-				grid[write][c] = grid[r][c]
-				write -= 1
-		for r in range(write, -1, -1):
-			grid[r][c] = -1
+func _find_pops() -> void:
 	clearing = []
-	chain += 1
-	var groups := _find_groups()
-	if not groups.is_empty():
-		clearing = []
-		for g in groups:
-			for c in g:
-				clearing.append(c)
-		clear_timer = 0.35
+	for group in groups_of(grid):
+		if group.size() >= 4:
+			clearing.append_array(group)
+	if not clearing.is_empty():
+		chain += 1
+		msg = "+%d" % clearing.size() if chain == 1 else ("CHAÎNE x%d" if SaveSystem.lang == "fr" else "CHAIN x%d") % chain
+		msg_t = 1.2
+		state = S.POP
+		timer = 0.35
+		return
+	if popped >= target:
+		_end(true)
+		return
+	# Une chaîne annule les gris en attente, comme dans le jeu d'origine.
+	if chain >= 2:
+		ojama = 0
+	chain = 0
+	if ojama > 0 and pairs % OJAMA_EVERY == 0:
+		var where := range(COLS)
+		for i in ojama:
+			var c: int = where.pop_at(rng.randi_range(0, where.size() - 1))
+			_drop(c, -2, OJAMA)
+		ojama = 0
+		_settle()
+		return
+	if pairs % OJAMA_EVERY == OJAMA_EVERY - 3:
+		ojama = 3
+	_spawn()
+
+func _apply_pops() -> void:
+	popped += clearing.size() * mini(chain, 3)
+	GameManager.add_score(clearing.size() * 5 * chain)
+	for p in clearing:
+		for d in OFFSETS:
+			var n: Vector2i = p + d
+			if n.x >= 0 and n.x < COLS and n.y >= 0 and n.y < ROWS and grid[n.y][n.x] == OJAMA:
+				grid[n.y][n.x] = EMPTY
+		grid[p.y][p.x] = EMPTY
+	clearing = []
+	for c in COLS:
+		var write := ROWS - 1
+		for r in range(ROWS - 1, -1, -1):
+			if grid[r][c] != EMPTY:
+				var t: int = grid[r][c]
+				grid[r][c] = EMPTY
+				grid[write][c] = t
+				offs[write][c] = (r - write) * CELL
+				write -= 1
+	_settle()
 
 func _end(victory: bool) -> void:
 	finished = true
 	if victory:
-		GameManager.add_score(500)
+		GameManager.add_score(200)
 		level_won.emit()
 	else:
 		level_lost.emit()
 
-func _draw_puyo(p: Vector2, t: int, r: float) -> void:
-	draw_circle(p, r, Color(COLORS[t]))
-	draw_arc(p, r, 0, TAU, 16, Color(1, 1, 1, 0.5), 2.0)
-	draw_circle(p + Vector2(-r * 0.3, -r * 0.2), r * 0.18, Color.WHITE)
-	draw_circle(p + Vector2(r * 0.3, -r * 0.2), r * 0.18, Color.WHITE)
-	draw_circle(p + Vector2(-r * 0.3, -r * 0.2), r * 0.08, Color.BLACK)
-	draw_circle(p + Vector2(r * 0.3, -r * 0.2), r * 0.08, Color.BLACK)
+func _pos(c: int, r: float) -> Vector2:
+	return Vector2(OX + (c + 0.5) * CELL, OY + (r + 0.5) * CELL)
+
+func _puyo(p: Vector2, t: int, s: float) -> void:
+	draw_circle(p, s, Color(COLORS[t]))
+	draw_circle(p + Vector2(-0.35, -0.45) * s, s * 0.2, Color(1, 1, 1, 0.5))
+	for k in [-1, 1]:
+		draw_circle(p + Vector2(k * 0.36, 0) * s, s * 0.26, Color.WHITE)
+		draw_circle(p + Vector2(k * 0.32, 0.05) * s, s * 0.13, Color.BLACK)
 
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	draw_rect(Rect2(0, 0, 960, 540), bg)
-	draw_rect(Rect2(ox - 4, oy - 4, cols * cell + 8, rows * cell + 8), Color(0, 0, 0, 0.5))
-	for r in rows:
-		for c in cols:
-			if grid[r][c] >= 0:
-				var flash := false
-				for cl in clearing:
-					if cl.x == c and cl.y == r:
-						flash = true
-				var p := Vector2(ox + c * cell + cell / 2, oy + r * cell + cell / 2)
-				if flash and int(clear_timer * 12) % 2 == 0:
-					draw_circle(p, cell * 0.4, Color.WHITE)
-				else:
-					_draw_puyo(p, grid[r][c], cell * 0.4)
-	var cells := _pair_cells()
-	_draw_puyo(Vector2(ox + cells[0].x * cell + cell / 2, oy + cells[0].y * cell + cell / 2), pair.a, cell * 0.4)
-	_draw_puyo(Vector2(ox + cells[1].x * cell + cell / 2, oy + cells[1].y * cell + cell / 2), pair.b, cell * 0.4)
-	draw_string(ThemeDB.fallback_font, Vector2(ox, 24), "Score %d / %d" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
-	var nx := ox + cols * cell + 30
-	draw_string(ThemeDB.fallback_font, Vector2(nx, oy + 20), "SUIVANT / NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(nx, oy + 60), "←/→: move · ↑: rotate · ↓: drop" if SaveSystem.lang == "fr" else "←/→: move · ↑: rotate · ↓: drop", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, pellet_col)
+	var fr := SaveSystem.lang == "fr"
+	var font := UiTheme.font()
+	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "0d0518")))
+	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color("0a0a14"))
+	var danger := Rect2(OX + START * CELL, OY, CELL, CELL)
+	draw_line(danger.position + Vector2(8, 8), danger.end - Vector2(8, 8), Color(1, 0.2, 0.2, 0.35), 4.0)
+	draw_line(danger.position + Vector2(CELL - 8, 8), danger.position + Vector2(8, CELL - 8), Color(1, 0.2, 0.2, 0.35), 4.0)
+	# Liens entre voisins de même couleur
+	for r in ROWS:
+		for c in COLS:
+			var t: int = grid[r][c]
+			if t == EMPTY or t == OJAMA or offs[r][c] < 0.0:
+				continue
+			if c + 1 < COLS and grid[r][c + 1] == t and offs[r][c + 1] == 0.0:
+				draw_rect(Rect2(_pos(c, r) - Vector2(0, 9), Vector2(CELL, 18)), Color(COLORS[t]))
+			if r + 1 < ROWS and grid[r + 1][c] == t and offs[r + 1][c] == 0.0:
+				draw_rect(Rect2(_pos(c, r) - Vector2(9, 0), Vector2(18, CELL)), Color(COLORS[t]))
+	for r in ROWS:
+		for c in COLS:
+			if grid[r][c] == EMPTY:
+				continue
+			var p := _pos(c, r) + Vector2(0, offs[r][c])
+			if clearing.has(Vector2i(c, r)):
+				draw_circle(p, CELL * 0.45, Color.WHITE if int(timer * 20) % 2 == 0 else Color(COLORS[grid[r][c]]))
+			else:
+				_puyo(p, grid[r][c], CELL * 0.45)
+	if state == S.DROP and not finished:
+		var cells := [Vector2i(px, py), Vector2i(px, py) + OFFSETS[rot]]
+		for i in 2:
+			var c: int = cells[i].x
+			var r := 0
+			while r < ROWS and grid[r][c] == EMPTY:
+				r += 1
+			if (rot == 0 and i == 1) or (rot == 2 and i == 0):
+				r -= 1
+			draw_arc(_pos(c, r - 1), CELL * 0.4, 0, TAU, 20, Color(COLORS[pair[i]]), 2.0)
+			_puyo(_pos(c, cells[i].y), pair[i], CELL * 0.45)
+	draw_rect(Rect2(OX - 3, OY - 3, COLS * CELL + 6, ROWS * CELL + 6), Color("8899cc"), false, 3.0)
+	var nx := OX + COLS * CELL + 50
+	draw_string(font, Vector2(nx, 70), "SUIVANT" if fr else "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+	_puyo(Vector2(nx + 40, 110), next_pair[1], 18)
+	_puyo(Vector2(nx + 40, 150), next_pair[0], 18)
+	if ojama > 0:
+		draw_string(font, Vector2(nx, 240), "ATTENTION" if fr else "WARNING", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ff6666"))
+		for i in ojama:
+			_puyo(Vector2(nx + 18 + i * 40, 270), OJAMA, 16)
+		var left := OJAMA_EVERY - pairs % OJAMA_EVERY
+		draw_string(font, Vector2(nx, 312), ("dans %d" if fr else "in %d") % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ff6666"))
+	draw_string(font, Vector2(60, 70), "ÉCLATÉS" if fr else "POPPED", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+	draw_string(font, Vector2(60, 110), "%d/%d" % [popped, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+	if msg_t > 0.0:
+		draw_string(font, Vector2(60, 180), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("66ffcc"))
