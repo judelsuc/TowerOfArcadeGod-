@@ -43,3 +43,8 @@ func tick(f: int) -> void:
 			tap("c")
 		elif absf(d.x) < 80.0 and signf(d.x) == p.facing:
 			tap("c" if f % 4 == 0 and g.held == "" else "accept")
+	# une caisse barre le chemin : on la casse
+	if f % 20 == 0:
+		for c in g.crates:
+			if absf(c.pos.x - p.feet.x) < 70.0 and absf(c.pos.y - p.ground) < 20.0 and signf(c.pos.x - p.feet.x) == p.facing:
+				tap("accept")

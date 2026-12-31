@@ -200,5 +200,8 @@ func start_ragdoll(floor_y: float, impulse := Vector2(120, -260)) -> void:
 	points = joints()
 	super.start_ragdoll(floor_y, impulse)
 
+func head() -> Vector2:
+	return feet + (joints()[2] + Vector2(0, -HEAD_RADIUS) - feet) * size
+
 func hand() -> Vector2:
 	return feet + (joints()[4] - feet) * size
