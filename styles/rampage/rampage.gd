@@ -2,6 +2,10 @@ extends StyleBase
 ## Rampage : un monstre géant grimpe aux immeubles, casse les fenêtres jusqu'à l'écroulement et mange les passants.
 
 const Figure := preload("res://styles/fighting/fighter.gd")
+const Deco := preload("res://styles/fighting/deco.gd")
+const Snd := preload("res://styles/fighting/snd.gd")
+const ART := "res://assets/sprites/rampage/%s.png"
+const FUR := Color("54505a")
 const INFO := {
 	"title": "Rampage",
 	"fr": "Flèches : marcher et grimper  Espace : cogner  X : sauter",
@@ -43,6 +47,8 @@ var round_time := 100.0
 var people_t := 1.0
 var shot_cd := 0.0           # jamais deux soldats à la fois
 var clock := 0.0
+var fx := Fx.new()
+var roar := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -81,6 +87,8 @@ func cell_rect(b: Dictionary, k: int) -> Rect2:
 
 func _physics_process(delta: float) -> void:
 	clock += delta
+	fx.update(delta)
+	roar = maxf(0.0, roar - delta)
 	queue_redraw()
 	for b in bits:
 		b.vel.y += 700.0 * delta
@@ -191,6 +199,9 @@ func _punch(dir: Vector2) -> void:
 	if not copter.is_empty() and copter.pos.distance_to(chest) < 110.0:
 		_debris(copter.pos, 14)
 		GameManager.add_score(30)
+		fx.boom(copter.pos, 1.6)
+		fx.shake(10.0)
+		Snd.play(self, "big")
 		copter = {}
 		copter_t = 12.0
 
@@ -199,9 +210,15 @@ func _break(b: Dictionary, k: int) -> void:
 	c.ok = false
 	fist = cell_rect(b, k).get_center()
 	_debris(fist, 6)
+	fx.puff(fist, Color(0.9, 0.85, 0.75, 0.6), 5)
+	fx.shake(4.0)
+	Snd.play(self, "hit", 0.8)
 	GameManager.add_score(2)
 	if c.who == "man":
 		hp = minf(100.0, hp + 10.0)
+		roar = 0.5
+		fx.popup(fist, "MIAM !" if SaveSystem.lang == "fr" else "YUM!", Color("8df59a"), 18)
+		Snd.play(self, "good", 0.7)
 		GameManager.add_score(5)
 	c.who = ""
 	var broken: int = b.cells.filter(func(q): return not q.ok).size()
@@ -219,14 +236,19 @@ func _buildings(delta: float) -> void:
 			b.t -= delta
 			if b.t <= 0.0:
 				b.state = "fall"
+				fx.shake(16.0)
+				Snd.play(self, "big", 0.7)
 		elif b.state == "fall":
 			b.sink += 260.0 * delta
 			if rng.randf() < 0.5:
+				fx.puff(Vector2(b.x + randf() * b.cols * CELL.x, GROUND - 6), Color(0.8, 0.74, 0.66, 0.7), 4)
 				_debris(Vector2(b.x + rng.randf() * b.cols * CELL.x, GROUND - 10), 2)
 			if b.sink >= b.rows * CELL.y:
 				b.state = "gone"
 				destroyed += 1
 				GameManager.add_score(40)
+				roar = 1.2
+				fx.popup(Vector2(b.x + b.cols * CELL.x / 2, GROUND - 90), "%d/%d" % [destroyed, buildings.size()], Color("ffe66b"), 28)
 
 func _people(delta: float) -> void:
 	people_t -= delta
@@ -239,6 +261,9 @@ func _people(delta: float) -> void:
 		if feet.y >= GROUND - 5.0 and absf(p.x - feet.x) < 26.0:
 			p.eaten = true
 			hp = minf(100.0, hp + 8.0)
+			roar = 0.5
+			fx.popup(feet - Vector2(0, 120), "MIAM !" if SaveSystem.lang == "fr" else "YUM!", Color("8df59a"), 18)
+			Snd.play(self, "good", 0.7)
 			GameManager.add_score(5)
 	people = people.filter(func(p): return not p.get("eaten", false) and p.x > -20.0 and p.x < PW + 20.0)
 
@@ -278,6 +303,8 @@ func _shooters(delta: float) -> void:
 			s.dead = true
 			hp -= 5.0
 			hurt_t = 0.25
+			fx.burst(s.pos, Color("ffb03a"), 8, 180.0, 4.0)
+			Snd.play(self, "hurt", 1.3)
 	bullets = bullets.filter(func(s): return not s.get("dead", false) and Rect2(-20, -20, PW + 40, GROUND + 20).has_point(s.pos))
 
 func _end(victory: bool) -> void:
@@ -290,75 +317,130 @@ func _end(victory: bool) -> void:
 		fig.start_ragdoll(GROUND, Vector2(60, -250))
 		level_lost.emit()
 
-func _small(p: Vector2, col: Color) -> void:
-	draw_circle(p - Vector2(0, 17), 5, col)
-	draw_line(p - Vector2(0, 13), p - Vector2(0, 5), col, 4.0)
-	var s := sin(clock * 12.0 + p.x) * 4.0
-	draw_line(p - Vector2(0, 5), p + Vector2(s, 1), col, 3.0)
-	draw_line(p - Vector2(0, 5), p + Vector2(-s, 1), col, 3.0)
+## Petit personnage à contour : passant ou soldat casqué.
+func _small(p: Vector2, col: Color, gun := false, run := true) -> void:
+	var s := sin(clock * 12.0 + p.x) * 4.0 if run else 2.0
+	Deco.limb(self, [p - Vector2(0, 7), p + Vector2(s, 1)], Color("3a4468"), 3.0)
+	Deco.limb(self, [p - Vector2(0, 7), p + Vector2(-s, 1)], Color("3a4468"), 3.0)
+	Deco.limb(self, [p - Vector2(0, 14), p - Vector2(0, 7)], col, 7.0)
+	Deco.ball(self, p - Vector2(0, 22), Vector2(5, 5), Color("ffcf9e"), Deco.INK, 2.0)
+	if gun:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -22), p + Vector2(-5, -28), p + Vector2(5, -28), p + Vector2(7, -22)]), Color("3f6a2e"))
+	elif run:
+		draw_line(p + Vector2(3, -15), p + Vector2(8, -24 + s * 0.5), Color("ffcf9e"), 3.0)
+		draw_line(p + Vector2(-3, -15), p + Vector2(-8, -24 - s * 0.5), Color("ffcf9e"), 3.0)
 
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	draw_rect(Rect2(0, 0, PW, PH), bg.lightened(0.18))
-	draw_circle(Vector2(820, 130), 40, Color(1, 1, 0.85, 0.5))
-	for i in 16:
-		var h := 70.0 + float((i * 61) % 110)
-		draw_rect(Rect2(i * 62, GROUND - h, 58, h), bg.lightened(0.1))
+	draw_set_transform(fx.offset)
+	_draw_city()
 	for i in buildings.size():
-		_draw_building(buildings[i], Color.from_hsv(fposmod(0.02 + i * 0.13, 1.0), 0.35, 0.5))
-	draw_rect(Rect2(0, GROUND, PW, PH - GROUND), Color("4a4a55"))
-	draw_line(Vector2(0, GROUND), Vector2(PW, GROUND), wall_col, 3.0)
+		_draw_building(buildings[i], [Color("e0705a"), Color("5aa0c8"), Color("e8b04a"), Color("8a78c8"), Color("6ab08a"), Color("d8829a")][i % 6])
+	# trottoir et rue
+	Deco.grad(self, Rect2(-20, GROUND, 1000, 14), Color("c8c4d8"), Color("a09cb8"))
+	Deco.grad(self, Rect2(-20, GROUND + 14, 1000, 60), Color("565270"), Color("3f3c58"))
+	draw_line(Vector2(-20, GROUND), Vector2(980, GROUND), Deco.INK, 3.0)
 	for i in 12:
-		draw_rect(Rect2(i * 84 + 10, GROUND + 20, 44, 5), Color("aaaa88"))
+		draw_rect(Rect2(i * 84 + 10, GROUND + 26, 44, 5), Color("ffe08a"))
 	for p in people:
-		_small(Vector2(p.x, GROUND + 6), Color("ffd9b0"))
+		_small(Vector2(p.x, GROUND + 6), Color.from_hsv(fposmod(p.dir * 0.3 + people.find(p) * 0.21, 1.0), 0.6, 0.9))
 	if not copter.is_empty():
-		var q: Vector2 = copter.pos
-		draw_line(q + Vector2(-copter.dir * 14, 0), q + Vector2(-copter.dir * 52, -8), Color("88aa66"), 7.0)
-		draw_circle(q, 18, Color("88aa66"))
-		draw_circle(q + Vector2(copter.dir * 8, -3), 8, Color("bbeeff"))
-		draw_line(q + Vector2(-36 * absf(sin(clock * 40.0)), -24), q + Vector2(36 * absf(sin(clock * 40.0)), -24), Color.WHITE, 4.0)
-	# monstre : silhouette épaisse, crocs et yeux
-	var col := Color.RED if hurt_t > 0.0 else player_col
-	draw_set_transform(feet * (1.0 - fig.size), 0.0, Vector2(fig.size, fig.size))
-	fig.draw_on(self, Color.BLACK, 15.0)
-	fig.draw_on(self, col, 10.0)
-	draw_set_transform(Vector2.ZERO)
-	if not fig.ragdoll:
-		var head: Vector2 = feet + (fig.joints()[2] + Vector2(0, -10) - feet) * fig.size
-		for s in [-1, 1]:
-			draw_colored_polygon(PackedVector2Array([head + Vector2(s * 4, -10), head + Vector2(s * 14, -5), head + Vector2(s * 15, -22)]), col)
-			draw_circle(head + Vector2(s * 5 + facing * 3, -2), 3.5, Color.BLACK)
-		draw_rect(Rect2(head + Vector2(facing * 3 - 6, 4), Vector2(12, 4)), Color.WHITE)
+		_draw_copter()
+	_draw_beast()
 	if punch_t > PUNCH_CD - 0.14 and fist != Vector2.ZERO:
-		for i in 8:
-			var d := Vector2.from_angle(i * TAU / 8.0)
-			draw_line(fist + d * 8, fist + d * 24, Color("ffee66"), 4.0)
+		Deco.impact(self, fist, 36.0, (punch_t - PUNCH_CD + 0.14) / 0.14, Color("ffb03a"))
 	for b in bits:
-		draw_rect(Rect2(b.pos, Vector2(8, 8)), Color("b9a58e"))
+		draw_colored_polygon(Deco.oval(b.pos, Vector2(7, 5), b.t * 12.0, 4), Color("c8a888") if int(b.vel.x) % 2 == 0 else Color("8a6a58"))
 	for s in bullets:
-		draw_circle(s.pos, 7, Color("ff3322"))
-		draw_circle(s.pos, 3.5, Color("ffee99"))
-	var font := UiTheme.font()
+		Deco.glow(self, s.pos, 18, Color(1, 0.5, 0.2, 0.7))
+		Deco.ball(self, s.pos, Vector2(6, 6), Color("ffd23b"), Color("c8301a"), 2.5)
+	draw_set_transform(Vector2.ZERO)
+	fx.draw(self)
+	if hurt_t > 0.0:
+		draw_rect(Rect2(0, 0, PW, PH), Color(1, 0.1, 0.05, hurt_t * 0.6))
 	var fr := SaveSystem.lang == "fr"
-	draw_rect(Rect2(0, 0, PW, 50), Color(0, 0, 0, 0.55))
-	draw_rect(Rect2(27, 13, 286, 24), Color.WHITE)
-	draw_rect(Rect2(30, 16, 280, 18), Color("441111"))
-	draw_rect(Rect2(30, 16, 280 * clampf(hp / 100.0, 0, 1), 18), player_col)
-	draw_string(font, Vector2(340, 34), ("Immeubles %d/%d" if fr else "Buildings %d/%d") % [destroyed, buildings.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	draw_string(font, Vector2(760, 38), "%d" % ceili(maxf(0.0, round_time)), HORIZONTAL_ALIGNMENT_RIGHT, 170, 24, Color.WHITE)
+	Deco.life(self, Rect2(36, 16, 280, 22), hp / 100.0, hp / 100.0, Color("7ee06b") if hp > 30.0 else Color("ff5a4a"), true)
+	UiTheme.text(self, Vector2(480, 36), ("Immeubles %d/%d" if fr else "Buildings %d/%d") % [destroyed, buildings.size()], 18, Color("ffe66b"), 0)
+	UiTheme.text(self, Vector2(924, 40), "%d" % ceili(maxf(0.0, round_time)), 26, Color.WHITE, 1)
+
+func _draw_city() -> void:
+	Deco.grad(self, Rect2(-20, -20, 1000, 540), Color("3f9fe8"), Color("ffe9c8"))
+	Deco.glow(self, Vector2(830, 100), 130, Color(1, 0.95, 0.7, 0.6))
+	draw_circle(Vector2(830, 100), 40, Color("fff6c8"))
+	for i in 6:
+		var t := Sprites.tex(ART % ["cloud1", "cloud5", "cloud8"][i % 3])
+		draw_texture_rect(t, Rect2(Vector2(fposmod(i * 211.0 + clock * (6 + i % 3 * 3), 1200.0) - 190.0, 56 + (i * 67) % 150), t.get_size() * (0.7 + 0.15 * (i % 3))), false, Color(1, 1, 1, 0.92))
+	for row in 2:
+		var c := Color("a8c8e8") if row == 0 else Color("86a8d4")
+		for i in 17:
+			var h: float = (170.0 if row == 0 else 90.0) + (i * (61 + row * 40)) % 130
+			var x := i * 62.0 - 20.0 + row * 26.0
+			draw_rect(Rect2(x, GROUND - h, 55, h), c)
+			if i % 3 == row:
+				draw_colored_polygon(PackedVector2Array([Vector2(x, GROUND - h), Vector2(x + 27, GROUND - h - 26), Vector2(x + 55, GROUND - h)]), c)
+			for q in int(h / 18.0):
+				for z in 3:
+					draw_rect(Rect2(x + 8 + z * 15, GROUND - h + 9 + q * 18, 8, 9), Color(1, 1, 1, 0.22))
+	var tree := Sprites.tex(ART % "tree")
+	for i in 9:
+		draw_texture_rect(tree, Rect2(Vector2(i * 118.0 - 6, GROUND - tree.get_height() * 0.8), tree.get_size() * 0.8), false)
+
+func _draw_copter() -> void:
+	var q: Vector2 = copter.pos + Vector2(0, sin(clock * 5.0) * 3.0)
+	var d: float = copter.dir
+	var g := Color("6a8a4a")
+	Deco.limb(self, [q + Vector2(-d * 14, -2), q + Vector2(-d * 58, -10)], g, 7.0)
+	Deco.shape(self, PackedVector2Array([q + Vector2(-d * 54, -8), q + Vector2(-d * 66, -26), q + Vector2(-d * 60, -4)]), g)
+	Deco.limb(self, [q + Vector2(-16, 24), q + Vector2(20, 24)], Color("4a5a3a"), 3.0)
+	Deco.ball(self, q, Vector2(25, 18), g)
+	Deco.ball(self, q + Vector2(d * 11, -3), Vector2(11, 10), Color("9be8ff"), Deco.INK, 2.0)
+	draw_colored_polygon(Deco.star(q + Vector2(-d * 9, 2), 7), Color.WHITE)
+	draw_line(q + Vector2(0, -18), q + Vector2(0, -27), Deco.INK, 4.0)
+	var w := 46.0 * absf(sin(clock * 40.0)) + 8.0
+	draw_line(q + Vector2(-w, -27), q + Vector2(w, -27), Color("d8e0e8"), 5.0)
+
+## Gorille géant : membres velus sur le squelette animé, tête Kenney.
+func _draw_beast() -> void:
+	var k := fig.size
+	var pts: Array = []
+	for q in fig.joints():
+		pts.append(q if fig.ragdoll else feet + (q - feet) * k)
+	var fur := Color("ff7a5a") if hurt_t > 0.0 and fmod(hurt_t, 0.1) < 0.05 else FUR
+	var back := fur.darkened(0.25)
+	if feet.y >= GROUND:
+		draw_colored_polygon(Deco.oval(Vector2(feet.x, GROUND + 4), Vector2(44, 8)), Color(0, 0, 0, 0.35))
+	var skin := Color("b9b2ae")
+	Deco.limb(self, [pts[1], pts[5], pts[6]], back, 19.0)
+	Deco.ball(self, pts[6], Vector2(12, 11), skin.darkened(0.15))
+	Deco.limb(self, [pts[0], pts[9], pts[10]], back, 21.0)
+	Deco.limb(self, [pts[0], pts[7], pts[8]], fur, 21.0)
+	for i in [8, 10]:
+		Deco.ball(self, pts[i] + Vector2(facing * 5, -3), Vector2(15, 8), skin if i == 8 else skin.darkened(0.15))
+	Deco.limb(self, [pts[0], pts[0].lerp(pts[1], 0.9)], fur, 40.0)
+	var mid: Vector2 = pts[0].lerp(pts[1], 0.55)
+	draw_colored_polygon(Deco.oval(mid + Vector2(facing * 5, 0), Vector2(14, 19)), skin)
+	for s in 2:
+		draw_line(mid + Vector2(facing * 5 - 8, -4 + s * 9), mid + Vector2(facing * 5 + 8, -4 + s * 9), skin.darkened(0.25), 2.5)
+	Deco.limb(self, [pts[1], pts[3], pts[4]], fur, 19.0)
+	Deco.ball(self, pts[4], Vector2(13, 12), skin)
+	var head: Vector2 = pts[2] + Vector2(facing * 3, -8)
+	var t := Sprites.tex(ART % "gorilla")
+	var big := 62.0 + (8.0 * absf(sin(clock * 20.0)) if roar > 0.0 else 0.0)
+	var h := big * t.get_height() / t.get_width()
+	draw_texture_rect(t, Rect2(head - Vector2(big, h) / 2.0, Vector2(big, h)), false, Color(1, 0.6, 0.5) if hurt_t > 0.0 else Color.WHITE)
 
 func _draw_building(b: Dictionary, col: Color) -> void:
 	if b.state == "gone":
-		for i in b.cols * 2:
-			draw_circle(Vector2(b.x + 12 + i * 21, GROUND), 13, Color("7a6a5c"))
+		for i in b.cols * 3:
+			var p := Vector2(b.x + 8 + i * 14, GROUND - 2 - (i * 5) % 9)
+			Deco.shape(self, Deco.oval(p, Vector2(13, 10 + (i * 3) % 7), i * 0.8, 6), col.darkened(0.15 + 0.1 * (i % 3)), Deco.INK, 2.0)
 		return
 	var shake := Vector2(sin(clock * 80.0) * 3.0, 0) if b.state != "up" else Vector2.ZERO
 	var r := rect_of(b)
-	draw_rect(Rect2(r.position + shake, r.size), col)
-	draw_rect(Rect2(r.position + shake - Vector2(5, 8), Vector2(r.size.x + 10, 10)), col.lightened(0.25))
+	r.position += shake
+	draw_rect(r.grow(3.0), Deco.INK)
+	Deco.grad_h(self, r, col.lightened(0.12), col.darkened(0.18))
+	for i in int(r.size.y / 20.0):
+		draw_line(r.position + Vector2(0, i * 20 + 18), r.position + Vector2(r.size.x, i * 20 + 18), Color(0, 0, 0, 0.09), 2.0)
 	for k in b.cells.size():
 		var q := cell_rect(b, k)
 		q.position += shake
@@ -366,14 +448,41 @@ func _draw_building(b: Dictionary, col: Color) -> void:
 			continue
 		var c: Dictionary = b.cells[k]
 		if not c.ok:
-			draw_colored_polygon(PackedVector2Array([q.position + Vector2(4, 9), q.position + Vector2(17, 3), q.position + Vector2(38, 8), q.position + Vector2(35, 22), q.position + Vector2(39, 35), q.position + Vector2(20, 38), q.position + Vector2(3, 33), q.position + Vector2(8, 21)]), Color("120c10"))
+			var hole := PackedVector2Array()
+			for v in [Vector2(3, 9), Vector2(17, 2), Vector2(39, 8), Vector2(35, 22), Vector2(40, 35), Vector2(20, 38), Vector2(2, 33), Vector2(8, 21)]:
+				hole.append(q.position + v)
+			Deco.shape(self, hole, Color("2a1c28"), col.darkened(0.5), 3.0)
+			draw_line(q.position + Vector2(12, 12), q.position + Vector2(20, 26), Color("6a5a5c"), 3.0)
+			draw_line(q.position + Vector2(30, 14), q.position + Vector2(26, 30), Color("6a5a5c"), 2.0)
+			if (k + int(b.x)) % 4 == 0:
+				var f := 8.0 + 4.0 * sin(clock * 13.0 + k)
+				draw_colored_polygon(PackedVector2Array([q.position + Vector2(12, 36), q.position + Vector2(21, 30 - f * 1.4), q.position + Vector2(31, 36)]), Color("ff7a2a"))
+				draw_colored_polygon(PackedVector2Array([q.position + Vector2(16, 36), q.position + Vector2(21, 32 - f * 0.6), q.position + Vector2(27, 36)]), Color("ffe36b"))
 			continue
-		draw_rect(q.grow_individual(-8, -7, -8, -6), Color("ffe08a") if (k * 7 + int(b.x)) % 3 else Color("33415c"))
+		var w := q.grow_individual(-7, -6, -7, -6)
+		var who: bool = c.who != ""
+		draw_rect(w.grow(3.0), Color("fff4e0"))
+		draw_rect(w, Color("ffe08a") if who or (k * 7 + int(b.x)) % 3 == 0 else Color("6fb8d8"))
+		if not who:
+			draw_colored_polygon(PackedVector2Array([w.position + Vector2(4, w.size.y), w.position + Vector2(16, 0), w.position + Vector2(23, 0), w.position + Vector2(11, w.size.y)]), Color(1, 1, 1, 0.35))
+			draw_line(w.position + Vector2(w.size.x / 2, 0), w.position + Vector2(w.size.x / 2, w.size.y), Color("fff4e0"), 2.0)
 		if c.who == "man":
-			_small(q.position + Vector2(21, 34), Color("cc5588"))
+			_small(q.position + Vector2(21, 34), Color("ff6aa0"), false, false)
 		elif c.who == "gun":
-			_small(q.position + Vector2(21, 34), Color("3a6b2a"))
-			draw_circle(q.position + Vector2(21, 14), 6, Color("234d16"))
-			draw_line(q.position + Vector2(14, 24), q.position + Vector2(31, 21), Color.BLACK, 4.0)
+			_small(q.position + Vector2(21, 34), Color("5a8a3a"), true, false)
+			draw_line(q.position + Vector2(14, 24), q.position + Vector2(33, 20), Deco.INK, 5.0)
 			if c.t < 0.5 and fmod(clock, 0.16) < 0.08:
-				draw_circle(q.position + Vector2(33, 20), 5, Color("ff3322"))
+				draw_colored_polygon(Deco.star(q.position + Vector2(35, 19), 9), Color("ff3322"))
+		draw_rect(Rect2(w.position + Vector2(-5, w.size.y + 1), Vector2(w.size.x + 10, 4)), col.lightened(0.35))
+	# corniche, réservoir ou enseigne
+	Deco.box(self, Rect2(r.position + Vector2(-7, -11), Vector2(r.size.x + 14, 14)), col.lightened(0.3), 3)
+	if b.sink < 5.0:
+		var top := r.position + Vector2(r.size.x / 2, -11)
+		if int(b.x) % 2 == 0:
+			for s in [-1.0, 1.0]:
+				draw_line(top + Vector2(s * 11, 0), top + Vector2(s * 9, -14), Deco.INK, 4.0)
+			Deco.box(self, Rect2(top + Vector2(-16, -40), Vector2(32, 27)), Color("b87848"), 4)
+			Deco.shape(self, PackedVector2Array([top + Vector2(-19, -39), top + Vector2(0, -54), top + Vector2(19, -39)]), Color("8a5230"))
+		else:
+			draw_line(top, top + Vector2(0, -40), Deco.INK, 4.0)
+			draw_circle(top + Vector2(0, -42), 5, Color(1, 0.2, 0.25, 0.6 + 0.4 * sin(clock * 5.0)))
