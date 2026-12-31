@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqhvgkcseof6x"
-path="res://.godot/imported/brick_metal.png-294352634c3f280fb4a9bc04ffbdd3d5.ctex"
+uid="uid://n2pdtd3bj1es"
+path="res://.godot/imported/metal.png-fd2c68dd5e5c9a7b855802394dd44c6c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/breakout/brick_metal.png"
-dest_files=["res://.godot/imported/brick_metal.png-294352634c3f280fb4a9bc04ffbdd3d5.ctex"]
+source_file="res://assets/sprites/breakout/metal.png"
+dest_files=["res://.godot/imported/metal.png-fd2c68dd5e5c9a7b855802394dd44c6c.ctex"]
 
 [params]
 
