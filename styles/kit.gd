@@ -32,3 +32,16 @@ static func hero(c: CanvasItem, man: StickMan, feet: Vector2, height: float, col
 	man.pos = Vector2(0, -47)
 	man.draw_on(c, color, width, scarf)
 	c.draw_set_transform(base)
+
+static var _art := {}
+
+## Petite image pixel art décrite en texte : une lettre par pixel, colors donne la couleur de chaque lettre.
+static func art(name: String, rows: Array, colors: Dictionary) -> Texture2D:
+	if not _art.has(name):
+		var im := Image.create(String(rows[0]).length(), rows.size(), false, Image.FORMAT_RGBA8)
+		for y in rows.size():
+			for x in String(rows[y]).length():
+				if colors.has(rows[y][x]):
+					im.set_pixel(x, y, Color(colors[rows[y][x]]))
+		_art[name] = ImageTexture.create_from_image(im)
+	return _art[name]
