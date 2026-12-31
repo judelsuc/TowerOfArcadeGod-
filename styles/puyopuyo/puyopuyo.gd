@@ -19,7 +19,8 @@ const EMPTY := -1
 const OJAMA := 4  # puyo gris : ne s'éclate qu'à côté d'un groupe
 const OJAMA_EVERY := 7
 const FALL_SPEED := 640.0
-const COLORS := ["ff4455", "44aaff", "ffdd33", "55dd55", "9a9aa8"]
+const ART := "res://assets/sprites/puyopuyo/"
+const COLORS := ["ff9ad5", "7aa8f0", "ffd23a", "6fc9a5", "9a9aa8"]
 const OFFSETS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 enum S { DROP, SETTLE, POP }
@@ -47,6 +48,8 @@ var pairs := 0
 var ojama := 0  # puyos gris en attente
 var msg := ""
 var msg_t := 0.0
+var fx := Fx.new()
+var clock := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -89,6 +92,8 @@ func _fits(x: int, y: int, r: int) -> bool:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	fx.update(delta)
+	clock += delta
 	msg_t = maxf(0.0, msg_t - delta)
 	for r in ROWS:
 		for c in COLS:
@@ -193,8 +198,9 @@ func _find_pops() -> void:
 			clearing.append_array(group)
 	if not clearing.is_empty():
 		chain += 1
-		msg = "+%d" % clearing.size() if chain == 1 else ("CHAÎNE x%d" if SaveSystem.lang == "fr" else "CHAIN x%d") % chain
-		msg_t = 1.2
+		if chain > 1:
+			msg = ("CHAÎNE x%d" if SaveSystem.lang == "fr" else "CHAIN x%d") % chain
+			msg_t = 1.2
 		state = S.POP
 		timer = 0.35
 		return
@@ -220,7 +226,11 @@ func _find_pops() -> void:
 func _apply_pops() -> void:
 	popped += clearing.size() * mini(chain, 3)
 	GameManager.add_score(clearing.size() * 5 * chain)
+	if chain > 1:
+		fx.shake(3.0 * chain)
+	fx.popup(_pos(clearing[0].x, clearing[0].y), "+%d" % (clearing.size() * mini(chain, 3)), Color.WHITE, 20)
 	for p in clearing:
+		fx.burst(_pos(p.x, p.y), Color(COLORS[grid[p.y][p.x]]), 10, 220.0, 6.0)
 		for d in OFFSETS:
 			var n: Vector2i = p + d
 			if n.x >= 0 and n.x < COLS and n.y >= 0 and n.y < ROWS and grid[n.y][n.x] == OJAMA:
@@ -249,40 +259,34 @@ func _end(victory: bool) -> void:
 func _pos(c: int, r: float) -> Vector2:
 	return Vector2(OX + (c + 0.5) * CELL, OY + (r + 0.5) * CELL)
 
-func _puyo(p: Vector2, t: int, s: float) -> void:
-	draw_circle(p, s, Color(COLORS[t]))
-	draw_circle(p + Vector2(-0.35, -0.45) * s, s * 0.2, Color(1, 1, 1, 0.5))
-	for k in [-1, 1]:
-		draw_circle(p + Vector2(k * 0.36, 0) * s, s * 0.26, Color.WHITE)
-		draw_circle(p + Vector2(k * 0.32, 0.05) * s, s * 0.13, Color.BLACK)
+func _puyo(p: Vector2, t: int, s: float, squash := 0.0, alpha := 1.0) -> void:
+	var size := Vector2(1.0 + squash, 1.0 - squash) * s * 2.15
+	var tint: Color = [Color("ffb0c8"), Color("9ccaff"), Color.WHITE, Color("a8ff70"), Color("9999b8")][t]
+	tint.a = alpha
+	Sprites.draw(self, ART + "p%d.png" % t, Rect2(p + Vector2(-size.x / 2, s * 1.07 - size.y), size), tint)
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	var font := UiTheme.font()
-	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "0d0518")))
-	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color("0a0a14"))
-	var danger := Rect2(OX + START * CELL, OY, CELL, CELL)
-	draw_line(danger.position + Vector2(8, 8), danger.end - Vector2(8, 8), Color(1, 0.2, 0.2, 0.35), 4.0)
-	draw_line(danger.position + Vector2(CELL - 8, 8), danger.position + Vector2(8, CELL - 8), Color(1, 0.2, 0.2, 0.35), 4.0)
-	# Liens entre voisins de même couleur
+	Art.scene(self, ART + "bg.png", 330)
+	Art.panel(self, Rect2(OX - 12, OY - 12, COLS * CELL + 24, ROWS * CELL + 24), Color("23385c"), Color("fff1c9"), 16, 6, 14)
+	for c in COLS:
+		if c % 2:
+			draw_rect(Rect2(OX + c * CELL, OY, CELL, ROWS * CELL), Color(1, 1, 1, 0.05))
+	var cross := _pos(START, 0)
+	for k in [-1, 1]:
+		draw_line(cross + Vector2(-11, -11 * k), cross + Vector2(11, 11 * k), Color(1, 0.35, 0.35, 0.6), 6.0, true)
 	for r in ROWS:
 		for c in COLS:
 			var t: int = grid[r][c]
-			if t == EMPTY or t == OJAMA or offs[r][c] < 0.0:
-				continue
-			if c + 1 < COLS and grid[r][c + 1] == t and offs[r][c + 1] == 0.0:
-				draw_rect(Rect2(_pos(c, r) - Vector2(0, 9), Vector2(CELL, 18)), Color(COLORS[t]))
-			if r + 1 < ROWS and grid[r + 1][c] == t and offs[r + 1][c] == 0.0:
-				draw_rect(Rect2(_pos(c, r) - Vector2(9, 0), Vector2(18, CELL)), Color(COLORS[t]))
-	for r in ROWS:
-		for c in COLS:
-			if grid[r][c] == EMPTY:
+			if t == EMPTY:
 				continue
 			var p := _pos(c, r) + Vector2(0, offs[r][c])
 			if clearing.has(Vector2i(c, r)):
-				draw_circle(p, CELL * 0.45, Color.WHITE if int(timer * 20) % 2 == 0 else Color(COLORS[grid[r][c]]))
+				Art.glow(self, p, CELL * 0.8, Color(1, 1, 1, 0.8))
+				_puyo(p, t, CELL * 0.45 * (1.0 + 0.25 * sin(timer * 40.0)))
 			else:
-				_puyo(p, grid[r][c], CELL * 0.45)
+				var wob := sin(clock * 3.0 + c * 1.3 + r * 0.7) * 0.03 if offs[r][c] == 0.0 else -0.12
+				_puyo(p, t, CELL * 0.45, wob)
 	if state == S.DROP and not finished:
 		var cells := [Vector2i(px, py), Vector2i(px, py) + OFFSETS[rot]]
 		for i in 2:
@@ -292,20 +296,22 @@ func _draw() -> void:
 				r += 1
 			if (rot == 0 and i == 1) or (rot == 2 and i == 0):
 				r -= 1
-			draw_arc(_pos(c, r - 1), CELL * 0.4, 0, TAU, 20, Color(COLORS[pair[i]]), 2.0)
+			if r > 0:
+				_puyo(_pos(c, r - 1), pair[i], CELL * 0.38, 0.0, 0.35)
 			_puyo(_pos(c, cells[i].y), pair[i], CELL * 0.45)
-	draw_rect(Rect2(OX - 3, OY - 3, COLS * CELL + 6, ROWS * CELL + 6), Color("8899cc"), false, 3.0)
-	var nx := OX + COLS * CELL + 50
-	draw_string(font, Vector2(nx, 70), "SUIVANT" if fr else "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
-	_puyo(Vector2(nx + 40, 110), next_pair[1], 18)
-	_puyo(Vector2(nx + 40, 150), next_pair[0], 18)
+	Art.panel(self, Rect2(658, 40, 180, 160), Color(0.14, 0.22, 0.36, 0.9), Color("fff1c9"), 14, 4)
+	UiTheme.text(self, Vector2(748, 74), "SUIVANT" if fr else "NEXT", 14, Color("dfe8ff"), 0)
+	_puyo(Vector2(748, 110), next_pair[1], 20)
+	_puyo(Vector2(748, 154), next_pair[0], 20)
 	if ojama > 0:
-		draw_string(font, Vector2(nx, 240), "ATTENTION" if fr else "WARNING", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ff6666"))
+		Art.panel(self, Rect2(658, 220, 180, 120), Color(0.4, 0.12, 0.16, 0.92), Color("ffb0a0"), 14, 4)
+		UiTheme.text(self, Vector2(748, 250), "ATTENTION" if fr else "WARNING", 14, Color("ffd0c0"), 0)
 		for i in ojama:
-			_puyo(Vector2(nx + 18 + i * 40, 270), OJAMA, 16)
-		var left := OJAMA_EVERY - pairs % OJAMA_EVERY
-		draw_string(font, Vector2(nx, 312), ("dans %d" if fr else "in %d") % left, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ff6666"))
-	draw_string(font, Vector2(60, 70), "ÉCLATÉS" if fr else "POPPED", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
-	draw_string(font, Vector2(60, 110), "%d/%d" % [popped, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+			_puyo(Vector2(708 + i * 40, 280), OJAMA, 17)
+		UiTheme.text(self, Vector2(748, 324), ("dans %d" if fr else "in %d") % (OJAMA_EVERY - pairs % OJAMA_EVERY), 14, Color("ffd0c0"), 0)
+	Art.panel(self, Rect2(118, 40, 190, 150), Color(0.14, 0.22, 0.36, 0.9), Color("fff1c9"), 14, 4)
+	Art.stat(self, Vector2(136, 78), "ÉCLATÉS" if fr else "POPPED", "%d/%d" % [popped, target])
+	UiTheme.bar(self, Rect2(138, 142, 148, 14), float(popped) / target, Color("ffb52e"))
 	if msg_t > 0.0:
-		draw_string(font, Vector2(60, 180), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("66ffcc"))
+		UiTheme.text(self, Vector2(480, 200), msg, 22, Color("ffe66b"), 0)
+	fx.draw(self)
