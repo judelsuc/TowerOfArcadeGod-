@@ -241,4 +241,4 @@ func _draw() -> void:
 	elif fork[mini(my_seg() + 90, fork.size() - 1)] > 0.0 and fork[my_seg()] < 1.5:
 		txt(Vector2(PW / 2, 100), "<<   ?   >>", 30, Color("ffee66") if int(time * 5) % 2 == 0 else Color.WHITE, 0)
 	elif time < 2.5 and speed < 500.0:
-		txt(Vector2(PW / 2, 100), "GO !", 30, Color("66ff66"), 0)
+		txt(Vector2(PW / 2, 170), "GO !", 30, Color("66ff66"), 0)

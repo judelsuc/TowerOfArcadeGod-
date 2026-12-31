@@ -311,7 +311,7 @@ func gate(p: Vector2, s: float, label: String, col: Color) -> void:
 	var hw := RW * 1.25 * s
 	var h := 1900.0 * s
 	for k in [-1.0, 1.0]:
-		spr("gate.svg", p + Vector2(k * hw, 0), 190.0, s)
+		spr("gate.svg", p + Vector2(k * hw, 0), 240.0, s)
 	var r := Rect2(p.x - hw - 60 * s, p.y - h - 100 * s, hw * 2 + 120 * s, 520 * s)
 	draw_rect(r.grow(18 * s), Color("1a1626"))
 	draw_rect(r, col)
@@ -322,9 +322,9 @@ func gate(p: Vector2, s: float, label: String, col: Color) -> void:
 			draw_rect(Rect2(r.position.x + i * c, r.end.y - c * (1 + i % 2), c, c), Color.WHITE if i % 2 == 0 else Color("e8e8e8"))
 	# le texte est dessiné à taille fixe puis réduit, pour ne pas créer une police par image
 	var k := 300.0 * s / 32.0
-	draw_set_transform(Vector2(p.x, r.position.y + r.size.y * 0.7), 0.0, Vector2(k, k))
+	draw_set_transform(Vector2(p.x, r.position.y + r.size.y * 0.7) + fx.offset, 0.0, Vector2(k, k))
 	draw_string(UiTheme.font(), Vector2(-400, 0), label, HORIZONTAL_ALIGNMENT_CENTER, 800, 32, Color.WHITE)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(fx.offset)
 
 ## Poussière, fumée des pneus et étincelles à l'arrière du véhicule du joueur.
 func trail(delta: float, dust: Color, w: float) -> void:
