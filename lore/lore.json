@@ -9,645 +9,683 @@
 	"0": {
 		"god": "Piou-Piou, dieu des doigts crispés sur la gâchette / Pew-Pew, god of cramped trigger fingers",
 		"anecdotes": [
-			"Le shmup horizontal naît en 1978 avec Space Invaders de Tomohiro Nishikado chez Taito. / The horizontal shmup was born in 1978 with Space Invaders by Tomohiro Nishikado at Taito.",
-			"R-Type (1987, Irem) pousse le genre vers des vagues d'ennemis mémorables. / R-Type (1987, Irem) pushed the genre toward memorable enemy waves.",
-			"Gradius (1985, Konami) invente les « options » qui suivent le vaisseau. / Gradius (1985, Konami) invented the 'options' that follow the ship."
+			"Space Invaders (1978) : son créateur, Nishikado, trouvait immoral de tirer sur des humains. Il a donc mis des extraterrestres. / Space Invaders (1978): its creator, Nishikado, thought shooting humans was immoral. So he used aliens.",
+			"Dans Space Invaders, l'accélération est un accident : moins il reste d'aliens à dessiner, plus la machine va vite. / In Space Invaders, the speed-up is an accident: the fewer aliens left to draw, the faster the machine runs.",
+			"Gradius (1985) devait être la suite de Scramble. Son premier nom : Scramble 2. / Gradius (1985) was meant to be a sequel to Scramble. Its first name: Scramble 2."
 		]
 	},
 	"1": {
 		"god": "Miamiam, dieu des régimes qui commencent demain / Nomnom, god of diets that start tomorrow",
 		"anecdotes": [
-			"Pac-Man est créé en 1980 par Toru Iwatani chez Namco, inspiré d'une pizza entamée. / Pac-Man was created in 1980 by Toru Iwatani at Namco, inspired by a partially eaten pizza.",
-			"Son nom vient du japonais « paku-paku », le bruit de manger. / His name comes from the Japanese 'paku-paku', the sound of eating.",
-			"Chaque fantôme de Pac-Man possède sa propre personnalité d'IA. / Each Pac-Man ghost has its own AI personality.",
-			"Ms. Pac-Man (1981) ajoute des labyrinthes variants et des bonus. / Ms. Pac-Man (1981) added maze variants and bonuses."
+			"Pac-Man (1980) : Iwatani voulait un jeu qui plaise aussi aux femmes, pas un jeu de guerre de plus. Sa forme vient d'une pizza sans une part. / Pac-Man (1980): Iwatani wanted a game women would enjoy too, not one more war game. The shape is a pizza missing a slice.",
+			"Pac-Man s'appelait Puck Man au Japon. Sa bouche vient aussi du caractère japonais « kuchi » (bouche), arrondi. / Pac-Man was called Puck Man in Japan. His shape also comes from the Japanese character \"kuchi\" (mouth), rounded out."
 		]
 	},
 	"2": {
 		"god": "Lombago, dieu des déménagements entre amis / Lumbago, god of helping friends move house",
 		"anecdotes": [
-			"Sokoban est créé en 1981 par Hiroyuki Imabayashi ; « sokoban » means « warehouse keeper » en japonais. / Sokoban was created in 1981 by Hiroyuki Imabayashi; 'sokoban' means 'warehouse keeper' in Japanese.",
-			"Le premier Sokoban est programmé en 1982 sur NEC PC-8801. / The first Sokoban was programmed in 1982 on the NEC PC-8801.",
-			"Sokoban est NP-difficile : chaque niveau est un vrai casse-tête. / Sokoban is NP-hard: every level is a real puzzle."
+			"Sokoban (1981) : Hiroyuki Imabayashi l'a programmé pour s'amuser, en BASIC, avec seulement cinq niveaux au départ. / Sokoban (1981): Hiroyuki Imabayashi wrote it as a hobby, in BASIC, with only five levels at first.",
+			"L'idée de Sokoban vient d'un jeu d'action où des bagages gênaient le passage. L'obstacle est devenu le jeu entier. / Sokoban's idea comes from an action game where luggage was in the way. The obstacle became the whole game."
 		]
 	},
 	"3": {
 		"god": "Maître Tatane, dieu des coups de pied au tibia / Master Shinkick, god of bruised shins",
 		"anecdotes": [
-			"Street Fighter II (1991, Capcom) popularise le versus fighting avec ses combos. / Street Fighter II (1991, Capcom) popularized versus fighting with its combos.",
-			"Mortal Kombat (1992, Midway) chocque avec son « Fatality ». / Mortal Kombat (1992, Midway) shocked the world with its 'Fatality'.",
-			"Yie Ar Kung-Fu (1985, Konami) est le premier vrai jeu de combat. / Yie Ar Kung-Fu (1985, Konami) is the first real fighting game."
+			"Karate Champ (1984) comptait déjà en points, comme un vrai tournoi. Il a plus tard inspiré Mortal Kombat. / Karate Champ (1984) already kept score in points, like a real tournament. It later inspired Mortal Kombat.",
+			"Street Fighter II (1991) : les enchaînements sont nés d'un accident, repéré en testant le niveau bonus de la voiture. L'équipe l'a gardé en secret. / Street Fighter II (1991): combos were an accident, spotted while testing the car bonus stage. The team kept them as a hidden feature."
 		]
 	},
 	"4": {
 		"god": "Hopla, dieu des lacets défaits / Hoppity, god of untied shoelaces",
 		"anecdotes": [
-			"Donkey Kong (1981) de Shigeru Miyamoto inaugure le jeu de plateforme avec Mario, encore appelé Jumpman. / Donkey Kong (1981) by Shigeru Miyamoto launched the platformer with Mario, then called Jumpman.",
-			"Super Mario Bros. (1985, Nintendo) sauve la console de la crise du jeu vidéo de 1983. / Super Mario Bros. (1985, Nintendo) saved the console from the 1983 video game crash.",
-			"Les blocs ? de Super Mario Bros. cachent des bonus depuis 1985. / The ? blocks of Super Mario Bros. have hidden bonuses since 1985."
+			"Super Mario Bros. (1985) réutilise le défilement d'Excitebike. C'est pour ça que Mario accélère en douceur, comme une moto. / Super Mario Bros. (1985) reuses the scrolling engine of Excitebike. That is why Mario speeds up smoothly, like a motorbike.",
+			"En 2021, une cartouche de Super Mario Bros. encore emballée s'est vendue 2 millions de dollars. / In 2021, a still-sealed copy of Super Mario Bros. sold for 2 million dollars."
 		]
 	},
 	"5": {
 		"god": "Ratatatan, dieu des plans sans plan B / Ratatata, god of having no plan B",
 		"anecdotes": [
-			"Ikari Warriors (1986, SNK) popularise le run & gun en vue de dessus. / Ikari Warriors (1986, SNK) popularized the top-down run & gun.",
-			"Commando (1985, Capcom) ajoute le tir dans les 8 directions. / Commando (1985, Capcom) added 8-directional shooting.",
-			"Guerrilla War (1987, SNK) est le même jeu en coop. / Guerrilla War (1987, SNK) is the same game in co-op."
+			"Ikari Warriors (1986) devait être le jeu officiel de Rambo 2. SNK n'a pas eu les droits à temps. / Ikari Warriors (1986) was meant to be the official Rambo II game. SNK could not get the rights in time.",
+			"Commando (1985) : Tokuro Fujiwara le dirigeait en même temps que Ghosts 'n Goblins. Les deux ont été des succès. / Commando (1985): Tokuro Fujiwara led it at the same time as Ghosts 'n Goblins. Both were hits."
 		]
 	},
 	"6": {
 		"god": "Placo, dieu des travaux du dimanche matin / Drywall, god of Sunday morning renovations",
 		"anecdotes": [
-			"Breakout (1976, Atari) est codé par Steve Wozniak avant Apple. / Breakout (1976, Atari) was coded by Steve Wozniak before Apple.",
-			"Arkanoid (1986, Taito) ajoute power-ups, boss et 33 niveaux. / Arkanoid (1986, Taito) added power-ups, bosses and 33 levels.",
-			"Le nom Arkanoid vient d' Arkanoid + arcade. / The name Arkanoid comes from Arkanoid + arcade."
+			"Breakout (1976) : Steve Jobs promet le prototype en quatre jours. C'est son ami Wozniak qui le fabrique, payé 350 dollars. / Breakout (1976): Steve Jobs promised a prototype in four days. His friend Wozniak built it, and was paid 350 dollars.",
+			"Le bureau américain du copyright a d'abord refusé Breakout : trop simple pour être protégé. / The US Copyright Office first turned Breakout down: too simple to be protected."
 		]
 	},
 	"7": {
 		"god": "Tilt, dieu de ceux qui secouent la machine / Tilt, god of people who shake the machine",
 		"anecdotes": [
-			"Les premiers flippers apparaissent dans les années 1930, d'abord sans ellos. / The first pinball flippers appeared in the 1930s, first without flippers.",
-			"Electric Counter (1933, Gottlieb) ajoute le compteur de score. / Electric Counter (1933, Gottlieb) added the score counter.",
-			"Les bumpers électromécaniques naissent avec Contact (1934, Harry Williams). / Electromechanical bumpers were born with Contact (1934, Harry Williams)."
+			"Le flipper a été interdit à New York jusqu'en 1976. Le maire faisait détruire les machines à coups de masse. / Pinball was banned in New York until 1976. The mayor had machines smashed with sledgehammers.",
+			"En 1976, Roger Sharpe joue au flipper devant les élus de New York pour prouver que c'est de l'adresse. Il a avoué que son tir était de la chance. / In 1976, Roger Sharpe played pinball before New York officials to prove it took skill. He later said his shot was sheer luck."
 		]
 	},
 	"8": {
 		"god": "Dédé Hanche, dieu des tontons sur la piste / Uncle Hips, god of dads on the dance floor",
 		"anecdotes": [
-			"Dance Dance Revolution (1998, Konami) lance le genre du jeu de rythme sur borne d'arcade. / Dance Dance Revolution (1998, Konami) launched the rhythm game genre on arcade cabinets.",
-			"PaRappa the Rapper (1996, NanaOn-Sha) est le premier jeu culte entièrement en rythme. / PaRappa the Rapper (1996, NanaOn-Sha) is the first fully rhythm-based cult game.",
-			"Rhythm Heaven (2006, Nintendo) popularise les mini-jeux absurdes synchronisés sur la musique. / Rhythm Heaven (2006, Nintendo) popularized absurd mini-games synced to music.",
-			"Le tempo d'un morceau se mesure en BPM : battements par minute. / A song's tempo is measured in BPM: beats per minute."
+			"PaRappa the Rapper (1996) a été conçu par un musicien, Masaya Matsuura. Le héros est un chien plat comme une feuille de papier. / PaRappa the Rapper (1996) was designed by a musician, Masaya Matsuura. The hero is a dog as flat as paper.",
+			"En 2004, la Norvège a fait de Dance Dance Revolution un sport officiel. / In 2004, Norway made Dance Dance Revolution an official sport."
 		]
 	},
 	"9": {
 		"god": "Torgnole, dieu des poulets rôtis trouvés par terre / Knuckles McSlap, god of roast chicken found on the floor",
 		"anecdotes": [
-			"Double Dragon (1987, Technos) fonde le beat'em up moderne avec son défilement 2D et ses coups combinés. / Double Dragon (1987, Technos) founded the modern beat'em up with 2D scrolling and combo moves.",
-			"Final Fight (1989, Capcom) ajoute le saut et le combat à trois joueurs sur borne d'arcade. / Final Fight (1989, Capcom) added jumping and 3-player combat on arcade cabinets.",
-			"Streets of Rage (1991, Sega) rend le genre culte sur Mega Drive avec sa bande-son de Yuzo Koshiro. / Streets of Rage (1991, Sega) made the genre cult on Mega Drive with Yuzo Koshiro's soundtrack."
+			"Double Dragon (1987) descend d'un jeu où Yoshihisa Kishimoto racontait en partie ses propres années de lycée. / Double Dragon (1987) comes from a game partly based on Yoshihisa Kishimoto's own high school years.",
+			"Final Fight (1989) a d'abord été montré sous le nom de Street Fighter '89. / Final Fight (1989) was first shown under the name Street Fighter '89."
 		]
 	},
 	"10": {
 		"god": "Mercurochrome, dieu des genoux écorchés / Saint Bandaid, god of scraped knees",
 		"anecdotes": [
-			"L'ollie est inventé en 1978 par Alan « Ollie » Gelfand sur une rampe de half-pipe. / The ollie was invented in 1978 by Alan \"Ollie\" Gelfand on a half-pipe ramp.",
-			"Tony Hawk's Pro Skater (1999, Neversoft) popularise le skate extrême en jeu vidéo. / Tony Hawk's Pro Skater (1999, Neversoft) popularized extreme skateboarding in video games.",
-			"Le skate entre aux Jeux olympiques de Tokyo en 2020, 44 ans après la naissance du ollie. / Skateboarding entered the Tokyo 2020 Olympics, 44 years after the ollie was born."
+			"Le prototype de Tony Hawk's Pro Skater (1999) faisait skater Bruce Willis, repris du jeu précédent du studio. / The prototype of Tony Hawk's Pro Skater (1999) had Bruce Willis on the board, borrowed from the studio's last game.",
+			"Tony Hawk a refusé un gros chèque unique et demandé un pourcentage sur chaque jeu vendu. / Tony Hawk turned down a one-time cheque and asked for a cut of every copy sold."
 		]
 	},
 	"11": {
 		"god": "Encorune, déesse de la dernière partie, promis / Justonemore, goddess of one last game, promise",
 		"anecdotes": [
-			"Columns (1989, Sega) est le premier jeu de puzzle de gemmes tombantes. / Columns (1989, Sega) is the first falling-gem puzzle game.",
-			"Bejeweled (2001, PopCap) fonde le match-3 moderne avec ses cascades. / Bejeweled (2001, PopCap) founded the modern match-3 with its cascades.",
-			"Candy Crush Saga (2012, King) devient le jeu mobile le plus joué de sa décennie. / Candy Crush Saga (2012, King) became the most played mobile game of its decade."
+			"Bejeweled (2000) s'appelait Diamond Mine, comme une chanson. Microsoft a refusé de l'acheter 50 000 dollars et l'a loué 1 500 par mois. / Bejeweled (2000) was called Diamond Mine, after a song. Microsoft refused to buy it for $50,000 and rented it for $1,500 a month."
 		]
 	},
 	"12": {
 		"god": "Constat, dieu des assurances au tiers / Dent, god of insurance claims",
 		"anecdotes": [
-			"Spy Hunter (1983, Bally Midway) est la première voiture de jeu équipée d'armes et de gadgets. / Spy Hunter (1983, Bally Midway) is the first video game car equipped with weapons and gadgets.",
-			"Super Cars (1991, Magnetic Fields) mélange course et combat dans des arènes. / Super Cars (1991, Magnetic Fields) mixes racing and combat in arenas.",
-			"Micro Machines (1991, Codemasters) transpose la course vue du dessus sur console. / Micro Machines (1991, Codemasters) brought top-down racing to consoles.",
-			"Mario Kart (1992, Nintendo) popularise les objets pièges en course. / Mario Kart (1992, Nintendo) popularized trap items in racing games."
+			"Super Cars (1990) : Shaun Southern allait jusqu'à Rhyl, au pays de Galles, pour jouer à Super Sprint. Il en a fait une version armée. / Super Cars (1990): Shaun Southern used to drive to Rhyl, in Wales, to play Super Sprint. That inspired his own racer.",
+			"Dans Super Cars, le vendeur de voitures est le portrait d'un autre programmeur du studio. / In Super Cars, the car salesman is a portrait of another programmer from the studio."
 		]
 	},
 	"13": {
 		"god": "Trousseau, dieu des clés au fond du sac / Jingle, god of keys lost in the bag",
 		"anecdotes": [
-			"Solomon's Key (1986, Tecmo) est un puzzle-platformer où l'on pousse des blocs et ouvre des portes avec des clés. / Solomon's Key (1986, Tecmo) is a puzzle-platformer where you push blocks and open doors with keys.",
-			"Le jeu tient son nom du roi Salomon, célèbre pour sa sagesse et ses énigmes bibliques. / The game is named after King Solomon, famous for his wisdom and biblical riddles.",
-			"Chaque niveau de Solomon's Key est un donjon à résoudre avant la fin du compte à rebours. / Each Solomon's Key level is a dungeon to solve before the countdown ends."
+			"Solomon's Key (1986) : Tsuruta est parti de Lode Runner, et a ajouté le pouvoir de créer des blocs, pas seulement d'en détruire. / Solomon's Key (1986): Tsuruta started from Lode Runner and added the power to create blocks, not just destroy them.",
+			"Le décor de Solomon's Key s'inspire du film Jason et les Argonautes. / The look of Solomon's Key was inspired by the film Jason and the Argonauts."
 		]
 	},
 	"14": {
 		"god": "Rustine, déesse des pompes à vélo / Puncture, goddess of bicycle pumps",
 		"anecdotes": [
-			"Dig Dug (1982, Namco) est créé par Taizo Hori : il faut creuser des tunnels et gonfler les ennemis pour les faire éclater. / Dig Dug (1982, Namco) was created by Taizo Hori: dig tunnels and inflate enemies to pop them.",
-			"Les Pookas et Fygars creusent la terre pour rejoindre le joueur, plus lentement que dans les tunnels. / Pookas and Fygars dig through dirt to reach the player, slower than in tunnels.",
-			"Les rochers qui tombent écrasent les ennemis — un mécanisme devenu culte. / Falling rocks crush enemies — a mechanism that became cult."
+			"Dig Dug (1982) : ici, on ne tire pas sur les monstres. On les gonfle à la pompe jusqu'à ce qu'ils éclatent. / Dig Dug (1982): you do not shoot the monsters. You inflate them with a pump until they burst.",
+			"Namco vendait Dig Dug comme « un jeu de creusage stratégique ». / Namco advertised Dig Dug as a \"strategic digging game\"."
 		]
 	},
 	"15": {
 		"god": "Barreau, dieu des échelles où il manque une marche / Rung, god of ladders with a missing step",
 		"anecdotes": [
-			"Lode Runner (1983, Broderbund) est créé par Randy Bush : creuser des trous dans les briques pour piéger les gardes. / Lode Runner (1983, Broderbund) was created by Randy Bush: dig holes in bricks to trap the guards.",
-			"C'est l'un des premiers jeux avec un éditeur de niveaux intégré. / It is one of the first games with a built-in level editor.",
-			"Les gardes piégés remontent après quelques secondes et peuvent reprendre la poursuite. / Trapped guards climb back out after a few seconds and resume the chase."
+			"Lode Runner (1983) : Doug Smith en a fait la première version Apple II en un week-end, parce que son neveu la réclamait. / Lode Runner (1983): Doug Smith made the first Apple II version over one weekend, because his nephew kept asking.",
+			"Selon John Romero, l'éditeur de niveaux de Lode Runner existe parce que les enfants du quartier voulaient créer les leurs. / According to John Romero, Lode Runner got its level editor because the neighbourhood kids wanted to build their own."
 		]
 	},
 	"16": {
 		"god": "Gadoue, déesse des pantalons blancs / Splatter, goddess of white trousers",
 		"anecdotes": [
-			"Excitebike (1984, Nintendo) fonde le side-view motocross avec ses sauts et sa boue. / Excitebike (1984, Nintendo) founded side-view motocross with its jumps and mud.",
-			"Evel Knievel, cascadeur légendaire, inspire les sauts les plus fous à moto. / Evel Knievel, legendary stuntman, inspired the wildest motorcycle jumps.",
-			"Motocross Madness (1998, Rainbow Studios) pousse le genre en 3D avec des terrains infinis. / Motocross Madness (1998, Rainbow Studios) pushed the genre into 3D with endless tracks."
+			"Excitebike (1984) permettait de créer ses pistes. Mais l'appareil pour les sauvegarder n'est jamais sorti hors du Japon. / Excitebike (1984) let you build your own tracks. But the device needed to save them never left Japan.",
+			"Evel Knievel doit son surnom à une nuit en prison, à côté d'un homme surnommé « Awful Knofel ». C'est ce que raconte son site. / Evel Knievel got his nickname during a night in jail, next to a man known as \"Awful Knofel\". So says his website."
 		]
 	},
 	"17": {
 		"god": "Zappeur, dieu de la télécommande perdue / Zapper, god of the lost remote control",
 		"anecdotes": [
-			"Smash TV (1990, Williams) popularise le twin-stick shooter en arcade. / Smash TV (1990, Williams) popularized the twin-stick shooter in arcades.",
-			"Geometry Wars (2003, Bizarre Creations) en fait un classique moderne. / Geometry Wars (2003, Bizarre Creations) made it a modern classic."
+			"Smash TV (1990) parlait d'un « Pleasure Dome »... absent du jeu. Il a fallu l'ajouter après la sortie. / Smash TV (1990) talked about a \"Pleasure Dome\"... that was not in the game. It had to be added after release.",
+			"Robotron: 2084 (1982) mélange deux jeux de robots, Berzerk et Chase, avec une manette pour courir et une pour tirer. / Robotron: 2084 (1982) mixes two robot games, Berzerk and Chase, with one stick to run and one to shoot."
 		]
 	},
 	"18": {
 		"god": "Mèche-Courte, dieu des mauvaises idées en couloir / Shortfuse, god of bad ideas in corridors",
 		"anecdotes": [
-			"Bomberman (1983, Hudson Soft) naît sur NES : poser des bombes en croix pour ouvrir des blocs. / Bomberman (1983, Hudson Soft) was born on NES: drop bombs in a cross pattern to open blocks.",
-			"Les power-ups (portée, bombes, vitesse) cachés dans les blocs sont devenus iconiques. / Power-ups (range, bombs, speed) hidden in blocks became iconic."
+			"Bomberman est né en 1980 comme simple démonstration, pour montrer la vitesse d'un outil de programmation de Hudson Soft. / Bomberman began in 1980 as a simple demo, to show off the speed of a Hudson Soft programming tool.",
+			"En Angleterre, Bomberman s'appelait « Eric and the Floaters » : Eric et les Flotteurs. / In Britain, Bomberman was called \"Eric and the Floaters\"."
 		]
 	},
 	"19": {
 		"god": "Looping, dieu des sacs en papier / Barrel Roll, god of paper sick bags",
 		"anecdotes": [
-			"Galaga (1981, Namco) est le roi du fixed shooter vertical. / Galaga (1981, Namco) is the king of the vertical fixed shooter.",
-			"1942 (1984, Capcom) et R-Type (1987, Irem) en vertical scroller. / 1942 (1984, Capcom) and R-Type (1987, Irem) as vertical scrollers."
+			"Xevious (1982) cachait des secrets que la direction n'aimait pas. Leur auteur a prétendu que c'étaient des bugs, et les a laissés. / Xevious (1982) hid secrets that management disliked. Their author claimed they were bugs, and left them in.",
+			"1942 (1984) : un studio japonais y fait piloter un avion américain contre le Japon. Le but était de plaire aux États-Unis. / 1942 (1984): a Japanese studio has you fly an American plane against Japan. The aim was to appeal to the US market."
 		]
 	},
 	"20": {
 		"god": "Moustachu, dieu des écharpes prises dans l'hélice / Whiskers, god of scarves caught in propellers",
 		"anecdotes": [
-			"Le Baron Rouge (Manfred von Richthofen) a remporté 80 victoires aériennes pendant la Première Guerre mondiale. / The Red Baron (Manfred von Richthofen) won 80 aerial victories in WWI.",
-			"Red Baron (1985, MicroProse) est le simulateur de combat aérien culte sur micro 8 bits. / Red Baron (1985, MicroProse) is the cult flight combat sim on 8-bit micros."
+			"Le vrai Baron rouge, Manfred von Richthofen, venait de la cavalerie. Il a fini avec 80 victoires aériennes. / The real Red Baron, Manfred von Richthofen, started out in the cavalry. He ended up with 80 air victories.",
+			"Le Baron rouge s'offrait une coupe en argent par victoire. Il s'est arrêté à 60 : l'Allemagne manquait d'argent métal. / The Red Baron bought himself a silver cup for each victory. He stopped at 60: Germany was running out of silver."
 		]
 	},
 	"21": {
 		"god": "Bzzz, dieu du moustique de trois heures du matin / Bzzz, god of the 3 a.m. mosquito",
 		"anecdotes": [
-			"Galaga (1981, Namco) succède à Galaxian avec ses ennemis qui plongent en piqué. / Galaga (1981, Namco) followed Galaxian with enemies diving at you.",
-			"Le vaisseau capturé peut être récupéré en tirant dessus, créant le fameux double vaisseau. / A captured ship can be recovered by shooting it, creating the famous dual ship."
+			"Galaga (1981) a raté ses premiers tests en salle : les joueurs tenaient trop longtemps avec une seule pièce. / Galaga (1981) failed its first arcade tests: players lasted too long on a single coin.",
+			"Le vaisseau capturé de Galaga vient d'un film vu par son créateur, où un rayon circulaire aspirait un vaisseau. / The captured ship in Galaga comes from a film its creator had seen, where a circular beam grabbed a ship."
 		]
 	},
 	"22": {
 		"god": "Cui-Cui, dieu des réveils trop matinaux / Chirpy, god of birdsong at dawn",
 		"anecdotes": [
-			"Angry Birds (2009, Rovio) popularise la physique de destruction sur mobile. / Angry Birds (2009, Rovio) popularized destruction physics on mobile."
+			"Angry Birds (2009) était un peu le jeu de la dernière chance : Rovio n'avait plus de quoi en financer beaucoup d'autres. / Angry Birds (2009) was a last-chance game: Rovio had little money left to make any more.",
+			"Dans Angry Birds, les cochons viennent de dessins que Jaakko Iisalo faisait déjà à 10 ans. / In Angry Birds, the pigs come from drawings Jaakko Iisalo was already making at age 10."
 		]
 	},
 	"23": {
 		"god": "Tournicoti, dieu du mal de mer sur terre / Whirly, god of dizzy spells",
 		"anecdotes": [
-			"Spindizzy (1984, Ultimate Play the Game) : une toupie roule sur des dalles isométriques avec des trous. / Spindizzy (1984, Ultimate Play the Game): a spinning top rolls on isometric tiles with holes."
+			"Spindizzy (1986) : Paul Shirley a logé plus de 380 écrans dans 11 Ko. Une simple photo de téléphone pèse bien plus. / Spindizzy (1986): Paul Shirley squeezed over 380 screens into 11 KB. A single phone photo is far bigger.",
+			"Le nom Spindizzy vient de romans de science-fiction, où les « spindizzies » sont des machines antigravité. / The name Spindizzy comes from science fiction novels, where \"spindizzies\" are antigravity machines."
 		]
 	},
 	"24": {
 		"god": "Calot, dieu des billes sous le canapé / Rolly, god of marbles under the sofa",
 		"anecdotes": [
-			"Marble Madness (1984, Atari) : une bille contre des billes noires tueuses dans des labyrinthes isométriques. / Marble Madness (1984, Atari): a marble against killer black marbles in isometric mazes."
+			"Marble Madness (1984) vient en partie du mini-golf. Une course s'appelle « Silly » et se joue à l'envers des autres. / Marble Madness (1984) comes partly from mini golf. One race is called \"Silly\" and runs the opposite way to the others."
 		]
 	},
 	"25": {
 		"god": "Joe la Gâchette Molle, dieu des duels remis à demain / Slowdraw Joe, god of duels postponed till noon",
 		"anecdotes": [
-			"Wild Gunman (1984, Nintendo) est le premier jeu de tir au pistolet sur NES avec le Zapper. / Wild Gunman (1984, Nintendo) is the first NES lightgun game with the Zapper.",
-			"Operation Wolf (1987, Taito) popularise le lightgun en arcade. / Operation Wolf (1987, Taito) popularized the lightgun in arcades."
+			"West Phaser (1989) est un jeu français, vendu avec son propre revolver. On y joue Calamity Jane ou Wyatt Earp. / West Phaser (1989) is a French game, sold with its own light revolver. You play as Calamity Jane or Wyatt Earp.",
+			"Wild Gunman (1974) de Nintendo utilisait de vrais films. Les cow-boys étaient des figurants filmés près de Kyoto. / Nintendo's Wild Gunman (1974) used real film. The cowboys were local extras, filmed around Kyoto."
 		]
 	},
 	"26": {
 		"god": "Palet Breton, dieu du beurre salé et du rebond / Puckface, god of dented tables",
 		"anecdotes": [
-			"Shufflepuck (1984, Broderbund) est le air hockey culte sur Apple II. / Shufflepuck (1984, Broderbund) is the cult air hockey on Apple II."
+			"Shufflepuck Café (1989) devait être un jeu de palet sur table. C'est devenu du air hockey, mais le nom est resté. / Shufflepuck Café (1989) was meant to be table shuffleboard. It became air hockey, but the name stuck.",
+			"Le Général de Shufflepuck Café s'appelle Eneg Doowtrop. À l'envers : Gene Portwood, un des auteurs. / The General in Shufflepuck Café is named Eneg Doowtrop. Backwards: Gene Portwood, one of the authors."
 		]
 	},
 	"27": {
 		"god": "Incognito, dieu des fausses moustaches / Incognito, god of fake moustaches",
 		"anecdotes": [
-			"Spy Hunter (1983, Bally Midway) : voiture armée, gadgets (fumigène, huile, mitraillette) sur route infinie. / Spy Hunter (1983, Bally Midway): armed car, gadgets (smoke, oil, machine gun) on endless road."
+			"Spy Hunter (1983) devait être un jeu James Bond. Sans la licence, il a pris la musique d'une autre série, Peter Gunn. / Spy Hunter (1983) was meant to be a James Bond game. Without the licence, it used the music of another show, Peter Gunn."
 		]
 	},
 	"28": {
 		"god": "Décoiffé, dieu des casques oubliés / Windswept, god of forgotten helmets",
 		"anecdotes": [
-			"Space Harrier (1985, Sega) : vue arrière pseudo-3D, le héros vole et tire sur des ennemis qui grandissent. / Space Harrier (1985, Sega): pseudo-3D behind view, hero flies and shoots enemies that grow bigger."
+			"Space Harrier (1985) devait montrer un avion Harrier réaliste. Trop lourd pour la machine : le pilote vole donc sans avion. / Space Harrier (1985) was meant to feature a realistic Harrier jet. Too much for the machine: so the pilot flies without one.",
+			"Dans Space Harrier, la tête de pierre Ida porte le nom d'un collègue qui « avait vraiment une très grosse tête ». / In Space Harrier, the stone head Ida is named after a colleague who \"had a really big head\"."
 		]
 	},
 	"29": {
 		"god": "Pif-Paf, dieu des nez en patate / Potato Nose, god of ringing ears",
 		"anecdotes": [
-			"Punch-Out!! (1984, Nintendo) sur NES : lire les \"tells\" de l'adversaire pour esquiver au bon moment. / Punch-Out!! (1984, Nintendo) on NES: read the opponent's tells to dodge at the right time."
+			"Punch-Out!! (1987) : la NES ne pouvait pas afficher un boxeur transparent. Alors on l'a fait tout petit, d'où Little Mac. / Punch-Out!! (1987): the NES could not show a see-through boxer. So they made him tiny, hence Little Mac.",
+			"Dans Punch-Out!! sur NES, l'arbitre est Mario. / In Punch-Out!! on NES, the referee is Mario."
 		]
 	},
 	"30": {
 		"god": "Ça-Rentre, dieu du meuble qui rentre presque / Almostfits, god of flat-pack furniture",
 		"anecdotes": [
-			"Tetris (1984, Alexey Pajitnov) est créé en URSS sur Elektronika 60. / Tetris (1984, Alexey Pajitnov) was created in the USSR on an Elektronika 60.",
-			"Le mot tetris vient du grec \"tetra\" (quatre) : chaque pièce a 4 blocs. / The name tetris comes from Greek \"tetra\" (four): each piece has 4 blocks."
+			"Tetris (1984) : son nom mélange « tetra » (quatre) et le tennis, le sport préféré de son créateur, Alekseï Pajitnov. / Tetris (1984): its name blends \"tetra\" (four) and tennis, the favourite sport of its creator, Alexey Pajitnov.",
+			"Le premier Tetris tournait sur un ordinateur sans graphismes. Les blocs étaient faits de crochets et d'espaces. / The first Tetris ran on a computer without graphics. The blocks were made of brackets and spaces."
 		]
 	},
 	"31": {
 		"god": "Toussel, dieu des lundis au bureau / Lonesome, god of Mondays at the office",
 		"anecdotes": [
-			"Le solitaire klondike doit son nom au Klondike, région du Yukon, popularisé par Microsoft Windows 3.0 (1990). / Klondike solitaire is named after the Klondike region, popularized by Windows 3.0 (1990)."
+			"Le Solitaire de Windows (1990) servait à apprendre à glisser-déposer avec la souris. Un stagiaire l'a écrit en un été. / Windows Solitaire (1990) was there to teach drag and drop with a mouse. An intern wrote it over a summer.",
+			"Le Solitaire de Windows devait avoir une touche « le chef arrive » affichant un faux tableur. Microsoft l'a fait retirer. / Windows Solitaire was to have a \"boss key\" that showed a fake spreadsheet. Microsoft had it removed."
 		]
 	},
 	"32": {
 		"god": "Oups, dieu de la case d'à côté / Oops, god of the square next door",
 		"anecdotes": [
-			"Le démineur est né en 1989 avec Microsoft Windows, inspiré de Mined-Out (1983, ZX Spectrum). / Minesweeper was born in 1989 with Windows, inspired by Mined-Out (1983, ZX Spectrum)."
+			"Le Démineur de Windows a choqué des défenseurs des victimes de mines. Certaines versions ont donc des fleurs à la place. / Windows Minesweeper upset campaigners for landmine victims. So some versions have flowers instead."
 		]
 	},
 	"33": {
 		"god": "Aimanto, dieu des petites cuillères disparues / Sticky Fingers, god of missing teaspoons",
 		"anecdotes": [
-			"Shoplifter (1982, Artic) : voler dans un hélicoptère dans un entrepôt en évitant les murs. / Shoplifter (1982, Artic): fly a helicopter through a warehouse avoiding walls."
+			"Choplifter (1982) : selon le manuel, les otages sont des délégués à une conférence sur « la paix et l'éducation des enfants ». / Choplifter (1982): according to the backstory, the hostages are delegates to a conference on \"Peace and Child Rearing\".",
+			"Dans Choplifter, l'hélicoptère est entré en pièces détachées, déguisé en machine à trier le courrier. / In Choplifter, the helicopter was smuggled in as parts, disguised as a mail-sorting machine."
 		]
 	},
 	"34": {
 		"god": "Nid-de-Poule, dieu des suspensions mortes / Pothole, god of dead suspensions",
 		"anecdotes": [
-			"Moon Patrol (1982, Irem) : buggy sur la lune, sauter par-dessus les rochers, tirer sur les ennemis. / Moon Patrol (1982, Irem): lunar buggy, jump over rocks, shoot enemies."
+			"Moon Patrol (1982) est célèbre pour ses décors qui défilent à plusieurs vitesses. Cet effet de profondeur est partout depuis. / Moon Patrol (1982) is famous for backgrounds scrolling at several speeds. Countless games have done it since."
 		]
 	},
 	"35": {
 		"god": "Klaxon, dieu des départs en vacances / Honk, god of holiday traffic",
 		"anecdotes": [
-			"Enduro Racer (1984, Sega) : course top-down contre la montre avec cycle jour/nuit. / Enduro Racer (1984, Sega): top-down time-trial racing with day/night cycle."
+			"Enduro (1983) : Larry Miller conduisait beaucoup en Californie, sous le brouillard, la neige et le soleil. Il en a fait un jeu. / Enduro (1983): Larry Miller drove a lot around California, in fog, snow and sun. He turned it into a game.",
+			"Enduro a été programmé en trois mois environ, à raison de 100 heures par semaine. La vraie course d'endurance. / Enduro was programmed in about three months, at 100 hours a week. The real endurance race."
 		]
 	},
 	"36": {
 		"god": "Paillasson, dieu des journaux dans la gouttière / Doormat, god of newspapers on the roof",
 		"anecdotes": [
-			"Paperboy (1984, Atari) : à vélo, lancer les journaux sur les porches en évitant chiens et obstacles. / Paperboy (1984, Atari): on a bike, throw papers onto porches while dodging dogs and obstacles."
+			"Paperboy (1985) : la première version montrait des obstacles comme des pianos. Des voitures les ont remplacés. / Paperboy (1985): an early version had obstacles such as pianos. Cars replaced them.",
+			"La borne de Paperboy avait un vrai guidon de vélo, avec un bouton de chaque côté pour lancer les journaux. / The Paperboy cabinet had real bike handlebars, with a button on each side to throw the papers."
 		]
 	},
 	"37": {
 		"god": "Élastoc, dieu des bras trop longs / Stretch, god of very long arms",
 		"anecdotes": [
-			"Bionic Commando (1987, Capcom) : bras bionique à grappin pour se balancer de plateforme en plateforme. / Bionic Commando (1987, Capcom): bionic grappling arm to swing across platforms."
+			"Bionic Commando (1988) s'appelait au Japon « La résurrection d'Hitler : top secret ». Le titre a changé pour l'étranger. / Bionic Commando (1988) was called \"Hitler's Resurrection: Top Secret\" in Japan. The title changed abroad."
 		]
 	},
 	"38": {
 		"god": "Chut, dieu des entrées fracassantes / Shush, god of noisy entrances",
 		"anecdotes": [
-			"Strider (1989, Capcom) : ninja Hiryu cours vite, saute haut et tranche les gardes au sabre. / Strider (1989, Capcom): ninja Hiryu runs fast, jumps high and slashes guards."
+			"Strider (1989) : son directeur s'est retrouvé coincé sur le toit de Capcom. Il est descendu par la façade. Son ninja grimpe donc aux murs. / Strider (1989): its director got stuck on the roof of Capcom. He climbed down the outside. So his ninja climbs walls."
 		]
 	},
 	"39": {
 		"god": "Babouche, dieu des pieds sur les pics / Slipper, god of stepping on spikes",
 		"anecdotes": [
-			"Prince of Persia (1989, Jordan Mechner) utilise la rotoscopie pour des animations fluides révolutionnaires. / Prince of Persia (1989, Jordan Mechner) used rotoscoping for revolutionary fluid animation."
+			"Prince of Persia (1989) : Jordan Mechner a filmé son frère en train de sauter et courir, puis l'a redessiné image par image. / Prince of Persia (1989): Jordan Mechner filmed his brother running and jumping, then traced him frame by frame.",
+			"Prince of Persia a mal démarré : 7 000 exemplaires sur Apple II et autant sur PC en Amérique du Nord. / Prince of Persia got off to a slow start: just 7,000 copies on Apple II and as many on PC in North America."
 		]
 	},
 	"40": {
 		"god": "Patatras, dieu du bouton « ne pas toucher » / Kaboomer, god of the \"do not touch\" button",
 		"anecdotes": [
-			"Rick Dangerous (1989, Core Design) : un aventurier à la fouet dans des niveaux pleins de pièges mortels. / Rick Dangerous (1989, Core Design): a whip-wielding adventurer through levels full of deadly traps."
+			"Rick Dangerous (1989) commence par un rocher qui roule derrière le héros. Oui, exactement comme dans Indiana Jones. / Rick Dangerous (1989) opens with a boulder rolling after the hero. Yes, exactly like Indiana Jones.",
+			"Rick Dangerous est le premier jeu de Core Design. Le même studio créera ensuite Tomb Raider. / Rick Dangerous was the first game developed by Core Design. The same studio later created Tomb Raider."
 		]
 	},
 	"41": {
 		"god": "Vertigo, dieu de ceux qui regardent en bas / Vertigo, god of people who look down",
 		"anecdotes": [
-			"Cairn (2018, The Game Bakers) : gravir une montagne en gérant son endurance, saute entre les prises. / Cairn (2018, The Game Bakers): climb a mountain managing stamina, jumping between holds."
+			"Cairn (2026) : pour comprendre l'escalade, l'équipe a tenté elle-même de monter à l'aiguille du Midi. / Cairn (2026): to understand climbing, the team tried to go up the Aiguille du Midi themselves.",
+			"L'alpiniste Élisabeth Revol a conseillé l'équipe de Cairn. Les auteurs parlent de la montagne comme d'un long combat de boss. / Mountaineer Élisabeth Revol advised the Cairn team. The makers describe the mountain as one long boss fight."
 		]
 	},
 	"42": {
 		"god": "Brushing, déesse des cabriolets / Blowdry, goddess of convertibles",
 		"anecdotes": [
-			"Out Run (1986, Sega) : pseudo-3D, virages, trafic, et la Ferrari Testarossa blanche. / Out Run (1986, Sega): pseudo-3D, curves, traffic, and the white Testarossa."
+			"Out Run (1986) : Yu Suzuki a parcouru l'Europe deux semaines en BMW pour trouver des idées. Le jeu, lui, a une Ferrari. / Out Run (1986): Yu Suzuki toured Europe for two weeks in a BMW to find ideas. The game, though, has a Ferrari.",
+			"Out Run devait traverser les États-Unis. Le patron de Sega les a jugés trop dangereux pour le repérage, et a conseillé l'Europe. / Out Run was meant to cross the United States. Sega's president thought a trip there was too unsafe, and suggested Europe."
 		]
 	},
 	"43": {
 		"god": "Biscoto, dieu des tee-shirts sans manches / Biceps, god of sleeveless shirts",
 		"anecdotes": [
-			"Contra (1987, Konami) et son code Konami (↑↑↓↓←→←→BA) pour 30 vies. / Contra (1987, Konami) and its Konami code (↑↑↓↓←→←→BA) for 30 lives."
+			"Le code Konami vient de Gradius : Hashimoto trouvait le jeu trop dur à tester. Il a oublié de retirer sa triche. / The Konami Code comes from Gradius: Hashimoto found the game too hard to test. He forgot to take his cheat out.",
+			"En Europe, les soldats de Contra (1987) sur NES ont été remplacés par des robots, et le jeu rebaptisé Probotector. / In Europe, the soldiers of Contra (1987) on NES were replaced with robots, and the game renamed Probotector."
 		]
 	},
 	"44": {
 		"god": "Bavouille, dieu des plafonds qui gouttent / Droolus, god of dripping ceilings",
 		"anecdotes": [
-			"Alien Syndrome (1987, Sega) : top-down, sauver les captifs et exterminer les aliens avant la sortie. / Alien Syndrome (1987, Sega): top-down, rescue captives and wipe out aliens before the exit."
+			"Alien Syndrome (1987) a été retiré d'une compilation européenne de Sega, pour que la boîte ait un âge conseillé plus bas. / Alien Syndrome (1987) was dropped from a European Sega collection, so the box could get a lower age rating."
 		]
 	},
 	"45": {
 		"god": "Pot-d'Échappe, dieu des voisins réveillés / Muffler, god of woken-up neighbours",
 		"anecdotes": [
-			"Hang-On (1985, Sega) : première moto pilotée en pseudo-3D avec le guidon hydraulique de la borne. / Hang-On (1985, Sega): first pseudo-3D motorbike with the hydraulic handlebar cabinet."
+			"Hang-On (1985) est né d'un ressort : un collègue voulait placer une barre de torsion dans un jeu. Elle n'a finalement pas servi. / Hang-On (1985) began with a spring: a colleague wanted a torsion bar used in a game. In the end it was left out.",
+			"Yu Suzuki préférait la moto tout-terrain. Une étude de marché a imposé la route pour Hang-On. / Yu Suzuki preferred dirt bikes. Market research said road racing, so Hang-On went on the road."
 		]
 	},
 	"46": {
 		"god": "Flanc-Mou, dieu des desserts qui tremblent / Wobble, god of nervous desserts",
 		"anecdotes": [
-			"Puyo Puyo (1991, Compile) : groupes de 4+ de mêmes couleurs, chaînes qui font exploser l'adversaire. / Puyo Puyo (1991, Compile): groups of 4+ same colors, chains that blow up the opponent."
+			"Puyo Puyo (1991) recycle les personnages d'un jeu de rôle du même studio, Madou Monogatari. / Puyo Puyo (1991) recycles characters from the same studio's role-playing game, Madou Monogatari.",
+			"En Occident, Puyo Puyo est devenu la « machine à haricots » du docteur Robotnik, l'ennemi de Sonic. / In the West, Puyo Puyo became the \"Mean Bean Machine\" of Dr. Robotnik, Sonic's enemy."
 		]
 	},
 	"47": {
 		"god": "Slipo, dieu des slips par-dessus le collant / Undies, god of pants worn over tights",
 		"anecdotes": [
-			"Bomb Jack (1984, Tecmo) : sauter de plateforme en plateforme pour désamorcer toutes les bombes. / Bomb Jack (1984, Tecmo): jump across platforms to defuse all the bombs."
+			"Bomb Jack (1984) : au début, Jack se dégonflait comme un ballon pour redescendre. L'équipe a ensuite inventé son vol plané. / Bomb Jack (1984): at first, Jack deflated like a balloon to come down. The team then came up with his glide.",
+			"Les patrons de Tehkan voulaient de très beaux décors pour Bomb Jack, afin d'attirer l'œil dans la salle d'arcade. / Tehkan's bosses wanted stunning backgrounds for Bomb Jack, to catch the eye in the arcade."
 		]
 	},
 	"48": {
 		"god": "Casse-Dalle, dieu des poulets de donjon / Snackrifice, god of dungeon chicken",
 		"anecdotes": [
-			"Gauntlet (1985, Atari) : jusqu'à 4 joueurs contre des hordes de monstres, des clés et la sortie. / Gauntlet (1985, Atari): up to 4 players against monster hordes, keys and the exit."
+			"Gauntlet (1985) : Ed Logg s'est inspiré de la passion de son fils pour Donjons et Dragons. Premier nom : Dungeons. / Gauntlet (1985): Ed Logg was inspired by his son's interest in Dungeons & Dragons. First name: Dungeons.",
+			"La voix de Gauntlet grondait les joueurs : « Ne tirez pas sur la nourriture ! » Et elle dénonçait le coupable. / The voice in Gauntlet told players off: \"Remember, don't shoot food!\" It even named the culprit."
 		]
 	},
 	"49": {
 		"god": "Cling-Cling, dieu des économies envolées / Clink, god of vanished savings",
 		"anecdotes": [
-			"Le pachinko japonais est né au XVIIe siècle (Korendo) avant de devenir le roi des salles de jeux. / Japanese pachinko was born in the 17th century (Korendo) before becoming the king of game halls."
+			"Le pachinko était à l'origine un jouet pour enfants, dans les années 1920. Les adultes l'ont adopté vers 1930. / Pachinko began as a children's toy in the 1920s. Adults took it over around 1930.",
+			"Au pachinko, on gagne des billes. Certaines salles gravent leur nom dessus, et des gens les collectionnent. / In pachinko, you win balls. Some parlours engrave their name on them, and people collect them."
 		]
 	},
 	"50": {
 		"god": "Gravats, dieu des permis de démolir / Rubble, god of demolition permits",
 		"anecdotes": [
-			"Rampage (1986, Bally Midway) : trois monstres géants détruisent la ville et mangent les civils. / Rampage (1986, Bally Midway): three giant monsters destroy the city and eat civilians."
+			"Rampage (1986) : la machine ne savait bouger que des rectangles. Un grand rectangle qui tombe ? Un gratte-ciel. / Rampage (1986): the machine could only move rectangles. A big rectangle that falls down? A skyscraper.",
+			"Les humains devenus monstres au début de Rampage sont l'auteur Brian Colin, sa femme Rae et son collègue Jeff Nauman. / The humans turned monsters at the start of Rampage are designer Brian Colin, his wife Rae and his colleague Jeff Nauman."
 		]
 	},
 	"51": {
 		"god": "Mamie Tuile, déesse des tuiles qui tombent mal / Granny Tile, goddess of unlucky tiles",
 		"anecdotes": [
-			"Le mahjong est né en Chine au XIXe siècle ; on y joue à quatre avec 144 tuiles. / Mahjong originated in 19th-century China and is played by four with 144 tiles."
+			"Le mahjong en solitaire n'est pas un vieux jeu chinois : Brodie Lockard l'a créé sur ordinateur en 1981. / Mahjong solitaire is not an ancient Chinese game: Brodie Lockard created it on a computer in 1981.",
+			"Environ 3 % des parties de mahjong en solitaire sont impossibles à gagner. Même en trichant pour voir sous les tuiles. / About 3 percent of mahjong solitaire games cannot be won. Not even if you cheat and look under the tiles."
 		]
 	},
 	"52": {
 		"god": "Panurge, dieu des moutons et des files d'attente / Queueing, god of sheep and long lines",
 		"anecdotes": [
-			"Lemmings (1991, DMA Design) : sauver les lemmings de la chute, un jeu devenu culte. / Lemmings (1991, DMA Design): save the lemmings from doom, a cult classic."
+			"Lemmings (1991) est né d'un test de dessin : de minuscules bonshommes qui marchent sans fin. Un collègue a dit : « il y a un jeu là-dedans ! » / Lemmings (1991) grew out of a drawing test: tiny figures walking on and on. A colleague said: \"There's a game in that!\"",
+			"Lemmings s'est vendu à 55 000 exemplaires dès le premier jour. / Lemmings sold 55,000 copies on its first day."
 		]
 	},
 	"53": {
 		"god": "Plafonnard, dieu des chewing-gums collés / Gumdrop, god of gum under the desk",
 		"anecdotes": [
-			"Puzzle Bobble (1994, Taito) : lancer des bulles, grouper 3 de même couleur pour les éclater. / Puzzle Bobble (1994, Taito): shoot bubbles, match 3 of a color to pop them."
+			"Puzzle Bobble (1994) a failli s'appeler « Bubble Buster », le casseur de bulles. / Puzzle Bobble (1994) was almost called \"Bubble Buster\"."
 		]
 	},
 	"54": {
 		"god": "Aïe, dieu du « encore un essai » / Ouch, god of \"one more try\"",
 		"anecdotes": [
-			"Super Meat Boy (2010, Team Meat) : un jeu de plateforme ultra difficile où l'on meurt des centaines de fois. / Super Meat Boy (2010, Team Meat): an ultra-hard platformer where you die hundreds of times."
+			"Super Meat Boy (2010) : ses deux auteurs vivaient chacun à un bout des États-Unis. Ils se sont vus à peine quelques fois. / Super Meat Boy (2010): its two makers lived on opposite sides of the United States. They met only a few times.",
+			"À la fin de Super Meat Boy, les auteurs dormaient cinq heures par nuit et oubliaient souvent de manger. / At the end of Super Meat Boy, its makers slept five hours a night and often forgot to eat."
 		]
 	},
 	"55": {
 		"god": "Tatie Cramée, déesse des détecteurs de fumée / Aunt Burnt, goddess of smoke detectors",
 		"anecdotes": [
-			"Cooking Mama (2006, Office Create) : une série de mini-jeux de cuisine délirants sur Nintendo DS. / Cooking Mama (2006, Office Create): a series of crazy cooking minigames on Nintendo DS."
+			"Cooking Mama (2006) a si bien marché que Mama a ensuite fait du jardinage, du bricolage, du baby-sitting et du camping. / Cooking Mama (2006) did so well that Mama went on to gardening, crafts, babysitting and camping.",
+			"Quand vous ratez tout dans Cooking Mama, ses yeux prennent feu. Puis elle dit : « Ne t'inquiète pas, Mama va arranger ça ! » / When you ruin a dish in Cooking Mama, her eyes burst into flames. Then she says: \"Don't worry, Mama will fix it!\""
 		]
 	},
 	"56": {
 		"god": "Bourrepif, dieu des boutons martelés / Mashalot, god of button mashing",
 		"anecdotes": [
-			"Street Fighter II (1991, Capcom) a lancé la folie des jeux de combat en arcade. / Street Fighter II (1991, Capcom) started the arcade fighting-game craze."
+			"Mortal Kombat (1992) : pendant six mois, l'équipe n'a trouvé aucun nom que personne ne détestait. / Mortal Kombat (1992): for six months, nobody on the team could come up with a name that nobody hated.",
+			"Virtua Fighter (1993) : Miyamoto a dit avoir renoncé longtemps aux jeux de combat, parce qu'on l'avait « devancé ». / Virtua Fighter (1993): Miyamoto said he lost interest in making fighting games for years, \"beaten to the punch\"."
 		]
 	},
 	"57": {
 		"god": "Dynamo, dieu des gilets réfléchissants / Hi-Viz, god of reflective vests",
 		"anecdotes": [
-			"Tron (1982, Disney) : les motos de lumière laissent un mur derrière elles, le dernier en vie gagne. / Tron (1982, Disney): light cycles leave a wall behind them; last one alive wins."
+			"Le film Tron (1982) n'a pas été nommé aux Oscars des effets spéciaux. Selon son réalisateur, le jury a dû trouver que l'ordinateur, c'était tricher. / The film Tron (1982) got no Oscar nomination for visual effects. Its director thinks voters saw using computers as cheating."
 		]
 	},
 	"58": {
 		"god": "Cent-Chaussettes, dieu des chaussettes orphelines / Hundred Socks, god of odd socks",
 		"anecdotes": [
-			"Centipede (1981, Atari) : tirer sur le centipède le scinde en deux, laissant un champignon derrière chaque segment. / Centipede (1981, Atari): shooting the centipede splits it in two, leaving a mushroom behind each segment."
+			"Centipede (1981) : Dona Bailey a découvert les jeux vidéo grâce à une chanson des Pretenders, « Space Invader ». / Centipede (1981): Dona Bailey discovered video games through a song by The Pretenders, \"Space Invader\".",
+			"Les couleurs pastel de Centipede viennent de Dona Bailey, l'une des rares programmeuses de jeux de l'époque. / The pastel colours of Centipede come from Dona Bailey, one of the few women programming games at the time."
 		]
 	},
 	"59": {
 		"god": "Tank-Pis, dieu des créneaux ratés / Tankful, god of failed parallel parking",
 		"anecdotes": [
-			"Tank (1980) et Battlezone (1980, Atari) : les premiers combats de chars en arcade, vue subjective ou de dessus. / Tank (1980) and Battlezone (1980, Atari): the first arcade tank battles."
+			"Tank (1974) vient de Kee Games, un « concurrent » d'Atari. En réalité, Atari avait créé lui-même ce faux rival. / Tank (1974) came from Kee Games, a \"competitor\" of Atari. In fact, Atari had set up this fake rival itself.",
+			"L'armée américaine a voulu Battlezone (1980) pour entraîner ses tireurs. Son auteur a accepté, à condition de ne plus jamais recommencer. / The US Army wanted Battlezone (1980) to train its gunners. Its author agreed, on condition he never had to do it again."
 		]
 	},
 	"60": {
 		"god": "Tête-en-Bas, dieu de la gravité facultative / Upside Dave, god of optional gravity",
 		"anecdotes": [
-			"Super Mario Galaxy (2007, Nintendo) : Mario saute de planétoïde en planétoïde avec une gravité locale. / Super Mario Galaxy (2007, Nintendo): Mario jumps from planetoid to planetoid with local gravity."
+			"Super Mario Galaxy (2007) : les planètes rondes ont été choisies pour qu'on ne se perde pas. Tout droit, on revient au départ. / Super Mario Galaxy (2007): round planets were chosen so you cannot get lost. Walk straight on and you are back at the start.",
+			"L'idée des planètes de Super Mario Galaxy vient d'une démo de 2000. On la croyait impossible à réaliser dans un vrai jeu. / The planets of Super Mario Galaxy come from a demo shown in 2000. The idea was thought impossible for a real game."
 		]
 	},
 	"61": {
 		"god": "Grosboulon, dieu des armures qui grincent / Squeaky, god of rusty armour",
 		"anecdotes": [
-			"Turican (1990, Factor 5) : side-scroller culte sur Amiga, célèbre pour son power-up en croix et ses énormes boss. / Turican (1990, Factor 5): cult Amiga side-scroller famous for its multi-shot power-up and huge bosses."
+			"Turrican (1990) : Manfred Trenz a trouvé le nom dans l'annuaire de Düsseldorf, où figurait un certain Turricano. / Turrican (1990): Manfred Trenz found the name in the Düsseldorf phone book, which listed a certain Turricano."
 		]
 	},
 	"62": {
 		"god": "Gégé la Barrique, dieu des livraisons brutales / Barrel Gary, god of rough deliveries",
 		"anecdotes": [
-			"Donkey Kong (1981, Nintendo) : le jeu qui a lancé Mario, des tonneaux roulent sur des poutres. / Donkey Kong (1981, Nintendo): the game that launched Mario, with barrels rolling down girders."
+			"Donkey Kong (1981) a été créé pour écouler des bornes invendues d'un autre jeu de Nintendo, Radar Scope. / Donkey Kong (1981) was made to use up unsold cabinets of another Nintendo game, Radar Scope.",
+			"Donkey Kong devait être un jeu Popeye. Quant à Mario, il porte le nom du propriétaire de l'entrepôt, Mario Segale. / Donkey Kong was meant to be a Popeye game. As for Mario, he is named after the warehouse landlord, Mario Segale."
 		]
 	},
 	"63": {
 		"god": "Paf, dieu des tuyaux mal placés / Splat, god of badly placed pipes",
 		"anecdotes": [
-			"Flappy Bird (2013, Dong Nguyen) : un succès viral où l'on fait voler un oiseau entre des tuyaux. / Flappy Bird (2013, Dong Nguyen): a viral hit where you fly a bird between pipes."
+			"Flappy Bird (2013) a été fait en deux ou trois jours. L'idée : garder une balle de ping-pong en l'air sur une raquette. / Flappy Bird (2013) was made in two or three days. The idea: bouncing a ping-pong ball on a paddle for as long as possible.",
+			"Flappy Bird gagnait 50 000 dollars par jour. Son créateur l'a retiré, se sentant coupable de voir les gens accros. / Flappy Bird earned 50,000 dollars a day. Its creator took it down, feeling guilty that people were hooked."
 		]
 	},
 	"64": {
 		"god": "Fauchée, déesse des fins de mois / Brokeina, goddess of the end of the month",
 		"anecdotes": [
-			"Les premières machines à sous mécaniques datent de 1895 (Liberty Bell, Charles Fey). / The first mechanical slot machines date to 1895 (Liberty Bell, Charles Fey)."
+			"Les fruits des machines à sous viennent du chewing-gum : certaines machines en distribuaient, parfumé aux fruits. / The fruit on slot machines comes from chewing gum: some machines handed out fruit-flavoured gum.",
+			"La machine à trois rouleaux de Charles Fey (fin du XIXe siècle) payait au mieux 50 cents, pour trois cloches. / Charles Fey's three-reel machine (late 19th century) paid 50 cents at best, for three bells."
 		]
 	},
 	"65": {
 		"god": "Sans-Sonner, dieu des portes enfoncées / Nobell, god of kicked-in doors",
 		"anecdotes": [
-			"Hotline Miami (2012, Dennaton Games) : top-down ultra-violent où un coup = une mort. / Hotline Miami (2012, Dennaton Games): ultra-violent top-down where one hit = one death."
+			"Hotline Miami (2012) vient d'un jeu abandonné, commencé par Jonatan Söderström à 18 ans et retrouvé dans ses fichiers. / Hotline Miami (2012) grew out of an abandoned game Jonatan Söderström began at 18, dug out of his old projects.",
+			"Hotline Miami s'appelait d'abord « Cocaine Cowboy », comme un documentaire. / Hotline Miami was first called \"Cocaine Cowboy\", after a documentary."
 		]
 	},
 	"66": {
 		"god": "Crêpette, déesse des passages piétons / Pancake, goddess of pedestrian crossings",
 		"anecdotes": [
-			"Frogger (1981, Konami) : traverser la route et la rivière sans se faire écraser. / Frogger (1981, Konami): cross the road and the river without getting run over."
+			"Frogger (1981) était jugé trop « mignon » pour marcher. Elizabeth Falconer a insisté, en rappelant le succès de Pac-Man. / Frogger (1981) was thought too \"cute\" to sell. Elizabeth Falconer insisted, reminding everyone of Pac-Man.",
+			"En 1982, un magazine a décerné à Frogger le titre de « jeu d'arcade avec le plus de façons de mourir ». / In 1982, a magazine called Frogger \"the arcade game with the most ways to die\"."
 		]
 	},
 	"67": {
 		"god": "Patapouf, dieu de la vaisselle de mariage / Butterfingers, god of wedding china",
 		"anecdotes": [
-			"Le jonglage existe depuis l'Égypte antique ; les recordmen tiennent 10+ balles en l'air. / Juggling dates back to ancient Egypt; record holders keep 10+ balls in the air."
+			"On jonglait déjà il y a près de 4 000 ans : une tombe égyptienne de Beni Hassan montre des femmes lançant des balles. / People were juggling nearly 4,000 years ago: an Egyptian tomb at Beni Hasan shows women throwing balls.",
+			"Au Moyen Âge, des religieux accusaient les jongleurs de mauvaises mœurs, et parfois de sorcellerie. / In the Middle Ages, clerics accused jugglers of base morals, and sometimes of witchcraft."
 		]
 	},
 	"68": {
 		"god": "Transversale, déesse des tirs dans les nuages / Crossbar, god of shots into the clouds",
 		"anecdotes": [
-			"Kick Off (1989, Anco) : le jeu de foot arcade où l'on ajuste la visée avant de tirer. / Kick Off (1989, Anco): the arcade football game where you adjust aim before shooting."
+			"Kick Off (1989) : la balle ne colle pas aux pieds. Pourquoi ce jeu ? « Anco voulait du foot, alors j'en ai fait un », dit Dino Dini. / Kick Off (1989): the ball does not stick to your feet. Why this game? \"ANCO wanted a football game, so I made one,\" says Dino Dini."
 		]
 	},
 	"69": {
 		"god": "Clignotant, dieu des créneaux en orbite / Blinker, god of parking in orbit",
 		"anecdotes": [
-			"Les dogfights arcade (Star Raiders 1979, Wing Commander 1990) : croix de tir, ennemis qui traversent le ciel. / Arcade dogfights (Star Raiders 1979, Wing Commander 1990): crosshair, enemies crossing the sky."
+			"Star Raiders (1980) : Doug Neubauer l'a écrit sur son temps libre chez Atari, inspiré par Star Wars. / Star Raiders (1980): Doug Neubauer wrote it in his spare time at Atari, inspired by Star Wars."
 		]
 	},
 	"70": {
 		"god": "Savonnette, déesse des glissades sous la douche / Soapy, goddess of slippery showers",
 		"anecdotes": [
-			"Bubble Bobble (1986, Taito) : enfermer les dragons dans des bulles et les faire éclater. / Bubble Bobble (1986, Taito): trap dragons in bubbles and pop them."
+			"Bubble Bobble (1986) : Mitsuji voyait peu de femmes dans les salles d'arcade. Il a fait un jeu mignon, à deux, pour attirer les couples. / Bubble Bobble (1986): Mitsuji saw few women in arcades. So he made a cute two-player game to attract couples.",
+			"Les héros de Bubble Bobble devaient être des robots. Mitsuji a préféré des dinosaures avec une crête. / The heroes of Bubble Bobble were going to be robots. Mitsuji preferred dinosaurs with ridged backs."
 		]
 	},
 	"71": {
 		"god": "Marcel, dieu des photos de groupe ratées / Marcel, god of ruined group photos",
 		"anecdotes": [
-			"\"Où est Charlie ?\" (1987, Martin Handford) : trouver Charlie dans des foules immenses. / \"Where's Waldo?\" (1987, Martin Handford): find Waldo in huge crowds."
+			"Où est Charlie ? (1987) : on a demandé à Martin Handford un livre de foules. Charlie a été ajouté pour donner quelqu'un à chercher. / Where's Wally? (1987): Martin Handford was asked for a book of crowds. Wally was added to give readers someone to find.",
+			"Charlie s'appelle Wally en Angleterre, Waldo aux États-Unis, Walter en Allemagne et Ubaldo en Italie. / Wally is Waldo in the US, Charlie in France, Walter in Germany and Ubaldo in Italy."
 		]
 	},
 	"72": {
 		"god": "Smoothie, dieu des cuisines à repeindre / Smoothie, god of kitchens in need of repainting",
 		"anecdotes": [
-			"Fruit Ninja (2010, Halfbrick) : découper des fruits lancés en l'air d'un geste, éviter les bombes. / Fruit Ninja (2010, Halfbrick): slice tossed fruit with a swipe, avoid the bombs."
+			"Fruit Ninja (2010) vient d'une pub télé pour des couteaux, où l'on tranchait un objet en plein vol. / Fruit Ninja (2010) comes from a TV advert for knives, where something was sliced in mid-air."
 		]
 	},
 	"73": {
 		"god": "Surlebout, dieu du mot sur le bout de la langue / Thingummy, god of words on the tip of the tongue",
 		"anecdotes": [
-			"Wordle (2021, Josh Wardle) : deviner un mot de 5 lettres en 6 essais, devenu viral mondial. / Wordle (2021, Josh Wardle): guess a 5-letter word in 6 tries, a worldwide viral hit."
+			"Wordle (2021) : Josh Wardle l'a fait pour jouer avec sa compagne. Pendant des mois, ils ont été les deux seuls joueurs. / Wordle (2021): Josh Wardle made it to play with his partner. For months, they were the only two players.",
+			"Le premier nom de Wordle était « Mr. Bugs' Wordy Nugz ». Le New York Times a racheté le jeu plus d'un million de dollars. / Wordle was first called \"Mr. Bugs' Wordy Nugz\". The New York Times bought it for over a million dollars."
 		]
 	},
 	"74": {
 		"god": "Belzébof, seigneur de la flemme éternelle / Beelzebubble, lord of eternal laziness",
 		"anecdotes": [
-			"Diablo (1996, Blizzard) : l'hack'n'slash fondateur, donjons sombres, loot en cascade et boss mémorables. / Diablo (1996, Blizzard): the foundational hack'n'slash with dark dungeons, loot showers and memorable bosses."
+			"Diablo (1997) doit son nom au mont Diablo, une montagne près de San Francisco, où habitait la famille de son créateur. / Diablo (1997) is named after Mount Diablo, near San Francisco, where its creator's family lived.",
+			"Diablo devait se jouer au tour par tour. David Brevik l'a passé en temps réel en quelques heures, un vendredi après-midi. / Diablo was meant to be turn-based. David Brevik switched it to real time in a few hours, one Friday."
 		]
 	},
 	"75": {
 		"god": "Ding-Dong, dieu des démarcheurs à domicile / Ding-Dong, god of door-to-door salesmen",
 		"anecdotes": [
-			"Les tower defense viennent des mods Warcraft III (2002) avant de devenir un genre à part entière. / Tower defense began as Warcraft III mods (2002) before becoming its own genre."
+			"Plants vs. Zombies (2009) devait être la suite d'un jeu d'aquarium, avec des extraterrestres à la place des zombies. / Plants vs. Zombies (2009) began as the sequel to a fish tank game, with aliens instead of zombies.",
+			"Le tower defense a des ancêtres au jardin : dans Vermin (1980), on défendait ses plantations contre des taupes. / Tower defense has roots in the garden: in Vermin (1980), you protected yours from moles."
 		]
 	},
 	"76": {
 		"god": "Après-Vous, dieu des monstres bien élevés / Afteryou, god of well-mannered monsters",
 		"anecdotes": [
-			"Les dungeon crawlers en grille remontent à Rogue (1980) et Eye of the Beholder (1990). / Grid dungeon crawlers date to Rogue (1980) and Eye of the Beholder (1990)."
+			"Le premier jeu de donjon sur ordinateur, pedit5 (1975), tournait sur un réseau éducatif. Il a vite été supprimé. / The first computer dungeon crawl, pedit5 (1975), ran on an educational network. It was quickly deleted.",
+			"Rogue (1980) : on y cherche l'amulette de Yendor. Lisez Yendor à l'envers : c'est « Rodney ». / Rogue (1980): you search for the Amulet of Yendor. Read Yendor backwards: \"Rodney\"."
 		]
 	},
 	"77": {
 		"god": "Boïng, dieu des plafonds trop bas / Boing, god of low ceilings",
 		"anecdotes": [
-			"Le trampoline de compétition est olympique depuis Sydney 2000 : saltos et vrilles notés. / Competitive trampoline has been Olympic since Sydney 2000: somersaults and twists are scored."
+			"Le trampoline moderne date de 1936. George Nissen a pris le nom espagnol « trampolín », qui veut dire plongeoir. / The modern trampoline dates from 1936. George Nissen took its name from the Spanish \"trampolín\", a diving board.",
+			"Le trampoline a servi à entraîner les astronautes américains et soviétiques. / Trampolines were used to train both American and Soviet astronauts."
 		]
 	},
 	"78": {
 		"god": "Terre-à-Terre, dieu des trous sans fond / Dirtnap, god of bottomless holes",
 		"anecdotes": [
-			"SteamWorld Dig (2017, Image & Form) : creuser sous terre, ramasser des gemmes, éviter les pièges. / SteamWorld Dig (2017, Image & Form): dig underground, collect gems, avoid hazards."
+			"SteamWorld Dig (2013) a failli être annulé : « le jeu n'était tout simplement pas amusant ». L'équipe a fait une pause, puis l'a refait. / SteamWorld Dig (2013) was nearly dropped: \"The game just wasn't fun.\" The team paused, then rebuilt it.",
+			"Pour SteamWorld Dig, le studio a envoyé à la presse une fausse lettre de corruption et de faux billets de robots. / For SteamWorld Dig, the studio sent the press a fake bribe letter and fake robot money."
 		]
 	},
 	"79": {
 		"god": "Bogey, dieu des clubs jetés dans l'étang / Bogey, god of clubs thrown in the pond",
 		"anecdotes": [
-			"Les mini-golf délirants (ventilateurs, aimants, trampolines) viennent des salles d'arcade des années 80. / Crazy minigolf (fans, magnets, trampolines) comes from 80s arcade halls."
+			"Zany Golf (1988) est de Will Harvey. Il avait 15 ans quand il a écrit son tout premier jeu. / Zany Golf (1988) is by Will Harvey. He was fifteen when he wrote his very first game.",
+			"Le mini-golf a fait fureur aux États-Unis vers 1930. Presque tous les parcours avaient disparu avant la fin de la décennie. / Mini golf was a craze in the US around 1930. Nearly all the courses had gone before the decade was out."
 		]
 	},
 	"80": {
 		"god": "Métro Gnome, dieu des petits barbus en rythme / Metro Gnome, god of tiny bearded drummers",
 		"anecdotes": [
-			"The Incredible Machine (1993, Sierra) : chaîner des objets pour accomplir une tâche absurde, ancêtre du jeubac à sable physique. / The Incredible Machine (1993, Sierra): chain objects to complete a silly task, ancestor of physics sandbox games."
+			"Le métronome porte le nom de Maelzel (1815), mais l'idée était de Winkel. Maelzel l'a reprise, avec une échelle de chiffres en plus. / The metronome bears Maelzel's name (1815), but the idea was Winkel's. Maelzel took it and added a scale of numbers."
 		]
 	},
 	"81": {
 		"god": "Éclatos, dieu des ballons d'anniversaire / Popsicle, god of birthday balloons",
 		"anecdotes": [
-			"Pang / Buster Bros (1990, Capcom) : tirer un harpon vertical, chaque grosse bulle se scinde en deux plus petites. / Pang / Buster Bros (1990, Capcom): fire a vertical harpoon, each big bubble splits into two smaller ones."
+			"Pang (1989) : ce sont des ballons qui terrorisent la planète. Il faut défendre le mont Fuji, Paris et même l'Antarctique. / Pang (1989): bouncing balloons are terrorising the planet. You defend Mount Fuji, Paris and even Antarctica.",
+			"Pang s'appelle « Pomping World » au Japon et « Buster Bros. » en Amérique. / Pang is called \"Pomping World\" in Japan and \"Buster Bros.\" in America."
 		]
 	},
 	"82": {
 		"god": "Gravillon, dieu des pare-brise fêlés / Gravel, god of cracked windscreens",
 		"anecdotes": [
-			"Asteroids (1979, Atari) : vaisseau vectoriel, astéroïdes qui se scindent, wrap-around de l'écran. / Asteroids (1979, Atari): vector ship, splitting asteroids, screen wrap-around."
+			"Asteroids (1979) vient d'un prototype avec un astéroïde indestructible. Les joueurs tiraient dessus quand même. / Asteroids (1979) comes from a prototype with an indestructible asteroid. People shot at it anyway.",
+			"Dans Asteroids, le compteur ne dépasse pas 99 990 points. Après, il repart de zéro. / In Asteroids, the score cannot go past 99,990. After that, it starts again from zero."
 		]
 	},
 	"83": {
 		"god": "Parquet, dieu de la latte qui grince / Creak, god of squeaky floorboards",
 		"anecdotes": [
-			"Thief (1998, Looking Glass) : infiltrer, voler sans être vu, cônes de vision des gardes. / Thief (1998, Looking Glass): infiltrate, steal unseen, guard vision cones."
+			"Thief (1998) s'inspire des sous-marins : redoutable quand on est invisible, très fragile une fois repéré. / Thief (1998) was inspired by submarines: deadly while unseen, very fragile once spotted."
 		]
 	},
 	"84": {
 		"god": "Raccourci, dieu des détours par les toits / Shortcut, god of taking the long way up",
 		"anecdotes": [
-			"Mirror's Edge (2008, DICE) : courir sur les toits en vue subjective, sauts et glissades. / Mirror's Edge (2008, DICE): rooftop running in first person, jumps and slides."
+			"Parkour s'écrit avec un « k » grâce à l'acteur Hubert Koundé : il trouvait ça plus dynamique que « parcours ». / Parkour has a \"k\" thanks to actor Hubert Koundé: he found it stronger than the French \"parcours\".",
+			"Mirror's Edge (2008) s'inspire des poursuites de Casino Royale et des films Jason Bourne. / Mirror's Edge (2008) was inspired by the chases in Casino Royale and the Bourne films."
 		]
 	},
 	"85": {
 		"god": "Tire-Fesses, dieu des chutes au départ / Faceplant, god of falling off the ski lift",
 		"anecdotes": [
-			"Dans \"Pour Your Eyes Only\" (1981), Bond skie poursuivi par des tueurs — la scène de ski la plus célèbre du cinéma. / In \"For Your Eyes Only\" (1981), Bond skis chased by killers — cinema's most famous ski scene."
+			"SkiFree (1991) : Chris Pirih l'a fait chez lui, pour s'amuser. Un responsable de Microsoft l'a vu y jouer au travail. / SkiFree (1991): Chris Pirih made it at home, for fun. A Microsoft manager noticed him playing it at work.",
+			"Dans SkiFree, un yéti finit par vous manger. Mais la touche F permet d'aller plus vite que lui. / In SkiFree, a yeti ends up eating you. But the F key lets you go faster than him."
 		]
 	},
 	"86": {
 		"god": "Germaine, déesse des courgettes en trop / Zucchinia, goddess of surplus courgettes",
 		"anecdotes": [
-			"Harvest Moon (1996, Natsume) : cultiver, élever, se lier d'amitié au village, au fil des saisons. / Harvest Moon (1996, Natsume): farm, raise animals, befriend the village across the seasons."
+			"Harvest Moon (1996) : Yasuhiro Wada, installé à Tokyo, avait le mal de la campagne. Il a voulu un jeu sans aucun combat. / Harvest Moon (1996): Yasuhiro Wada, living in Tokyo, missed the countryside. He wanted a game with no fighting.",
+			"Stardew Valley (2016) : Eric Barone ne trouvait pas de travail. Il a fait tout le jeu seul, en cinq ans. / Stardew Valley (2016): Eric Barone could not find a job in games. He made the whole game alone, over five years."
 		]
 	},
 	"87": {
 		"god": "Barbe-à-Miettes, dieu des nains affamés / Crumbeard, god of hungry dwarves",
 		"anecdotes": [
-			"Deep Rock Galactic (2020, Ghost Ship Games) : nains en scaphandre minent des cavernes infestées de glyphides. / Deep Rock Galactic (2020, Ghost Ship Games): suited dwarves mine caves infested with glyphids."
+			"Deep Rock Galactic (2020) : pourquoi des nains ? Parce que ce sont d'excellents mineurs, répond l'équipe. / Deep Rock Galactic (2020): why dwarves? Because they are incredibly skilled miners, says the team.",
+			"Deep Rock Galactic est né après la fermeture d'un studio danois. Cinq anciens collègues en ont ouvert un autre. / Deep Rock Galactic was born after a Danish studio closed. Five former colleagues opened a new one."
 		]
 	},
 	"88": {
 		"god": "Bazar, dieu des tiroirs à bricoles / Clutter, god of the junk drawer",
 		"anecdotes": [
-			"Katamari Damacy (2004, Namco) : le prince pousse une boule qui engloutit tout ce qui est plus petit. / Katamari Damacy (2004, Namco): the prince pushes a ball that swallows everything smaller."
+			"Katamari Damacy (2004) vient d'un jeu des fêtes de sport à l'école, au Japon : pousser une boule géante jusqu'au but. / Katamari Damacy (2004) comes from a game played at Japanese school sports days: pushing a giant ball into a goal.",
+			"Katamari Damacy a été développé avec l'aide d'étudiants, pour un dixième du budget des gros jeux de Namco. / Katamari Damacy was developed with help from students, on a tenth of the budget of Namco's big games."
 		]
 	},
 	"89": {
 		"god": "Au-Carré, dieu des angles et des orteils / Squarebert, god of corners and stubbed toes",
 		"anecdotes": [
-			"Geometry Dash (2013, RobTop) : auto-runner où un seul appui fait sauter, niveaux calés sur la musique. / Geometry Dash (2013, RobTop): one-button auto-runner, levels synced to the music."
+			"Geometry Dash (2013) a commencé avec un cube qui saute et qui s'écrase. Son auteur, Robert Topala, avait étudié le génie civil. / Geometry Dash (2013) started as a cube that could jump and crash. Its author, Robert Topala, had studied civil engineering."
 		]
 	},
 	"90": {
 		"god": "Grocommeça, dieu des poissons qui rapetissent / Thisbig, god of fish that shrink on the way home",
 		"anecdotes": [
-			"La pêche arcade existe depuis les salles des années 70 ; le moulinet demande de garder la tension dans la zone verte. / Arcade fishing has existed since the 70s arcades; reeling means keeping tension in the green zone."
+			"Sega Bass Fishing (1997) avait en salle une vraie canne, avec un moulinet et un fil qui se tendait. / Sega Bass Fishing (1997) had a real rod in arcades, with a working reel and a line that pulled tight.",
+			"Le premier jeu de pêche, Gone Fishin' (1977), n'avait pas de graphismes. Il fallait imaginer le poisson. / The first fishing video game, Gone Fishin' (1977), had no graphics. You had to imagine the fish."
 		]
 	},
 	"91": {
 		"god": "Glouglou, dieu des masques pleins d'eau / Blub, god of leaky masks",
 		"anecdotes": [
-			"Les jeux de plongée arcade (Sea Wolf, 1978) : harpon, requins, oxygène limité. / Arcade diving games (Sea Wolf, 1978): harpoon, sharks, limited oxygen."
+			"Le scaphandre de Cousteau et Gagnan (1942) vient d'une pièce de voiture, conçue pour rouler au gaz pendant la guerre. / Cousteau and Gagnan's diving regulator (1942) came from a part that let cars run on gas during the war.",
+			"Ecco the Dolphin (1992) est très dur exprès : son auteur craignait que les enfants le louent et le finissent en un week-end. / Ecco the Dolphin (1992) is hard on purpose: its author feared kids would rent it and beat it in a weekend."
 		]
 	},
 	"92": {
 		"god": "Queue-de-Peloton, dieu de ceux qui se mordent la queue / Tailgate, god of biting your own tail",
 		"anecdotes": [
-			"Snake (1976, Gremlin) sur borne d'arcade, popularisé par Nokia en 1997 : manger, grandir, ne pas se mordre. / Snake (1976, Gremlin) on arcade cabinets, popularized by Nokia in 1997: eat, grow, don't bite yourself."
+			"Snake (1998) : Taneli Armanto voulait d'abord un genre de Tetris pour les téléphones Nokia. Les droits l'en ont empêché. / Snake (1998): Taneli Armanto first wanted a kind of Tetris for Nokia phones. Rights issues stopped him.",
+			"Armanto a été choisi pour créer Snake car ses collègues pensaient qu'il s'y connaissait en jeux. Il n'en avait jamais fait. / Armanto was picked to make Snake because colleagues thought he had made games before. He had not."
 		]
 	},
 	"93": {
 		"god": "Rabiot, dieu des deuxièmes parts / Seconds, god of second helpings",
 		"anecdotes": [
-			"Agar.io (2015, Matheus Valadares) : une cellule mange des pastilles et des cellules plus petites, en évitant les grosses. / Agar.io (2015, Matheus Valadares): a cell eats pellets and smaller cells while avoiding bigger ones."
+			"Agar.io (2015) : Matheus Valadares avait 19 ans. Sa seule publicité a été un message sur un forum. / Agar.io (2015): Matheus Valadares was 19. His only advertising was a single post on a message board.",
+			"Agar.io doit son nom à l'agar, la gelée où les laboratoires font pousser des bactéries. / Agar.io is named after agar, the jelly laboratories use to grow bacteria."
 		]
 	},
 	"94": {
 		"god": "Alphabête, dieu des fautes d'orthographe / Typo, god of speling mistakes",
 		"anecdotes": [
-			"Wordtris melange Tetris (Alexey Pajitnov, 1984) et les jeux de lettres : chaque ligne effacee offre ses lettres, et former un mot rapporte un gros bonus. / Wordtris mixes Tetris (Alexey Pajitnov, 1984) with word games: each cleared line yields its letters, and spelling a word earns a big bonus."
+			"Wordtris (1991) : l'un de ses trois auteurs, Armen Sarkissian, est devenu président de l'Arménie. / Wordtris (1991): one of its three designers, Armen Sarkissian, went on to become President of Armenia."
 		]
 	},
 	"95": {
 		"god": "Duvet, dieu des chevaliers décoiffés / Featherbrain, god of ruffled knights",
 		"anecdotes": [
-			"Joust (Williams, 1982) : deux chevaliers sur autruches volantes s'affrontent a la lance au-dessus d'un lac de lave, avec des oeufs qui eclosent. / Joust (Williams, 1982): two knights on flying ostriches joust with lances above a lava lake, with hatching eggs."
+			"Joust (1982) : son créateur, John Newcomer, fabriquait des jouets avant. Il a mis des chevaliers sur des autruches. / Joust (1982): its creator, John Newcomer, used to design toys. He put knights on ostriches.",
+			"Un bug de Joust permettait de se faufiler dans un trou trop petit. L'équipe l'a trouvé amusant et l'a gardé. / A bug in Joust let players squeeze through a gap that was too small. The team liked it and kept it."
 		]
 	},
 	"96": {
 		"god": "Radar-Cassé, dieu des objets volants mal identifiés / Blip, god of poorly identified flying objects",
 		"anecdotes": [
-			"Defender (Williams, 1980, Eugene Jarvis) : monde horizontal de 5 écrans avec mini-radar, des landers kidnappent les humains qu'il faut sauver en volant sous eux. / Defender (Williams, 1980, Eugene Jarvis): a 5-screen-wide horizontal world with a mini-radar; landers abduct humans you must rescue by flying beneath them."
+			"Defender (1981) : la montagne n'est qu'une ligne d'un pixel. La machine ne pouvait pas faire mieux. / Defender (1981): the mountains are just a line one pixel wide. The machine could not manage anything more.",
+			"Defender tire son nom d'une série télé d'avocats. Pour Jarvis, « défendre » justifiait un peu la violence. / Defender is named after an old TV show, The Defenders. For Jarvis, \"defending\" helped justify the violence."
 		]
 	},
 	"97": {
 		"god": "Jerrican, dieu du « on fera le plein plus tard » / Jerrycan, god of \"we'll fill up later\"",
 		"anecdotes": [
-			"Scramble (Konami, 1981) : le premier shmup a scrolling dans des cavernes, avec une jauge de carburant a remplir via des depots. / Scramble (Konami, 1981): the first cave-scrolling shmup, with a fuel gauge refilled at ground depots."
+			"Scramble (1981) a eu une suite, Super Cobra, cinq mois plus tard. Encore plus dure. / Scramble (1981) got a sequel, Super Cobra, just five months later. An even harder one.",
+			"Scramble a été le premier grand succès mondial de Konami. / Scramble was Konami's first major worldwide hit."
 		]
 	},
 	"98": {
 		"god": "Moufle et Mitaine, dieux jumeaux du gant perdu / Mitt and Mitten, twin gods of the lost glove",
 		"anecdotes": [
-			"Snow Bros (Taito, 1990) : deux freres poussent des boules de neige qui grossissent en emprisonnant les ennemis, puis les font exploser. / Snow Bros (Taito, 1990): two brothers push snowballs that grow while trapping enemies, then burst them."
+			"Snow Bros. (1990) a été piraté au Mexique : les bonshommes de neige y sont devenus des footballeurs, et les boules des ballons. / Snow Bros. (1990) was hacked in Mexico: the snowmen became footballers, and the snowballs became footballs."
 		]
 	},
 	"99": {
 		"god": "Pépin, dieu des goûters qui tournent mal / Pip, god of snacks gone wrong",
 		"anecdotes": [
-			"Mr. Do! (Universal, 1982) : un taupier creuse des tunnels dans la terre pour manger les cerises en evitant les monstres. / Mr. Do! (Universal, 1982): a mole digs tunnels through the dirt to eat cherries while avoiding monsters."
+			"Mr. Do! (1982) est un clown. Mais dans la version japonaise d'origine, c'était un bonhomme de neige. / Mr. Do! (1982) is a clown. But in the original Japanese version, he was a snowman.",
+			"Mr. Do! a été vendu en kit : les salles pouvaient transformer une vieille borne au lieu d'en acheter une neuve. / Mr. Do! was sold as a kit: arcades could convert an old cabinet instead of buying a new one."
 		]
 	}
 }
