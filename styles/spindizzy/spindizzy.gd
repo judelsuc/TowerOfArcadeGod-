@@ -1,114 +1,298 @@
-extends StyleBase
+extends IsoLand
+## Une toupie explore un archipel suspendu dans l'espace et ramasse tous les joyaux avant la panne d'énergie.
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Spindizzy",
+	"fr": "Flèches : diriger la toupie   Espace : turbo",
+	"en": "Arrows: steer the top   Space: turbo",
+	"goal_fr": "Ramasse tous les joyaux avant la panne d'énergie. Tomber coûte 3 s.",
+	"goal_en": "Collect every jewel before the energy runs out. Falling costs 3 s.",
+}
 
-var cols := 16
-var rows := 12
-var cell := 52.0
-var ox := 40.0
-var oy := 60.0
-var tiles: Array = []
-var ball := {"pos": Vector2.ZERO, "vel": Vector2.ZERO}
-var goal := Vector2i.ZERO
-var round_time := 60.0
+const ART := "res://assets/sprites/spindizzy/"
+const STEP := 10
+const SIZE := 6
+
+var time_left := 60.0
+var full := 60.0
+var me := {}
+var rooms: Array = []
+var jewels: Array = []
+var props: Array = []
+var got := 0
+var safe := Vector2.ZERO
+var dead := 0.0
+var inv := 0.0
 var spin := 0.0
-
-const ACCEL := 500.0
-const MAXV := 260.0
-const FRICTION := 0.6
+var stars: Array = []
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.seed = data.seed + 3434
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("sp_time", 60.0)
-	_generate()
-	ball.pos = _center(Vector2i(1, 1))
-	ball.vel = Vector2.ZERO
+	time_left = float(data.params.get("sp_time", 60.0))
+	full = time_left
+	skins = {
+		"a": [Color("37d3c0"), Color("22b5b0"), Color("5a2f9a"), Color("7a45c4")],
+		"b": [Color("ff8ac2"), Color("f56aae"), Color("5a2f9a"), Color("7a45c4")],
+		"c": [Color("ffd66b"), Color("fbc34a"), Color("a8522e"), Color("d0743a")],
+		"ice": [Color("d5f6ff"), Color("b5e9fa"), Color("4a6fc4"), Color("6a92e0")],
+		"bridge": [Color("8f86d8"), Color("7f74cf"), Color("3f2f80"), Color("5545a0")],
+	}
+	abyss = Color("140c2e")
+	deep = 4.0
+	_build(3, 3 if time_left < 65.0 else 4)
+	finish_land()
+	me = body(safe, 0.3)
+	for i in 110:
+		stars.append(Vector3(rng.randf() * PW, rng.randf() * PH, rng.randf_range(0.6, 2.4)))
+	follow(me.p, me.z, 0.0)
 
-func _generate() -> void:
-	tiles.clear()
-	for r in rows:
-		var row: Array = []
-		for c in cols:
-			row.append(1 if (r == 0 or r == rows - 1 or c == 0 or c == cols - 1) else (1 if rng.randf() < 0.72 else 0))
-		tiles.append(row)
-	tiles[1][1] = 1
-	tiles[rows - 2][cols - 2] = 1
-	goal = Vector2i(cols - 2, rows - 2)
-	tiles[goal.y][goal.x] = 2
+func _build(nx: int, ny: int) -> void:
+	var zs := {}
+	for gx in nx:
+		for gy in ny:
+			var z := 7.0 - (gx + gy) * 1.0 + rng.randi_range(-1, 1) * 0.75
+			zs[Vector2i(gx, gy)] = z
+	var kinds: Array = ["pyramid", "bowl", "hole", "pillars", "ice", "deck", "waves", "pyramid", "deck", "bowl", "pillars", "hole"]
+	for i in range(kinds.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: String = kinds[i]
+		kinds[i] = kinds[j]
+		kinds[j] = t
+	var n := 0
+	for gx in nx:
+		for gy in ny:
+			var g := Vector2i(gx, gy)
+			var first := gx == 0 and gy == 0
+			_room(gx * STEP, gy * STEP, zs[g], "start" if first else kinds[n % kinds.size()])
+			rooms.append({"g": g, "c": Vector2(gx * STEP + SIZE / 2.0, gy * STEP + SIZE / 2.0)})
+			n += 1
+	# ponts : un peigne garantit que tout est relié, le reste au hasard
+	for gx in nx:
+		for gy in ny:
+			var z: float = zs[Vector2i(gx, gy)]
+			if gy + 1 < ny:
+				_bridge(gx * STEP + 2, gy * STEP + SIZE, false, z, zs[Vector2i(gx, gy + 1)])
+			if gx + 1 < nx and (gy == 0 or rng.randf() < 0.6):
+				_bridge(gx * STEP + SIZE, gy * STEP + 2, true, z, zs[Vector2i(gx + 1, gy)])
+	safe = Vector2(3, 3)
 
-func _center(c: Vector2i) -> Vector2:
-	return Vector2(ox + c.x * cell + cell / 2, oy + c.y * cell + cell / 2)
+func _bridge(x: int, y: int, along_x: bool, z0: float, z1: float) -> void:
+	var n := STEP - SIZE
+	for i in n:
+		var a := lerpf(z0, z1, i / float(n))
+		var b := lerpf(z0, z1, (i + 1) / float(n))
+		for j in 2:
+			if along_x:
+				put(x + i, y + j, [a, b, b, a], "bridge")
+			else:
+				put(x + j, y + i, [a, a, b, b], "bridge")
 
-func _tile_at(p: Vector2) -> int:
-	var c := Vector2i(int((p.x - ox) / cell), int((p.y - oy) / cell))
-	if c.x < 0 or c.x >= cols or c.y < 0 or c.y >= rows:
-		return 0
-	return tiles[c.y][c.x]
+func _room(x: int, y: int, z: float, kind: String) -> void:
+	var skin: String = {"start": "c", "pyramid": "b", "bowl": "a", "hole": "a", "pillars": "b", "ice": "ice", "deck": "c", "waves": "a"}[kind]
+	var hv := func(i: int, j: int) -> float:
+		var d := maxf(absf(i - 3.0), absf(j - 3.0))
+		match kind:
+			"pyramid":
+				return z + maxf(0.0, 2.0 - d) * 0.8
+			"bowl":
+				return z - maxf(0.0, 2.0 - d) * 0.7
+			"waves":
+				return z + (0.5 if i in [2, 4] and j > 0 and j < 6 else 0.0)
+		return z
+	for i in SIZE:
+		for j in SIZE:
+			if kind == "hole" and i in [2, 3] and j in [2, 3]:
+				continue
+			put(x + i, y + j, [hv.call(i, j), hv.call(i + 1, j), hv.call(i + 1, j + 1), hv.call(i, j + 1)], skin)
+	var at := Vector2(x + 3, y + 3)
+	match kind:
+		"hole":
+			at = Vector2(x + (0.8 if rng.randf() < 0.5 else 5.2), y + (0.8 if rng.randf() < 0.5 else 5.2))
+		"pillars":
+			for q in [Vector2i(1, 1), Vector2i(4, 1), Vector2i(1, 4), Vector2i(4, 4)]:
+				flat(x + q.x, y + q.y, z + 1.3, "c")
+		"deck":
+			# plateau surélevé avec sa rampe d'accès
+			for i in range(1, 5):
+				for j in range(1, 4):
+					flat(x + i, y + j, z + 0.9, "b")
+			for i in [2, 3]:
+				put(x + i, y + 4, [z + 0.9, z + 0.9, z, z], "bridge")
+			at = Vector2(x + 3, y + 2.2)
+		"ice":
+			at = Vector2(x + rng.randf_range(1.2, 4.8), y + rng.randf_range(1.2, 4.8))
+	if kind != "start":
+		jewels.append({"p": at, "got": false, "z": height(at)})
+	if kind != "deck":
+		for q in [Vector2(0.5, 0.5), Vector2(5.5, 0.5), Vector2(0.5, 5.5)]:
+			if rng.randf() < 0.5 and Vector2(x, y).distance_to(at - q) > 1.0:
+				props.append({"p": Vector2(x, y) + q, "k": "tree" if rng.randf() < 0.5 else "crystal"})
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		queue_redraw()
-		return
-	round_time -= delta
-	if round_time <= 0.0:
-		_end(false)
-		return
-	var mv := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		mv.x -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv.x += 1
-	if Input.is_action_pressed("ui_up"):
-		mv.y -= 1
-	if Input.is_action_pressed("ui_down"):
-		mv.y += 1
-	ball.vel += mv.normalized() * ACCEL * delta if mv.length() > 0 else Vector2.ZERO
-	ball.vel -= ball.vel * FRICTION * delta
-	if ball.vel.length() > MAXV:
-		ball.vel = ball.vel.normalized() * MAXV
-	ball.pos += ball.vel * delta
-	spin += ball.vel.length() * delta * 0.05
-	var t := _tile_at(ball.pos)
-	if t == 0:
-		_end(false)
-		return
-	var c := Vector2i(int((ball.pos.x - ox) / cell), int((ball.pos.y - oy) / cell))
-	if tiles[c.y][c.x] == 2:
-		_end(true)
-		return
+	time += delta
+	fx.update(delta)
 	queue_redraw()
-
-func _end(victory: bool) -> void:
-	finished = true
-	if victory:
-		GameManager.add_score(500 + int(round_time) * 10)
-		level_won.emit()
+	spin += delta * (14.0 + me.v.length() * 3.0)
+	if finished:
+		roll(me, Vector2.ZERO, 3.0, delta)
+		follow(me.p, me.z, delta)
+		return
+	time_left -= delta
+	inv = maxf(0.0, inv - delta)
+	if dead > 0.0:
+		dead -= delta
+		me.vz -= G * delta
+		me.z += me.vz * delta
+		me.p += me.v * delta
+		if dead <= 0.0:
+			me.p = safe
+			me.z = height(safe)
+			me.v = Vector2.ZERO
+			me.vz = 0.0
+			me.air = false
+			inv = 1.5
 	else:
+		_play(delta)
+		follow(me.p, me.z, delta, Vector2((me.v.x - me.v.y) * HW, (me.v.x + me.v.y) * HH) * 0.3)
+	if finished:
+		return
+	if time_left <= 0.0:
+		time_left = 0.0
+		finished = true
+		fx.popup(Vector2(PW / 2, 180), "PANNE D'ÉNERGIE" if SaveSystem.lang == "fr" else "OUT OF ENERGY", Color("ff6b8a"), 22)
 		level_lost.emit()
 
+func _play(delta: float) -> void:
+	var turbo := Input.is_action_pressed("ui_accept")
+	var c: Variant = cell_at(me.p)
+	var icy: bool = c != null and c.k == "ice"
+	roll(me, input_iso() * (15.0 if not turbo else 23.0) * (0.55 if icy else 1.0), 2.4 if not icy else 0.7, delta)
+	for q in props:
+		var d: Vector2 = me.p - q.p
+		if d.length() < 0.55 and not me.air:
+			me.p = q.p + d.normalized() * 0.56
+			me.v = me.v.bounce(d.normalized()) * 0.5 if me.v.dot(d) < 0.0 else me.v
+	if turbo and me.v.length() > 2.0 and not me.air:
+		fx.puff(scr(me.p, me.z), Color(1, 0.7, 0.9, 0.6), 1)
+	if me.bump > 3.0:
+		fx.shake(3.0)
+		fx.burst(scr(me.p, me.z) + Vector2(0, -14), Color("ffd52e"), 6, 150.0)
+	if me.landed > 0.5:
+		fx.puff(scr(me.p, me.z), Color(1, 1, 1, 0.6), 5)
+	if me.air and me.z < me.drop - 4.5:
+		dead = 1.0
+		time_left = maxf(0.0, time_left - 3.0)
+		fx.shake(6.0)
+		fx.popup(Vector2(PW / 2, 200), "-3 s", Color("ff5a7a"), 28)
+		return
+	if not me.air and c != null and not icy:
+		var inside := true
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var h := height(me.p + d)
+			inside = inside and absf(h - me.z) < 0.1
+		if inside:
+			safe = me.p
+	for j in jewels:
+		if not j.got and j.p.distance_to(me.p) < 0.75 and absf(j.z - me.z) < 0.9:
+			j.got = true
+			got += 1
+			time_left = minf(full, time_left + 2.0)
+			GameManager.add_score(100)
+			var at := scr(j.p, j.z) + Vector2(0, -20)
+			fx.ring(at, Color("4af0e0"), 60.0)
+			fx.burst(at, Color("4af0e0"), 16)
+			fx.popup(at + Vector2(0, -20), "%d/%d" % [got, jewels.size()], Color("b5fff6"), 20)
+	if got >= jewels.size():
+		finished = true
+		GameManager.add_score(500 + int(time_left) * 15)
+		for i in 7:
+			fx.burst(Vector2(120 + i * 120, 130), Color.from_hsv(i / 7.0, 0.6, 1.0), 14)
+		level_won.emit()
+
+# ---------------------------------------------------------------- dessin
+
+func _tex(n: String) -> Texture2D:
+	return Sprites.tex(ART + n + ".svg")
+
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	draw_rect(Rect2(0, 0, 960, 540), bg)
-	for r in rows:
-		for c in cols:
-			var p := Vector2(ox + c * cell, oy + r * cell)
-			var t: int = tiles[r][c]
-			if t == 1:
-				var shade := 0.2 + 0.1 * sin(c * 0.7 + r * 1.3)
-				draw_rect(Rect2(p + Vector2(2, 2), Vector2(cell - 4, cell - 4)), Color(shade, shade + 0.08, shade + 0.22))
-				draw_rect(Rect2(p + Vector2(2, 2), Vector2(cell - 4, cell - 4)), wall_col, false, 1.0)
-			elif t == 2:
-				draw_rect(Rect2(p + Vector2(2, 2), Vector2(cell - 4, cell - 4)), Color(0.1, 0.25, 0.12))
-				draw_circle(p + Vector2(cell / 2, cell / 2), 12, Color("44ff88"))
-	draw_circle(ball.pos, 14, Color(0, 0, 0, 0.35))
-	draw_circle(ball.pos, 13, player_col)
-	draw_line(ball.pos, ball.pos + Vector2(cos(spin), sin(spin)) * 10, Color(0.2, 0.1, 0.05), 4.0)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 30), "Atteins la case verte / Reach the green tile", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(860, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+	draw_set_transform(fx.offset)
+	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(PW + 20, -20), Vector2(PW + 20, PH + 20), Vector2(-20, PH + 20)]), PackedColorArray([Color("1a0f3d"), Color("2a1450"), Color("4a1f6a"), Color("1f1548")]))
+	for i in 5:
+		var o := Vector2(fposmod(i * 263.0 - cam.x * 0.04, 1300.0) - 170.0, fposmod(i * 171.0 - cam.y * 0.04, 800.0) - 130.0)
+		draw_circle(o, 130.0 + i * 14.0, Color.from_hsv(0.78 + i * 0.035, 0.7, 0.8, 0.07))
+		draw_circle(o + Vector2(40, 20), 80.0, Color.from_hsv(0.8 + i * 0.035, 0.6, 0.9, 0.07))
+	for s in stars:
+		var at := Vector2(fposmod(s.x - cam.x * 0.03 * s.z, PW), fposmod(s.y - cam.y * 0.03 * s.z, PH))
+		draw_circle(at, s.z * (0.8 + 0.3 * sin(time * 2.0 + s.x)), Color(1, 1, 1, 0.75))
+	draw_texture_rect(_tex("planet"), Rect2(640 - cam.x * 0.06, 70 - cam.y * 0.06, 220, 160), false)
+	draw_texture_rect(_tex("moon"), Rect2(110 - cam.x * 0.1, 240 - cam.y * 0.1, 64, 64), false)
+	var things: Array = []
+	for j in jewels:
+		if not j.got:
+			things.append([j.p, j.z, func(at):
+				shadow(at, 13.0)
+				var w := absf(cos(time * 2.2 + j.p.x))
+				draw_circle(at + Vector2(0, -30), 26.0, Color(0.3, 1, 0.9, 0.13 + 0.05 * sin(time * 5.0)))
+				draw_texture_rect(_tex("jewel"), Rect2(at + Vector2(-17 * w - 2, -52 + sin(time * 3.0) * 4.0), Vector2(34 * w + 4, 40)), false)])
+	for q in props:
+		things.append([q.p, height(q.p), func(at):
+			shadow(at, 17.0)
+			draw_texture_rect(_tex(q.k), Rect2(at + Vector2(-26, -70), Vector2(52, 72)), false)])
+	things.append([me.p, me.z, _draw_me])
+	draw_land(things)
+	draw_set_transform(Vector2.ZERO)
+	fx.draw(self, fx.offset)
+	if not finished:
+		_draw_arrow()
+	_draw_hud()
+
+func _draw_me(at: Vector2) -> void:
+	var g := height(me.p)
+	if g > -INF:
+		shadow(scr(me.p, g), 14.0)
+	if inv > 0.0 and int(time * 14.0) % 2 == 0:
+		return
+	var lean: float = clampf((me.v.x - me.v.y) * 0.05, -0.35, 0.35)
+	draw_set_transform(at + fx.offset, lean + sin(spin * 0.7) * 0.05)
+	draw_texture_rect(_tex("gyro%d" % (int(spin * 1.6) % 4)), Rect2(-23, -47, 46, 50), false)
+	draw_set_transform(fx.offset)
+
+## Flèche autour de la toupie vers le joyau le plus proche, s'il est hors de vue.
+func _draw_arrow() -> void:
+	var best: Variant = null
+	for j in jewels:
+		if not j.got and (best == null or j.p.distance_to(me.p) < best.p.distance_to(me.p)):
+			best = j
+	if best == null:
+		return
+	var a := scr(me.p, me.z) + Vector2(0, -20)
+	var d := scr(best.p, best.z) - a
+	if d.length() < 150.0:
+		return
+	var q := a + d.normalized() * (74.0 + sin(time * 6.0) * 5.0)
+	draw_set_transform(q, d.angle())
+	draw_colored_polygon(PackedVector2Array([Vector2(20, 0), Vector2(-10, -15), Vector2(-3, 0), Vector2(-10, 15)]), Color("1a1626"))
+	draw_colored_polygon(PackedVector2Array([Vector2(15, 0), Vector2(-6, -10), Vector2(0, 0), Vector2(-6, 10)]), Color("4af0e0"))
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_hud() -> void:
+	draw_rect(Rect2(0, 0, PW, 40), Color(0.08, 0.04, 0.18, 0.8))
+	draw_texture_rect(_tex("jewel"), Rect2(12, 4, 29, 32), false)
+	UiTheme.text(self, Vector2(48, 29), "%d/%d" % [got, jewels.size()], 18, Color("b5fff6"))
+	UiTheme.text(self, Vector2(330, 28), "ÉNERGIE" if SaveSystem.lang == "fr" else "ENERGY", 14, Color.WHITE, 1)
+	UiTheme.bar(self, Rect2(345, 13, 400, 14), clampf(time_left / full, 0.0, 1.0), Color("ff5a9e") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color.WHITE)
+	UiTheme.text(self, Vector2(PW - 14, 29), "%d s" % int(ceil(time_left)), 18, Color("ffe066"), 1)
+	# plan de l'archipel
+	var o := Vector2(PW - 95, 62)
+	draw_rect(Rect2(PW - 176, 50, 164, 96), Color(0.08, 0.04, 0.18, 0.6))
+	for r in rooms:
+		var at: Vector2 = o + Vector2(r.g.x - r.g.y, r.g.x + r.g.y) * Vector2(22, 12)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(15, 0), at + Vector2(0, 8), at + Vector2(-15, 0)]), Color("7a5fc4"))
+	for j in jewels:
+		if not j.got:
+			var q: Vector2 = j.p / STEP - Vector2(0.3, 0.3)
+			draw_circle(o + Vector2(q.x - q.y, q.x + q.y) * Vector2(22, 12), 4.0, Color("4af0e0"))
+	var m: Vector2 = me.p / STEP - Vector2(0.3, 0.3)
+	draw_circle(o + Vector2(m.x - m.y, m.x + m.y) * Vector2(22, 12), 4.5, Color("ff5a9e") if int(time * 5) % 2 == 0 else Color.WHITE)

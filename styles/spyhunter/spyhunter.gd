@@ -1,142 +1,508 @@
 extends StyleBase
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
-
-var car := {"x": 480.0, "y": 430.0, "hp": 100.0}
-var traffic: Array = []
-var bullets: Array = []
-var pickups: Array = []
-var scroll := 0.0
-var dist := 0.0
-var target_dist := 5000.0
-var spawn_t := 0.0
-var fire_cd := 0.0
-var round_time := 90.0
+const INFO := {
+	"title": "Spy Hunter",
+	"fr": "Flèches : conduire (Haut : accélérer)   Espace : tirer   X : huile",
+	"en": "Arrows: drive (Up: accelerate)   Space: fire   X: oil slick",
+	"goal_fr": "Atteins la base ennemie. Évite les voitures civiles, élimine les espions.",
+	"goal_en": "Reach the enemy base. Spare civilians, take out the spies.",
+}
 
 const PW := 960.0
 const PH := 540.0
-const ROAD_L := 260.0
-const ROAD_R := 700.0
-const SCROLL_SPD := 260.0
+const ART := "res://assets/sprites/spyhunter/"
+const VMAX := 620.0
+const STEP := 520.0
+const HALF := Vector2(17, 33)
+const HP := 6
+## vitesse, points de vie, image, largeur dessinée, points
+const KINDS := {
+	"civ": {"v": 270.0, "hp": 1, "w": 38.0, "pts": -100},
+	"moto": {"v": 330.0, "hp": 1, "w": 24.0, "pts": -100},
+	"switch": {"v": 480.0, "hp": 2, "w": 56.0, "pts": 150},
+	"lord": {"v": 450.0, "hp": 99, "w": 42.0, "pts": 300},
+	"limo": {"v": 420.0, "hp": 5, "w": 40.0, "pts": 250},
+	"truck": {"v": 300.0, "hp": 99, "w": 52.0, "pts": 0},
+}
+
+var rng := RandomNumberGenerator.new()
+var finished := false
+var fx := Fx.new()
+var dist := 0.0
+var goal := 20000.0
+var time_left := 90.0
+var time := 0.0
+var px := 480.0
+var py := 430.0
+var speed := 0.0
+var lat := 0.0
+var hp := HP
+var inv := 0.0
+var spin := 0.0
+var oil := 3
+var fire_cd := 0.0
+var oil_cd := 0.0
+var centers := PackedFloat32Array()
+var halves := PackedFloat32Array()
+var cars: Array = []
+var shots: Array = []
+var oils: Array = []
+var bombs: Array = []
+var craters: Array = []
+var trees: Array = []
+var heli := {}
+var next_car := 700.0
+var next_foe := 1500.0
+var next_truck := 3200.0
+var next_heli := 6500.0
+var no_points := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	rng.seed = data.seed + 2121
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("sh2_time", 90.0)
-	target_dist = data.params.get("sh2_dist", 5000.0)
+	goal = data.params.get("sh2_dist", 5000.0) * 4.6
+	time_left = data.params.get("sh2_time", 90.0)
+	time_left = clampf(time_left, goal / 330.0, goal / 270.0)
+	var c := 480.0
+	for i in int(goal / STEP) + 8:
+		centers.append(c)
+		halves.append(rng.randf_range(150.0, 215.0) if i > 2 else 200.0)
+		if i > 1:
+			c = clampf(c + rng.randf_range(-150, 150), 290.0, 670.0)
+	var y := 0.0
+	while y < goal + 1500.0:
+		y += rng.randf_range(35, 90)
+		var s := -1.0 if rng.randf() < 0.5 else 1.0
+		trees.append({"d": y, "x": s * rng.randf_range(75, 420), "k": rng.randi_range(0, 5), "s": rng.randf_range(0.42, 0.75)})
+
+func center(d: float) -> float:
+	var f := clampf(d / STEP, 0.0, centers.size() - 2.0)
+	return lerpf(centers[int(f)], centers[int(f) + 1], smoothstep(0.0, 1.0, f - int(f)))
+
+func half(d: float) -> float:
+	var f := clampf(d / STEP, 0.0, halves.size() - 2.0)
+	return lerpf(halves[int(f)], halves[int(f) + 1], smoothstep(0.0, 1.0, f - int(f)))
+
+## Position au sol du joueur le long de la route.
+func pd() -> float:
+	return dist
+
+func sy(d: float) -> float:
+	return py - (d - dist)
+
+func car_x(c: Dictionary) -> float:
+	return center(c.d) + c.x
+
+func biome(d: float) -> int:
+	return int(d / 5200.0) % 3
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		queue_redraw()
-		return
-	round_time -= delta
-	scroll += SCROLL_SPD * delta
-	dist += SCROLL_SPD * delta
-	fire_cd = max(0.0, fire_cd - delta)
-	spawn_t -= delta
-	if spawn_t <= 0.0:
-		spawn_t = rng.randf_range(0.4, 0.9)
-		_spawn()
-	if Input.is_action_pressed("ui_left"):
-		car.x = max(ROAD_L + 20, car.x - 300.0 * delta)
-	elif Input.is_action_pressed("ui_right"):
-		car.x = min(ROAD_R - 20, car.x + 300.0 * delta)
-	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
-		fire_cd = 0.25
-		bullets.append({"x": car.x, "y": car.y - 20, "vy": -600.0})
-	_update(delta)
-	if car.hp <= 0 or round_time <= 0.0:
-		_end(false)
-		return
-	if dist >= target_dist:
-		_end(true)
-		return
+	time += delta
+	fx.update(delta)
 	queue_redraw()
+	if finished:
+		speed = move_toward(speed, 0.0, 400.0 * delta)
+		_advance(delta)
+		return
+	time_left -= delta
+	inv = maxf(0.0, inv - delta)
+	fire_cd -= delta
+	oil_cd -= delta
+	no_points = maxf(0.0, no_points - delta)
+	_drive(delta)
+	_advance(delta)
+	_weapons()
+	_spawn()
+	_move_cars(delta)
+	_move_shots(delta)
+	_move_heli(delta)
+	if finished:
+		return
+	if dist >= goal:
+		finished = true
+		GameManager.add_score(500 + int(time_left) * 10)
+		fx.popup(Vector2(PW / 2, 200), "MISSION OK", Color("7dff8a"), 26)
+		level_won.emit()
+	elif time_left <= 0.0:
+		_lose()
+
+func _lose() -> void:
+	finished = true
+	fx.boom(Vector2(px, py), 2.0)
+	fx.shake(14.0)
+	level_lost.emit()
+
+func _drive(delta: float) -> void:
+	if spin > 0.0:
+		spin -= delta
+		speed = move_toward(speed, 120.0, 500.0 * delta)
+		return
+	if Input.is_action_pressed("ui_up"):
+		speed += (260.0 if speed < 400.0 else 150.0) * delta
+	elif Input.is_action_pressed("ui_down"):
+		speed -= 520.0 * delta
+	else:
+		speed -= 70.0 * delta
+	var off := absf(px - center(dist)) - half(dist)
+	if off > -8.0 and speed > 200.0:
+		speed -= 520.0 * delta
+		fx.puff(Vector2(px, py + 30), Color("d8b070", 0.6), 1)
+	speed = clampf(speed, 0.0, VMAX)
+	var dir := Input.get_axis("ui_left", "ui_right")
+	lat = move_toward(lat, dir * 340.0 * clampf(speed / 200.0, 0.0, 1.0), 2200.0 * delta)
+	px = clampf(px + lat * delta, 20.0, PW - 20.0)
+	py = move_toward(py, 455.0 - speed / VMAX * 95.0, 80.0 * delta)
+	if off > 46.0:
+		hurt(Vector2(px, py))
+		px = center(dist)
+		lat = 0.0
+
+func _advance(delta: float) -> void:
+	dist += speed * delta
+
+func hurt(at: Vector2) -> void:
+	if inv > 0.0:
+		return
+	hp -= 1
+	inv = 2.0
+	spin = 0.45
+	fx.boom(at)
+	fx.shake(9.0)
+	if hp <= 0:
+		_lose()
+
+func _weapons() -> void:
+	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
+		fire_cd = 0.13
+		for s in [-9.0, 9.0]:
+			shots.append({"p": Vector2(px + s, py - 36), "v": -900.0})
+	if Input.is_action_just_pressed("btn_b") and oil > 0 and oil_cd <= 0.0:
+		oil -= 1
+		oil_cd = 0.5
+		oils.append({"d": dist - 62.0, "x": px, "t": 0.0})
 
 func _spawn() -> void:
-	var r := rng.randf()
-	if r < 0.6:
-		traffic.append({"x": rng.randf_range(ROAD_L + 20, ROAD_R - 20), "y": -40, "vy": rng.randf_range(60, 140), "hostile": rng.randf() < 0.4, "fire_cd": 1.5})
-	else:
-		pickups.append({"x": rng.randf_range(ROAD_L + 20, ROAD_R - 20), "y": -40, "vy": 200.0, "type": "oil" if rng.randf() < 0.5 else "wrench"})
+	if dist > goal - 1200.0:
+		return
+	if dist > next_car:
+		next_car = dist + rng.randf_range(230, 420)
+		var h := half(dist + 520.0) - 28.0
+		var kind := "moto" if rng.randf() < 0.2 else "civ"
+		_add(kind, dist + 520.0, rng.randf_range(-h, h))
+	if dist > next_foe:
+		next_foe = dist + rng.randf_range(1300, 2100) - minf(500.0, dist * 0.03)
+		var k: String = ["switch", "lord", "limo"][rng.randi_range(0, 2)]
+		if foes() < 2:
+			_add(k, dist + 560.0 if k == "limo" else dist - 200.0, rng.randf_range(-90, 90))
+	if dist > next_truck:
+		next_truck = dist + rng.randf_range(4500, 6000)
+		_add("truck", dist + 600.0, rng.randf_range(-60, 60))
+	if dist > next_heli and heli.is_empty():
+		next_heli = dist + rng.randf_range(5500, 7500)
+		heli = {"p": Vector2(480, -90), "t": 9.0, "cd": 1.5}
 
-func _update(delta: float) -> void:
-	for t in traffic:
-		t.y += (SCROLL_SPD + t.vy) * delta
-		if t.hostile:
-			t.fire_cd -= delta
-			if t.fire_cd <= 0.0 and t.y > 0 and t.y < PH - 100:
-				t.fire_cd = 1.6
-				traffic.append({"x": t.x, "y": t.y + 14, "vy": -320.0, "hostile": false, "bullet": true})
-			if t.y > 0 and t.y < PH and abs(t.x - car.x) < 30 and abs(t.y - car.y) < 34:
-				car.hp -= 25.0
-				t.remove = true
-		if t.y > PH + 40:
-			t.remove = true
-	for b in bullets:
-		b.y += b.vy * delta
-		if b.y < -20:
-			b.remove = true
+func foes() -> int:
+	return cars.filter(func(c): return c.k in ["switch", "lord", "limo"]).size()
+
+func _add(kind: String, d: float, x: float) -> void:
+	var k: Dictionary = KINDS[kind]
+	cars.append({"k": kind, "d": d, "x": x, "vx": 0.0, "v": k.v * rng.randf_range(0.92, 1.08), "hp": k.hp, "img": rng.randi_range(0, 3), "t": rng.randf(), "cd": 1.0, "dead": false, "used": false, "stun": 0.0, "side": -1.0 if rng.randf() < 0.5 else 1.0})
+
+func _move_cars(delta: float) -> void:
+	for c in cars:
+		c.t += delta
+		c.cd -= delta
+		c.vx = move_toward(c.vx, 0.0, 420.0 * delta)
+		var me := car_x(c)
+		var at := Vector2(me, sy(c.d))
+		match c.k:
+			"switch", "lord":
+				# rattrape, cogne par le côté, passe devant un moment, puis abandonne
+				var ahead: bool = fmod(c.t, 7.0) > 4.2
+				var gap: float = dist - c.d + (210.0 if ahead else 0.0)
+				if c.t > 16.0:
+					gap = -400.0
+				c.v = clampf(speed + clampf(gap * 2.2, -240, 260), 60.0, VMAX * 1.15)
+				if c.t > 16.0:
+					c.v = speed * 0.6
+				var side: float = c.side
+				var to := px + side * 100.0
+				if ahead:
+					to = px
+				elif absf(gap) < 60.0 and fmod(c.t, 2.1) > 1.3:
+					to = px + side * 20.0
+				c.stun = maxf(0.0, c.stun - delta)
+				if c.stun <= 0.0:
+					c.x += clampf(to - me, -150.0 * delta, 150.0 * delta)
+			"limo":
+				c.v = clampf(speed + clampf((dist + 300.0 - c.d) * 2.0, -200, 200), 60.0, VMAX * 1.1)
+				c.x += clampf(px - me, -85.0 * delta, 85.0 * delta)
+				if c.cd <= 0.0 and at.y > 20.0 and at.y < py - 120.0:
+					c.cd = 1.35
+					shots.append({"p": at + Vector2(0, 58), "v": 330.0})
+		c.x += c.vx * delta
+		c.d += c.v * delta
+		at = Vector2(car_x(c), sy(c.d))
+		var h := half(c.d)
+		if c.k in ["civ", "moto", "truck"]:
+			c.x = clampf(c.x, -h + 24.0, h - 24.0) if absf(c.vx) < 60.0 else c.x
+		elif c.k == "limo" or absf(c.vx) < 60.0:
+			c.x = clampf(c.x, -h + 20.0, h - 20.0)
+		if absf(c.x) > h + 6.0 and at.y > -60.0:
+			_kill(c, at)
 			continue
-		if b.get("bullet", false):
-			if abs(b.x - car.x) < 22 and abs(b.y - car.y) < 26:
-				car.hp -= 8.0
-				b.remove = true
-			continue
-		for t in traffic:
-			if not t.get("remove", false) and abs(b.x - t.x) < 24 and abs(b.y - t.y) < 24:
-				t.remove = true
-				b.remove = true
-				GameManager.add_score(100)
+		for o in oils:
+			if c.k != "truck" and absf(o.x - at.x) < 34.0 and absf(o.d - c.d) < 34.0:
+				_kill(c, at)
 				break
-	for p in pickups:
-		p.y += (SCROLL_SPD + p.vy) * delta
-		if p.y > PH + 40:
-			p.remove = true
-		if abs(p.x - car.x) < 26 and abs(p.y - car.y) < 26:
-			if p.type == "wrench":
-				car.hp = min(100.0, car.hp + 25.0)
-			else:
-				car.hp = min(100.0, car.hp + 0.0)
-				GameManager.add_score(50)
-			p.remove = true
-	traffic = traffic.filter(func(t): return not t.get("remove", false))
-	bullets = bullets.filter(func(b): return not b.get("remove", false))
-	pickups = pickups.filter(func(p): return not p.get("remove", false))
+		if c.dead:
+			continue
+		_touch_player(c, at)
+		if finished:
+			return
+	_cars_apart()
+	cars = cars.filter(func(c): return not c.dead and c.d > dist - 420.0 and c.d < dist + 900.0)
 
-func _end(victory: bool) -> void:
-	finished = true
-	if victory:
-		GameManager.add_score(500 + int(round_time) * 10)
-		level_won.emit()
+func _cars_apart() -> void:
+	for i in cars.size():
+		for j in range(i + 1, cars.size()):
+			var a: Dictionary = cars[i]
+			var b: Dictionary = cars[j]
+			if absf(a.d - b.d) < 74.0 and absf(car_x(a) - car_x(b)) < 40.0:
+				var back: Dictionary = a if a.d < b.d else b
+				var front: Dictionary = b if a.d < b.d else a
+				back.v = minf(back.v, front.v * 0.96)
+				back.d -= 1.5
+				var s := signf(car_x(a) - car_x(b))
+				a.x += s
+				b.x -= s
+
+func _touch_player(c: Dictionary, at: Vector2) -> void:
+	var dx := px - at.x
+	var hl := 58.0 if c.k == "truck" else 46.0 if c.k == "limo" else HALF.y
+	var hw := 14.0 if c.k == "moto" else 23.0 if c.k == "truck" else 18.0
+	if absf(dx) > HALF.x + hw or absf(py - at.y) > HALF.y + hl:
+		return
+	if c.k == "truck":
+		if not c.used and py > at.y:
+			c.used = true
+			c.v = 700.0
+			oil = mini(oil + 3, 6)
+			hp = mini(hp + 1, HP)
+			GameManager.add_score(50)
+			fx.popup(at + Vector2(0, -60), "+3 X  +1 PV" if SaveSystem.lang == "fr" else "+3 X  +1 HP", Color("7dff8a"), 16)
+			fx.ring(at, Color("7dff8a"), 80.0)
+		return
+	# choc de côté : les deux s'écartent, celui qui sort de la route est détruit
+	var s := signf(dx) if dx != 0.0 else 1.0
+	if absf(dx) > 14.0:
+		# foncer sur l'adversaire l'envoie bien plus loin
+		var ram := lat * -s
+		c.vx = -s * (120.0 + maxf(0.0, ram) * 1.1)
+		lat = s * 150.0
+		px += s * 4.0
+		fx.burst(Vector2((px + at.x) / 2, (py + at.y) / 2), Color("ffe28a"), 8, 160.0, 3.0)
+		if c.k == "switch" and inv <= 0.0 and c.stun <= 0.0 and ram < 60.0:
+			hurt(Vector2(px, py))
+		c.stun = 1.2
+	elif py > at.y:
+		var hard: bool = speed - c.v > 230.0
+		speed = c.v * 0.65
+		c.d += 14.0
+		fx.burst(at + Vector2(0, 34), Color("ffe28a"), 8, 160.0, 3.0)
+		if hard:
+			hurt(Vector2(px, py))
 	else:
-		level_lost.emit()
+		c.d -= 10.0
+		c.v *= 0.8
+
+func _kill(c: Dictionary, at: Vector2) -> void:
+	c.dead = true
+	fx.boom(at, 1.1)
+	fx.shake(4.0)
+	craters.append({"d": c.d, "x": at.x, "s": 0.6})
+	var pts: int = KINDS[c.k].pts
+	if pts > 0 and no_points <= 0.0:
+		GameManager.add_score(pts)
+		fx.popup(at, "+%d" % pts)
+	elif pts < 0:
+		no_points = 4.0
+		fx.popup(at, "CIVIL ! 0 PT" if SaveSystem.lang == "fr" else "CIVILIAN! 0 PT", Color("ff6b6b"))
+
+func _move_shots(delta: float) -> void:
+	for s in shots:
+		s.p.y += s.v * delta
+		if s.v > 0.0:
+			if absf(s.p.x - px) < HALF.x + 3.0 and absf(s.p.y - py) < HALF.y:
+				s.v = 0.0
+				hurt(s.p)
+				if finished:
+					return
+			continue
+		for c in cars:
+			if c.dead or c.k == "truck":
+				continue
+			var at := Vector2(car_x(c), sy(c.d))
+			if absf(s.p.x - at.x) < 24.0 and absf(s.p.y - at.y) < (52.0 if c.k == "limo" else 36.0):
+				s.v = 0.0
+				if c.k == "lord":
+					fx.burst(s.p, Color("d8d8f0"), 4, 120.0, 2.5)
+				else:
+					c.hp -= 0.5
+					fx.burst(s.p, Color("ffd060"), 3, 120.0, 3.0)
+					if c.hp <= 0.0:
+						_kill(c, at)
+				break
+	shots = shots.filter(func(s): return s.v != 0.0 and s.p.y > -20.0 and s.p.y < PH + 20.0)
+	oils = oils.filter(func(o): return o.d > dist - 500.0)
+	craters = craters.filter(func(o): return o.d > dist - 500.0)
+
+func _move_heli(delta: float) -> void:
+	if not heli.is_empty():
+		heli.t -= delta
+		heli.cd -= delta
+		var want := Vector2(px, 105.0) if heli.t > 0.0 else Vector2(heli.p.x, -160.0)
+		heli.p = Vector2(move_toward(heli.p.x, want.x, 150.0 * delta), move_toward(heli.p.y, want.y, 170.0 * delta))
+		if heli.cd <= 0.0 and heli.t > 0.0 and heli.p.y > 60.0:
+			heli.cd = 1.5
+			# la cible au sol est visible avant l'impact
+			bombs.append({"p": heli.p, "x": px, "t": 0.0})
+		if heli.t <= 0.0 and heli.p.y < -120.0:
+			heli = {}
+	for b in bombs:
+		b.t += delta
+		if b.t >= 1.0:
+			var at := Vector2(b.x, py)
+			fx.boom(at, 1.3)
+			fx.shake(6.0)
+			craters.append({"d": dist, "x": b.x, "s": 1.0})
+			if absf(px - b.x) < 42.0:
+				hurt(Vector2(px, py))
+				if finished:
+					return
+	bombs = bombs.filter(func(b): return b.t < 1.0)
+
+# --- dessin ---
+
+func _tex(n: String) -> Texture2D:
+	return Sprites.tex(ART + n)
+
+func _put(n: String, at: Vector2, w: float, rot := 0.0, mod := Color.WHITE) -> void:
+	var t := _tex(n)
+	draw_set_transform(at + fx.offset, rot)
+	var h := w * t.get_height() / t.get_width()
+	draw_texture_rect(t, Rect2(-w / 2, -h / 2, w, h), false, mod)
+	draw_set_transform(fx.offset)
 
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	draw_rect(Rect2(0, 0, PW, PH), Color(0.2, 0.3, 0.18))
-	draw_rect(Rect2(ROAD_L, 0, ROAD_R - ROAD_L, PH), Color(0.25, 0.25, 0.28))
-	for i in 12:
-		var ly := fposmod(i * 90.0 + scroll, PH)
-		draw_line(Vector2(ROAD_L, ly), Vector2(ROAD_L, min(ly + 40, PH)), pellet_col, 4.0)
-		draw_line(Vector2(ROAD_R, ly), Vector2(ROAD_R, min(ly + 40, PH)), pellet_col, 4.0)
-		draw_line(Vector2((ROAD_L + ROAD_R) / 2, ly), Vector2((ROAD_L + ROAD_R) / 2, min(ly + 50, PH)), Color(1, 1, 0.6, 0.7), 4.0)
-	for t in traffic:
-		var col := Color("aa3333") if t.hostile else (Color("8888aa") if t.get("bullet", false) else Color("5577cc"))
-		draw_rect(Rect2(t.x - 16, t.y - 12, 32, 24), col)
-	for p in pickups:
-		draw_circle(Vector2(p.x, p.y), 10, Color("44ddff") if p.type == "oil" else Color("ffee66"))
-	for b in bullets:
-		draw_circle(Vector2(b.x, b.y), 4, Color("ffee66") if not b.get("bullet", false) else Color("ff6666"))
-	draw_rect(Rect2(car.x - 18, car.y - 14, 36, 28), player_col)
-	draw_rect(Rect2(car.x - 14, car.y - 8, 28, 10), Color(0.2, 0.2, 0.3))
-	draw_rect(Rect2(20, 20, 200, 12), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(20, 20, 200 * clamp(car.hp / 100.0, 0, 1), 12), player_col)
-	draw_rect(Rect2(20, 40, 200 * clamp(dist / target_dist, 0, 1), 8), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(20, 40, 200 * clamp(dist / target_dist, 0, 1), 8), Color("44ddff"))
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 100, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+	draw_set_transform(fx.offset)
+	_draw_ground()
+	for o in oils:
+		_put("oil.png", Vector2(o.x, sy(o.d)), 74, o.x)
+	for c in craters:
+		_put("crater.svg", Vector2(c.x, sy(c.d)), 80.0 * c.s)
+	for c in cars:
+		_draw_car(c)
+	for s in shots:
+		var col := Color("ffe95a") if s.v < 0.0 else Color("ff7a5a")
+		draw_line(s.p, s.p + Vector2(0, 14), Color(col, 0.4), 8.0)
+		draw_line(s.p, s.p + Vector2(0, 12), col, 4.0)
+	if hp > 0 and (inv <= 0.0 or int(time * 14) % 2 == 0):
+		draw_circle(Vector2(px + 6, py + 8), 28, Color(0, 0, 0, 0.18))
+		_put("player.svg", Vector2(px, py), 42, spin * 14.0 if spin > 0.0 else lat * 0.0006)
+		if fire_cd > 0.08:
+			for s in [-9.0, 9.0]:
+				draw_circle(Vector2(px + s, py - 40), 7, Color("fff2a0"))
+	for t in trees:
+		var y := sy(t.d)
+		if y < -80.0 or y > PH + 80.0 or biome(t.d) == 2:
+			continue
+		var x: float = center(t.d) + t.x + signf(t.x) * half(t.d)
+		if biome(t.d) == 0 or t.k > 3:
+			_put("tree_large.png" if t.k % 2 == 0 else "tree_small.png", Vector2(x + 8, y + 10), 170.0 * t.s, t.d, Color(0, 0, 0, 0.18))
+			_put("tree_large.png" if t.k % 2 == 0 else "tree_small.png", Vector2(x, y), 170.0 * t.s, t.d)
+		else:
+			_put("rock1.png" if t.k % 2 == 0 else "rock2.png", Vector2(x, y), 80.0 * t.s, t.d, Color("e8c9a0"))
+	for b in bombs:
+		var r: float = 48.0 * (1.2 - b.t * 0.4)
+		draw_arc(Vector2(b.x, py), r, 0, TAU, 32, Color("ff4040") if int(b.t * 12) % 2 == 0 else Color.WHITE, 4.0, true)
+		_put("bomb.svg", Vector2(lerpf(b.p.x, b.x, b.t), lerpf(b.p.y, py, b.t * b.t)), 34.0 - b.t * 14.0)
+	if not heli.is_empty():
+		_put("heli.svg", heli.p + Vector2(40, 60), 76, PI, Color(0, 0, 0, 0.22))
+		_put("heli.svg", heli.p, 76, PI)
+		_put("rotor.svg", heli.p + Vector2(0, -8), 150, time * 25.0)
+	draw_set_transform(Vector2.ZERO)
+	fx.draw(self)
+	_draw_hud()
+
+func _draw_car(c: Dictionary) -> void:
+	var at := Vector2(car_x(c), sy(c.d))
+	if at.y < -120.0 or at.y > PH + 120.0:
+		return
+	var w: float = KINDS[c.k].w
+	var img: String = {"civ": ["car_blue_3.png", "car_green_1.png", "car_red_5.png", "car_yellow_4.png"][c.img], "moto": "motorcycle_green.png"}.get(c.k, c.k + ".svg")
+	draw_circle(at + Vector2(5, 7), w * 0.55, Color(0, 0, 0, 0.18))
+	_put(img, at, w, c.vx * 0.0008)
+	if c.k == "switch" and c.stun <= 0.0 and fmod(c.t, 7.0) < 4.2 and fmod(c.t, 2.1) > 0.9 and absf(c.d - dist) < 90.0 and int(time * 10) % 2 == 0:
+		UiTheme.text(self, at + Vector2(0, -44), "!", 22, Color("ff5050"), 0)
+	if c.k == "truck" and not c.used:
+		UiTheme.text(self, at + Vector2(0, 82), "+X", 14, Color("7dff8a"), 0)
+
+func _draw_ground() -> void:
+	var scroll := fposmod(dist, 128.0)
+	var row := int(floorf(dist / 128.0))
+	for j in range(-2, 6):
+		var y := py + scroll - j * 128.0
+		for i in 8:
+			var b := biome((row + j + 0.5) * 128.0)
+			if b == 2:
+				draw_rect(Rect2(i * 128, y - 128, 128, 129), Color("3f9fd8"))
+				for k in 3:
+					var wx := i * 128.0 + fposmod(k * 47.0 + sin(time * 1.5 + k + i) * 12.0, 100.0)
+					draw_arc(Vector2(wx + 14, y - 30 - k * 38), 12, PI * 1.15, PI * 1.85, 8, Color("9fdcf5"), 3.0)
+			else:
+				draw_texture_rect(_tex("grass.png" if b == 0 else "sand.png"), Rect2(i * 128, y - 128, 128, 129), false)
+			# lisière arrondie entre deux paysages
+			if b != biome((row + j - 0.5) * 128.0):
+				for k in 3:
+					draw_circle(Vector2(i * 128 + 21 + k * 43, y + 4), 30, [Color("27ae60"), Color("ead9b4"), Color("3f9fd8")][b])
+	var d := dist - (PH - py) - 40.0
+	while sy(d) > -20.0:
+		var e := d + 20.0
+		var a := Vector2(center(d), sy(d))
+		var b := Vector2(center(e), sy(e))
+		var ha := half(d)
+		var hb := half(e)
+		var water := biome(d) == 2
+		_band(a, ha + 26, b, hb + 26, Color("b9a383") if not water else Color("8d93a5"))
+		_band(a, ha + 8, b, hb + 8, Color("fafafa") if int(floorf(d / 20.0)) % 4 < 2 else Color("e8691a"))
+		_band(a, ha, b, hb, Color("6a7484"))
+		_band(a, ha - 14, b, hb - 14, Color("737e8f"))
+		if int(floorf(d / 20.0)) % 5 < 2:
+			for k in [-0.333, 0.333]:
+				_band(a + Vector2(k * ha, 0), 3, b + Vector2(k * hb, 0), 3, Color("e9eef5"))
+		d = e
+	var gy := sy(goal)
+	if gy > -60.0:
+		var h := half(goal)
+		for i in 24:
+			for j in 2:
+				draw_rect(Rect2(center(goal) - h + i * h / 12.0, gy - j * 18, h / 12.0, 18), Color.WHITE if (i + j) % 2 == 0 else Color("1a1626"))
+
+func _band(a: Vector2, wa: float, b: Vector2, wb: float, col: Color) -> void:
+	var cols := PackedColorArray([col, col, col, col])
+	draw_primitive(PackedVector2Array([a + Vector2(-wa, 1), a + Vector2(wa, 1), b + Vector2(wb, 0), b + Vector2(-wb, 0)]), cols, PackedVector2Array())
+
+func _draw_hud() -> void:
+	var fr := SaveSystem.lang == "fr"
+	draw_rect(Rect2(0, 0, PW, 44), Color(0.04, 0.04, 0.1, 0.6))
+	for i in HP:
+		draw_texture_rect(_tex("heart.svg"), Rect2(12 + i * 30, 9, 28, 26), false, Color.WHITE if i < hp else Color(0.1, 0.1, 0.15, 0.7))
+	UiTheme.text(self, Vector2(200, 31), ("HUILE X:%d" if fr else "OIL X:%d") % oil, 16, Color("9fdcff"))
+	UiTheme.bar(self, Rect2(370, 16, 260, 14), dist / goal, Color("ffd52e"))
+	UiTheme.text(self, Vector2(790, 31), "%d km/h" % int(speed * 0.45), 16, Color.WHITE, 1)
+	UiTheme.text(self, Vector2(PW - 14, 31), "%d s" % int(ceil(maxf(0.0, time_left))), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5050"), 1)
+	if time < 3.0 and speed < 60.0:
+		UiTheme.text(self, Vector2(PW / 2, 200), "GO !", 30, Color("7dff8a"), 0)
