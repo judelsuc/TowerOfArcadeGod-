@@ -26,6 +26,9 @@ func tick(_f: int) -> void:
 	var ready: bool = g.level >= 4 or g.time_left < 80.0
 	var field: Dictionary = g.flow
 	for i in g.items:
+		if i.pos.distance_to(g.pos) < 60.0 and g.sight(g.pos, i.pos):
+			steer(g.pos.direction_to(i.pos))
+			return
 		var d: int = field.get(g.cell_at(i.pos), 900)
 		if d < 8 and d < best:
 			best = d

@@ -152,7 +152,7 @@ func _swing() -> void:
 
 func _in_reach(p: Vector2, reach: float) -> bool:
 	var d := p - pos
-	return d.length() < 26.0 or (d.length() < reach and absf(face.angle_to(d)) < 1.15 and sight(pos, p))
+	return d.length() < 42.0 or (d.length() < reach and absf(face.angle_to(d)) < 1.15 and sight(pos, p))
 
 func _hit(m: Dictionary, n: float) -> void:
 	m.hp -= n
@@ -356,7 +356,7 @@ func _draw() -> void:
 		var hop := absf(sin(anim_t * 11.0)) * 4.0 if walking else 0.0
 		var p := pos - Vector2(0, hop)
 		Kit.glow(self, pos + Vector2(0, 19), 24, Color(0, 0, 0, 0.7))
-		var layers: Array = [Vector2i(0, 0), Vector2i(16, 0) if armor == 0.0 else Vector2i(10, 4), Vector2i(20, 3) if armor < 0.3 else Vector2i(27, 0)]
+		var layers: Array = [Vector2i(0, 0), Vector2i(16, 0) if armor == 0.0 else Vector2i(10, 4), Vector2i(27, 0) if armor < 0.3 else Vector2i(27, 1)]
 		if armor > 0.0:
 			layers.append(Vector2i(37, 0))
 		Kit.figure(self, DIR + "chars.png", layers, p, 48.0, left, Color(3, 1.4, 1.4) if hurt_t > 0.0 else Color.WHITE)
