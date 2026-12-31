@@ -260,6 +260,7 @@ func _step(l: Dictionary) -> void:
 				if not hit and solid(l.x, l.y + 1):
 					l.st = "walk"  # acier
 				elif hit and ticks % 6 == 0:
+					Sfx.play("chop", 1.2, -6.0)
 					fx.burst(at(l) + Vector2(0, 4), Color.from_hsv(hue, 0.55, 0.6), 4, 110.0, 3.0)
 		"bash":
 			_bash(l)
@@ -275,6 +276,7 @@ func _step(l: Dictionary) -> void:
 		lems.erase(l)
 		saved += 1
 		GameManager.add_score(10)
+		Sfx.play("ok")
 		fx.burst(px(door) - Vector2(0, 20), Color("ffe66b"), 14)
 		fx.popup(px(door) - Vector2(0, 70), "%d/%d" % [saved, quota], Color("8ff05a"))
 
@@ -303,6 +305,7 @@ func _bash(l: Dictionary) -> void:
 		for y in range(0, TALL + 1):
 			hit = _cut(l.x + l.dir * x, l.y - y) or hit
 	if hit and l.n % 6 == 0:
+		Sfx.play("chop", 1.2, -6.0)
 		fx.burst(at(l) + Vector2(l.dir * 14, -14), Color.from_hsv(hue, 0.55, 0.6), 4, 120.0, 3.0)
 	if not solid(l.x + l.dir, l.y):
 		l.x += l.dir
@@ -338,8 +341,10 @@ func _die(l: Dictionary, water: bool) -> void:
 	lems.erase(l)
 	dead += 1
 	if water:
+		Sfx.play("splash")
 		fx.burst(at(l), Color("9fe0ff"), 16, 180.0)
 	else:
+		Sfx.play("vanish")
 		fx.burst(at(l), Color("3fd05a"), 12)
 		fx.burst(at(l), Color("4a63f0"), 12)
 	fx.popup(at(l) - Vector2(0, 20), "Oh non !" if SaveSystem.lang == "fr" else "Oh no!", Color("ff8a8a"))
@@ -381,9 +386,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var l: Variant = pick(p, job)
 	if l == null:
+		Sfx.play("error")
 		fx.ring(p, Color(1, 1, 1, 0.5), 16.0)
 		return
 	stock[job] -= 1
+	Sfx.play("click")
 	fx.ring(at(l), Color("ffe66b"), 26.0)
 	l.want = ""
 	match job:

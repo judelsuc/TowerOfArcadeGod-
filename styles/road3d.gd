@@ -105,6 +105,7 @@ func rel() -> float:
 
 ## Avance d'une image. Renvoie vrai si la voiture vient de percuter quelque chose.
 func drive(delta: float, dir: float, gas: bool, brake: bool, grip := 1.0) -> bool:
+	Sfx.engine(speed / VMAX)
 	if crash_t > 0.0:
 		crash_t -= delta
 		speed = move_toward(speed, 0.0, VMAX * delta)

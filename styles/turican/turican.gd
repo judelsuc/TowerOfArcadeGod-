@@ -163,6 +163,7 @@ func _weapons(delta: float) -> void:
 		strike(man, "punch", 0.15)
 		for a in ([-0.2, 0.0, 0.2] if spread else [0.0]):
 			bullets.append({"pos": feet + Vector2(face * 24, -34), "vel": Vector2(face * 680, 0).rotated(a), "dead": false})
+			Sfx.play("gun", 1.2)
 	for b in bullets:
 		b.pos += b.vel * delta
 		if absf(b.pos.x - feet.x) > 640:
@@ -209,6 +210,7 @@ func _hit_foe(e: Dictionary, n: int) -> void:
 		fx.shake(3.0)
 
 func _shoot_at(from: Vector2, speed: float, a := 0.0) -> void:
+	Sfx.play("zap")
 	ebullets.append({"pos": from, "vel": (feet + Vector2(0, -26) - from).normalized().rotated(a) * speed, "dead": false})
 
 func _update_foes(delta: float) -> void:
@@ -229,6 +231,7 @@ func _update_foes(delta: float) -> void:
 				e.face = int(signf(dx))
 				if e.cd <= 0.0 and absf(dx) < 430:
 					e.cd = rng.randf_range(1.8, 2.6)
+					Sfx.play("zap")
 					ebullets.append({"pos": e.pos + Vector2(e.face * 24, -32), "vel": Vector2(e.face * 250, 0), "dead": false})
 			"turret":
 				if e.cd <= 0.0 and absf(dx) < 480:
@@ -283,6 +286,7 @@ func _items(delta: float) -> void:
 			g.on = false
 			GameManager.add_score(5)
 			energy = minf(1.0, energy + 0.1)
+			Sfx.play("glass")
 			fx.burst(g.pos, Color("7fe8ff"), 8, 140.0, 3.0)
 	for p in pods:
 		if p.on and p.open:
@@ -297,6 +301,7 @@ func _items(delta: float) -> void:
 				hp = mini(hp + 1, hp_max)
 				energy = 1.0
 				fx.popup(p.pos, loc("TIR TRIPLE", "SPREAD SHOT"))
+				Sfx.play("power")
 				fx.ring(p.pos, Color("7fe8ff"), 50.0)
 
 func paint() -> void:

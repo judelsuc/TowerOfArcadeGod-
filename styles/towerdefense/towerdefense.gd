@@ -213,6 +213,7 @@ func _aim(t: Dictionary, delta: float) -> void:
 	t.cd = TOWERS[t.type].rate
 	t.kick = 1.0
 	var dir := Vector2.from_angle(t.angle)
+	Sfx.play("gun", 1.3)
 	shots.append({"pos": from + dir * 30, "target": best, "last": best.pos, "dmg": TOWERS[t.type].dmg * pow(1.75, t.level - 1), "type": t.type})
 	fx.burst(from + dir * 32, Color(TOWERS[t.type].color), 3, 90, 3, 0.0)
 
@@ -253,6 +254,7 @@ func _damage(e: Dictionary, dmg: float) -> void:
 			fx.boom(e.pos, 1.4)
 			fx.shake(5)
 		else:
+			Sfx.play("vanish", 1.2, -5.0)
 			fx.burst(e.pos, Color("c98f5a"), 9, 170, 4)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -269,6 +271,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _press_panel(p: Vector2) -> void:
 	for i in 3:
 		if tool_rect(i).has_point(p):
+			Sfx.play("click")
 			tool = i
 			chosen = -1
 	if upgrade_rect().has_point(p):
@@ -293,10 +296,12 @@ func _press_map(c: Vector2i) -> void:
 		return
 	money -= TOWERS[tool].cost
 	towers.append({"cell": c, "type": tool, "level": 1, "cd": 0.0, "angle": -PI / 2, "kick": 0.0})
+	Sfx.play("card_place", 0.7)
 	fx.puff(cell_center(c) + Vector2(0, 20), Color(0.8, 0.7, 0.5, 0.7), 10)
 	fx.ring(cell_center(c), Color(TOWERS[tool].color), 44)
 
 func _too_dear(p: Vector2) -> void:
+	Sfx.play("error")
 	fx.popup(p, "TROP CHER" if SaveSystem.lang == "fr" else "TOO EXPENSIVE", Color("ff7a6a"), 16)
 
 func _upgrade() -> void:
@@ -308,6 +313,7 @@ func _upgrade() -> void:
 		return
 	money -= upgrade_cost(t)
 	t.level += 1
+	Sfx.play("power")
 	fx.ring(cell_center(t.cell), Color("ffe27a"), 60)
 	fx.popup(cell_center(t.cell) + Vector2(0, -20), "NIVEAU %d" % t.level if SaveSystem.lang == "fr" else "LEVEL %d" % t.level, Color("ffe27a"), 18)
 

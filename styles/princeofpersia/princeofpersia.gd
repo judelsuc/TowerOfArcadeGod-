@@ -118,6 +118,7 @@ func tick(delta: float) -> void:
 	if finished:
 		return
 	if Input.is_action_just_pressed("ui_accept") and atk_cd <= 0.0 and not parry:
+		Sfx.play("swish")
 		_attack()
 	man.facing = face
 	if parry:
@@ -146,6 +147,7 @@ func _attack() -> void:
 			e.hp -= 1
 			e.flash = 0.2
 			GameManager.add_score(20)
+			Sfx.play("slice")
 			fx.burst(e.pos + Vector2(0, -36), Color("ff5555"), 12)
 			if e.hp <= 0:
 				e.t = 0.0
@@ -156,6 +158,7 @@ func _attack() -> void:
 				e.t = 0.3
 
 func _clash(e: Dictionary) -> void:
+	Sfx.play("metal")
 	fx.burst((feet + e.pos) / 2 + Vector2(0, -36), Color("ffee88"), 10, 260.0, 3.0)
 
 func _update_guards(delta: float) -> void:
@@ -214,6 +217,7 @@ func _update_traps(delta: float) -> void:
 			t.t -= delta
 			if t.t < 0.0:
 				t.vy = 1.0
+				Sfx.play("metal", 0.7)
 				fx.puff(t.rect.get_center(), Color(0.8, 0.6, 0.4, 0.6), 6)
 		elif on_ground and absf(feet.y - t.rect.position.y) < 2 and feet.x + hw > t.rect.position.x and feet.x - hw < t.rect.end.x:
 			t.t = 0.55

@@ -7,16 +7,23 @@ extends RefCounted
 ##   fx.boom(pos)                         explosion    fx.puff(pos)            poussière
 ##   dans _process : fx.update(delta)     dans _draw, en dernier : fx.draw(self)
 ##   secousse : décaler le dessin du décor de fx.offset
-## Purement visuel : son hasard est à part et ne change rien au jeu.
+## Les explosions, gains « +… », secousses et éclats font aussi leur bruit (voir Sfx.auto).
+## Aucun effet sur le jeu : son hasard est à part.
 
 var offset := Vector2.ZERO
+var mute := false     # pour les jeux qui font leur propre musique
 var _parts: Array = []
 var _texts: Array = []
 var _rings: Array = []
 var _shake := 0.0
+var _boom := 0.0      # demandes de son de cette image
+var _gain := false
+var _jolt := 0.0
+var _pop := false
 var _rng := RandomNumberGenerator.new()
 
 func burst(pos: Vector2, color: Color, n := 14, speed := 220.0, size := 4.0, gravity := 420.0) -> void:
+	_pop = _pop or n >= 8
 	for i in n:
 		_parts.append({"p": pos, "v": Vector2.from_angle(_rng.randf() * TAU) * speed * _rng.randf_range(0.3, 1.0), "g": gravity,
 			"c": color.lightened(_rng.randf() * 0.4), "s": size * _rng.randf_range(0.6, 1.3), "t": 0.0, "d": _rng.randf_range(0.3, 0.7), "grow": 0.0})
@@ -27,6 +34,7 @@ func puff(pos: Vector2, color := Color(1, 1, 1, 0.5), n := 5) -> void:
 			"c": color, "s": _rng.randf_range(3, 6), "t": 0.0, "d": _rng.randf_range(0.3, 0.5), "grow": 14.0})
 
 func boom(pos: Vector2, size := 1.0) -> void:
+	_boom = maxf(_boom, size)
 	burst(pos, Color("ff9a2e"), int(16 * size), 260.0 * size, 6.0 * size, 100.0)
 	burst(pos, Color("ffe36b"), int(10 * size), 160.0 * size, 5.0 * size, 0.0)
 	puff(pos, Color(0.35, 0.33, 0.35, 0.6), int(8 * size))
@@ -36,12 +44,31 @@ func ring(pos: Vector2, color: Color, radius := 40.0) -> void:
 	_rings.append({"p": pos, "c": color, "r": radius, "t": 0.0})
 
 func popup(pos: Vector2, text: String, color := Color("ffe66b"), size := 14) -> void:
+	_gain = _gain or text.begins_with("+")
 	_texts.append({"p": pos, "s": text, "c": color, "z": size, "t": 0.0})
 
 func shake(amount := 6.0) -> void:
 	_shake = maxf(_shake, amount)
+	_jolt = maxf(_jolt, amount)
+
+func _sounds() -> void:
+	if mute:
+		pass
+	elif _boom > 0.0:
+		Sfx.auto("boom", _boom)
+	elif _gain:
+		Sfx.auto("coin")
+	elif _jolt > 0.0:
+		Sfx.auto("shake", _jolt)
+	elif _pop:
+		Sfx.auto("pop")
+	_boom = 0.0
+	_gain = false
+	_jolt = 0.0
+	_pop = false
 
 func update(delta: float) -> void:
+	_sounds()
 	for q in _parts:
 		q.t += delta
 		q.v.y += q.g * delta

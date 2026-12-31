@@ -148,6 +148,7 @@ func _side(delta: float) -> void:
 	var dir := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
 	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
 		repeat_t = DAS
+		Sfx.play("tick")
 		_try_move(shape, dir)
 	elif dir != 0:
 		repeat_t -= delta
@@ -172,6 +173,7 @@ func _rotate() -> void:
 	var dx := int(floor((shape[0].size() - rot[0].size()) / 2.0))
 	for k in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -1), Vector2i(0, -2)]:
 		if _try_move(rot, dx + k.x, k.y):
+			Sfx.play("tap")
 			return
 
 func _lock() -> void:
@@ -181,6 +183,7 @@ func _lock() -> void:
 				grid[py + r][px + c] = type
 				if r == shape.size() - 1:
 					fx.puff(Vector2(OX + (px + c + 0.5) * CELL, OY + (py + r + 1) * CELL), Color(1, 1, 1, 0.4), 2)
+	Sfx.play("drop", 0.8)
 	flash_rows.clear()
 	for r in ROWS:
 		if not grid[r].has(-1):
@@ -188,6 +191,7 @@ func _lock() -> void:
 	if flash_rows.is_empty():
 		_spawn()
 	else:
+		Sfx.play("gem", 0.9 + 0.1 * flash_rows.size())
 		flash_t = 0.25
 		fx.shake(2.0 + flash_rows.size() * 2.0)
 		for r in flash_rows:

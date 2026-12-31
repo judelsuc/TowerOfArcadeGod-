@@ -83,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	man.play("walk" if hero.y < 2.0 else "fall")
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.16
+		Sfx.play("laser")
 		bolts.append({"x": hero.x, "y": hero.y + 60, "z": 0.3})
 	if boss.is_empty():
 		dist += 115.0 * delta
@@ -179,6 +180,7 @@ func _world(delta: float) -> void:
 func _shoot(x: float, y: float, z: float, off: Vector2) -> void:
 	var time := z / 5.5
 	var to := Vector3(hero.x + off.x, hero.y + 45 + off.y, 0) - Vector3(x, y, z)
+	Sfx.play("zap")
 	shots.append({"p": Vector3(x, y, z), "v": to / time})
 
 func _boss(delta: float) -> void:

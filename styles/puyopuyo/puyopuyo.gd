@@ -116,6 +116,7 @@ func _control(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
 		repeat_t = 0.2
 		if _fits(px + dir, py, rot):
+			Sfx.play("tick")
 			px += dir
 	elif dir != 0:
 		repeat_t -= delta
@@ -141,6 +142,7 @@ func _rotate() -> void:
 	for n in [(rot + 1) % 4, (rot + 2) % 4]:  # coincé entre deux colonnes : demi-tour
 		for k in [Vector2i.ZERO, -OFFSETS[n]]:
 			if _fits(px + k.x, py + k.y, n):
+				Sfx.play("tap")
 				px += k.x
 				py += k.y
 				rot = n
@@ -148,6 +150,7 @@ func _rotate() -> void:
 
 ## Chaque moitié tombe seule jusqu'à son appui. La plus basse d'abord.
 func _lock() -> void:
+	Sfx.play("drop")
 	var cells := [Vector2i(px, py), Vector2i(px, py) + OFFSETS[rot]]
 	for i in ([1, 0] if rot == 2 else [0, 1]):
 		_drop(cells[i].x, cells[i].y, pair[i])
@@ -198,6 +201,7 @@ func _find_pops() -> void:
 			clearing.append_array(group)
 	if not clearing.is_empty():
 		chain += 1
+		Sfx.play("gem", 0.9 + 0.1 * chain)
 		if chain > 1:
 			msg = ("CHAÎNE x%d" if SaveSystem.lang == "fr" else "CHAIN x%d") % chain
 			msg_t = 1.2

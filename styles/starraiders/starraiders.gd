@@ -153,6 +153,7 @@ func _foes(delta: float, rot: Vector2) -> void:
 			for k in ([-1, 1] if e.boss else [0]):
 				var from: Vector3 = e.p + Vector3(k * 9.0, 2.0, -1.0)
 				# Touche si l'on garde son cap ; en virant, la vitesse du vaisseau fait passer à côté.
+				Sfx.play("zap", 0.7)
 				balls.append({"p": from, "v": -from / 2.1 + Vector3(0, 0, V)})
 			blasts.append({"p": proj(e.p), "t": 0.2, "s": 0.35})
 
@@ -188,6 +189,7 @@ func _guns(delta: float) -> void:
 	heat += 0.085
 	if heat >= 1.0:
 		jam = true
+	Sfx.play("laser")
 	bolts.append({"a": aim, "t": 0.12})
 	for b in balls:
 		if proj(b.p).distance_to(aim) < 16.0 + 2.2 * F / b.p.z * 0.6:
@@ -204,6 +206,7 @@ func _guns(delta: float) -> void:
 		return
 	best.hp -= 1
 	best.hit = 0.12
+	Sfx.play("metal")
 	fx.burst(aim, Color("8fe8ff"), 6, 160.0, 3.0, 0.0)
 	if best.hp > 0:
 		return

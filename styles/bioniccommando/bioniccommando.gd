@@ -112,6 +112,7 @@ func tick(delta: float) -> void:
 		fire_cd = 0.25
 		strike(man, "punch", 0.2)
 		bullets.append({"pos": feet + Vector2(face * 24, -34), "d": face, "dead": false})
+		Sfx.play("gun")
 	_update_foes(delta)
 	follow_x(world_len + 380.0, delta, 110.0)
 	cam.y = lerpf(cam.y, clampf(feet.y - 380.0, -260.0, 0.0), 1.0 - exp(-5.0 * delta))
@@ -139,6 +140,7 @@ func _fly(delta: float) -> void:
 		if p.grow(5).has_point(tip) or p.grow(5).has_point((tip + from) / 2.0):
 			if walls.has(p):
 				arm = "none"
+				Sfx.play("metal")
 				fx.burst(tip, Color("cccccc"), 5)
 				return
 			arm = "hook"
@@ -198,6 +200,7 @@ func _update_foes(delta: float) -> void:
 		if e.aim > 0.0:
 			e.aim -= delta
 			if e.aim <= 0.0:
+				Sfx.play("gun", 0.8)
 				ebullets.append({"pos": e.pos + Vector2(e.face * 26, -34), "d": e.face, "dead": false})
 				e.cd = rng.randf_range(1.6, 2.4)
 		else:
@@ -220,6 +223,7 @@ func _update_foes(delta: float) -> void:
 				b.dead = true
 				GameManager.add_score(30)
 				fx.popup(e.pos + Vector2(-16, -66), "+30")
+				Sfx.play("hit")
 				fx.burst(e.pos + Vector2(0, -30), Color("ffb060"), 14)
 		for q in ebullets:
 			if not q.dead and not b.dead and b.pos.distance_to(q.pos) < 20.0:

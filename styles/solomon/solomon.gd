@@ -137,6 +137,7 @@ func _physics_process(delta: float) -> void:
 	var c := here()
 	if c == key and not has_key:
 		has_key = true
+		Sfx.play("ok")
 		fx.burst(_center(key), Color("ffd23f"), 24)
 		fx.popup(_center(key), "+100")
 		GameManager.add_score(100)
@@ -173,6 +174,7 @@ func _move_player(delta: float) -> void:
 		if absf(wall - feet.x) < 6.0 and not _blocked(Vector2(wall, feet.y)):
 			feet.x = wall
 	if on_ground and Input.is_action_just_pressed("jump"):
+		Sfx.play("jump")
 		vel.y = -JUMP
 		on_ground = false
 	vel.y = minf(vel.y + GRAVITY * delta, 700.0)
@@ -213,11 +215,13 @@ func _cast() -> void:
 		if _blocked(feet):
 			# Le bloc tient compte du corps du joueur : on le pousse sur le côté.
 			feet.x = (here().x + 0.5) * CELL
+		Sfx.play("magic")
 		fx.burst(_center(c), Color("ffe9a8"), 12, 160.0, 3.0, 0.0)
 		fx.ring(_center(c), Color("ffe9a8"), 34.0)
 
 func _break(c: Vector2i) -> void:
 	grid[c.y][c.x] = EMPTY
+	Sfx.play("glass")
 	fx.burst(_center(c), Color("d97a45"), 16, 230.0, 5.0)
 
 func _move_enemy(e: Dictionary, delta: float) -> void:

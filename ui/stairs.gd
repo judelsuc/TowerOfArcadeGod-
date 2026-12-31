@@ -8,6 +8,7 @@ var t := 0.0
 var stick := StickMan.new()
 var floor := 1
 var done := false
+var step := 0
 
 func _ready() -> void:
 	floor = TowerManager.current_pick().floor
@@ -18,6 +19,9 @@ func _process(delta: float) -> void:
 	t += delta
 	var f := clampf(t / DUR, 0.0, 1.0) * STEPS
 	var i := int(f)
+	if i != step and i < STEPS:
+		step = i
+		Sfx.play("step", 1.0 + i * 0.04, 4.0)
 	# Une marche : on avance, puis on se hisse.
 	var rise := smoothstep(0.35, 0.8, f - i)
 	stick.pos = Vector2(130.0 + f * 80.0, 456.0 - (i + rise) * 44.0)

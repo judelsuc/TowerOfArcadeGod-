@@ -108,9 +108,11 @@ func tick(delta: float) -> void:
 				o.on = false
 				GameManager.add_score(5)
 				lag = maxf(0.0, lag - 0.02)
+				Sfx.play("chop")
 				fx.burst(o.r.get_center(), Color("ffe36b"), 6, 120.0, 3.0)
 		elif box().grow(-3).intersects(o.r):
 			o.on = false
+			Sfx.play("chop")
 			fx.burst(o.r.get_center(), Color("d0a070"), 20, 280.0)
 			_stumble()
 	_drone(delta)

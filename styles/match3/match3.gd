@@ -54,8 +54,9 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	moves = data.params.get("match3_moves", 25)
 	n_types = clampi(data.params.get("match3_types", 6), 5, 6)
-	# Objectif proportionnel aux coups : un aligné de 3 vaut 30, les bons coups et les chaînes bien plus.
-	var per_move := 36 if n_types == 5 else 31
+	# Objectif proportionnel aux coups. Mesuré sur 60 grilles : jouer au hasard rapporte environ
+	# 117 points par coup (72 avec 6 couleurs), choisir un coup sur deux 158 (85).
+	var per_move := 90 if n_types == 5 else 56
 	target = int(moves * per_move / 50.0) * 50
 	_new_grid()
 
@@ -178,6 +179,7 @@ func _try_swap(a: Vector2i, b: Vector2i) -> void:
 	cursor = b
 	selected = false
 	drag_from = NONE
+	Sfx.play("swish")
 	_animate_swap(S.SWAP)
 
 ## Souris ou doigt : glisser une gemme vers sa voisine, ou toucher l'une puis l'autre.
@@ -192,6 +194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if selected and (p - cursor).length_squared() == 1:
 				_try_swap(cursor, p)
 				return
+			Sfx.play("tap")
 			selected = not (selected and p == cursor)
 			cursor = p
 			drag_from = p
@@ -218,6 +221,7 @@ func _after_swap() -> void:
 		return
 	var runs := _find_runs()
 	if runs.is_empty():
+		Sfx.play("error")
 		_animate_swap(S.BACK)
 		return
 	moves -= 1
@@ -261,6 +265,7 @@ func _clear_cells(cells: Dictionary, bomb_color: int) -> void:
 					if grid[r][c] == col:
 						todo.append(Vector2i(c, r))
 	clearing = seen
+	Sfx.play("gem", 0.9 + 0.1 * combo)
 	combo += 1
 	var gained := seen.size() * 10 * combo
 	score += gained

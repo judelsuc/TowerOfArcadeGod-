@@ -139,6 +139,7 @@ func _physics_process(delta: float) -> void:
 	if pos.distance_to(center(star)) < 34.0:
 		finished = true
 		GameManager.add_score(150 + int(time_left / 2.0))
+		Sfx.play("ok")
 		fx.ring(center(star), Color("ffe66b"), 160.0)
 		fx.burst(center(star), Color("ffe66b"), 40)
 		level_won.emit()
@@ -159,6 +160,7 @@ func _move(delta: float) -> void:
 	climbing = Input.is_action_pressed("ui_up") and side != 0 and not (floor_ok and _blocked(pos - Vector2(0, 6)))
 	if Input.is_action_just_pressed("ui_up") and floor_ok:
 		vel.y = -JUMP
+		Sfx.play("jump")
 		fx.puff(pos + Vector2(0, 20), Color(1, 0.9, 0.7, 0.5), 3)
 	elif climbing and vel.y > -CLIMB:
 		vel.y = -CLIMB
@@ -204,15 +206,18 @@ func _dig() -> void:
 		return
 	var spark := center(c) - Vector2(dig_dir) * 22.0
 	if not can_break(c):
+		Sfx.play("metal", 1.2, -6.0)
 		fx.burst(spark, Color("dfe8ff"), 5, 160.0, 2.5)
 		if kind[c] == "stone" and int(anim_t * 4.0) % 5 == 0:
 			fx.popup(spark - Vector2(0, 30), "Trop dur !" if SaveSystem.lang == "fr" else "Too hard!", Color("dfe8ff"))
 		return
 	hits[c] = hits.get(c, 0) + (2 if steel and kind[c] != "stone" else 1)
 	var tone := {"sand": Color("f0b98a"), "dirt": Color("dc7d4c"), "purple": Color("b9c0cc"), "stone": Color("aab6bd")}[kind[c]] as Color
+	Sfx.play("chop", 1.0, -4.0)
 	fx.burst(spark, tone, 5, 150.0, 4.0)
 	if hits[c] < (3 if kind[c] == "stone" else 2):
 		return
+	Sfx.play("drop", 0.8)
 	fx.burst(center(c), tone, 12, 190.0, 5.0)
 	fx.shake(1.5)
 	if ore.has(c):
@@ -255,6 +260,7 @@ func _shop() -> void:
 		money -= PRICE
 		steel = true
 		GameManager.add_score(50)
+		Sfx.play("power")
 		fx.ring(pos, Color("9fd4ff"), 90.0)
 		fx.popup(pos - Vector2(0, 50), "Pioche d'acier !" if SaveSystem.lang == "fr" else "Steel pick!", Color("9fd4ff"), 20)
 

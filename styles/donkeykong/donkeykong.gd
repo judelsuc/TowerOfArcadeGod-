@@ -100,6 +100,7 @@ func tick(delta: float) -> void:
 			if on_ground and Input.is_action_just_pressed("btn_b"):
 				vel.y = -JUMP
 				on_ground = false
+				Sfx.play("jump")
 				fx.puff(feet, Color(1, 1, 1, 0.4), 4)
 			elif on_ground and hammer <= 0.0:
 				var up = ladder_at(level, feet.x)
@@ -196,6 +197,7 @@ func _update_barrels(delta: float) -> void:
 			b.dead = true
 			GameManager.add_score(30)
 			fx.popup(b.pos, "+30")
+			Sfx.play("chop")
 			fx.burst(b.pos, Color("c98a4a"), 18, 240.0)
 			fx.shake(4.0)
 		elif near.intersects(box(feet, 8, 40)):
@@ -217,6 +219,7 @@ func _items() -> void:
 		if h.on and box().grow(8).has_point(h.pos) and ladder == null:
 			h.on = false
 			hammer = 7.0
+			Sfx.play("power")
 			fx.ring(h.pos, Color("ffe36b"), 40.0)
 
 func paint() -> void:

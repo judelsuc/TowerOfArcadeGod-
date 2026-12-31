@@ -6,7 +6,7 @@ engine: Godot 4 (GDScript)
 code license: MIT
 
 font: Press Start 2P (CodeMan38, OFL 1.1)
-art: Kenney (www.kenney.nl, CC0)
+art and sound effects: Kenney (www.kenney.nl, CC0)
 ghost sprites: nicubunu (OpenGameArt 2010, CC0)
 music: Kevin MacLeod / Incompetech (CC-BY 4.0)
 

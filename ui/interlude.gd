@@ -40,7 +40,7 @@ func setup(level_data: LevelData) -> void:
 	keys_label.text = GameInfo.controls(data.style_id)
 	keys_label.add_theme_color_override("font_color", Color("99d9ff"))
 	var hint_label := _make_label(Vector2(0, 492), Vector2(960, 40), 14)
-	hint_label.text = I18n.t("begin")
+	hint_label.text = "" if TouchControls.active else I18n.t("begin")
 	hint_label.add_theme_color_override("font_color", Color(palette.get("pellet", "ffffff")))
 
 func _make_label(pos: Vector2, size: Vector2, font_size: int) -> Label:

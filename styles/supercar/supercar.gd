@@ -209,6 +209,7 @@ func _player(delta: float) -> void:
 		player.nitro = 0.1
 		player.fuel = maxf(0.0, player.fuel - delta * 0.45)
 	_step(player, thr, Input.get_axis("ui_left", "ui_right"), VMAX, delta)
+	Sfx.engine(player.v / VMAX, 1.1)
 	player.cd -= delta
 	if Input.is_action_just_pressed("ui_accept"):
 		_fire(player)
@@ -219,11 +220,13 @@ func _fire(c: Dictionary) -> void:
 	if c.miss <= 0 or c.spin > 0.0:
 		return
 	c.miss -= 1
+	Sfx.play("big_laser")
 	missiles.append({"p": c.p + Vector2.from_angle(c.a) * 34.0, "a": c.a, "by": c, "t": 1.5, "i": c.i})
 
 func _drop(c: Dictionary) -> void:
 	if c.mines <= 0 or c.spin > 0.0:
 		return
+	Sfx.play("drop")
 	c.mines -= 1
 	mines.append({"p": c.p - Vector2.from_angle(c.a) * 44.0, "by": c, "arm": 0.5})
 
@@ -293,6 +296,7 @@ func _track_progress(c: Dictionary, delta: float) -> void:
 		c.p = line[c.i]
 		c.a = _dir(c.i).angle()
 		c.v = 0.0
+		Sfx.play("ok")
 		fx.ring(c.p - cam, Color.WHITE, 60.0)
 
 func _finish(c: Dictionary) -> void:
@@ -349,6 +353,7 @@ func _collide() -> void:
 			if not rear.is_empty():
 				var front: Dictionary = b if rear == a else a
 				if rear.v > front.v + 20.0:
+					Sfx.play("metal")
 					fx.burst((a.p + b.p) / 2.0 - cam, Color("ffe28a"), 7, 150.0, 3.0)
 				var v: float = rear.v
 				rear.v = minf(rear.v, front.v * 0.9 + 10.0)

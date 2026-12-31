@@ -171,6 +171,7 @@ func tick(delta: float) -> void:
 	if power == 2 and Input.is_action_just_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.25
 		strike(man, "punch", 0.2)
+		Sfx.play("magic")
 		fires.append({"pos": feet + Vector2(face * 18, -30), "vel": Vector2(face * 420, 60), "dead": false})
 	_update_enemies(delta)
 	_update_items(delta)
@@ -210,6 +211,7 @@ func _kill(e: Dictionary, v := Vector2.ZERO) -> void:
 	e.fall = v != Vector2.ZERO
 	e.vel = v
 	fx.popup(e.pos + Vector2(-16, -40), "+50")
+	Sfx.play("hit", 1.3)
 	fx.burst(e.pos + Vector2(0, -14), Color("c58bff"), 10)
 	GameManager.add_score(50)
 
@@ -251,6 +253,7 @@ func _update_items(delta: float) -> void:
 	for c in coins.duplicate():
 		if box().grow(8).has_point(c):
 			coins.erase(c)
+			Sfx.play("chop")
 			fx.burst(c, Color("ffd83a"), 8, 140.0, 3.0)
 			GameManager.add_score(10)
 	for it in items:
@@ -265,6 +268,7 @@ func _update_items(delta: float) -> void:
 			it.vel.y = -480.0
 		if box().intersects(Rect2(it.pos - Vector2(14, 28), Vector2(28, 28))):
 			it.taken = true
+			Sfx.play("power")
 			fx.ring(it.pos + Vector2(0, -18), Color("fff2a0"), 50.0)
 			fx.popup(it.pos + Vector2(-22, -40), "+100")
 			GameManager.add_score(100)

@@ -1,14 +1,15 @@
 extends StyleBase
 ## Lode Runner : étages reliés par des échelles et des barres, trous creusés dans la brique, sortie par le haut.
 ## Un acteur = {cell, from, t} : il va de from vers cell, t de 0 à 1.
+## Les bords gauche et droit communiquent : pendant ce passage, from (ou cell) vaut -1 ou COLS.
 
 const INFO := {
 	"title": "Lode Runner",
 	"stick4": true,
 	"fr": "Flèches : courir, grimper   Espace : creuser devant   X : creuser derrière",
 	"en": "Arrows: run, climb   Space: dig ahead   X: dig behind",
-	"goal_fr": "Ramasse tout l'or, puis grimpe tout en haut par l'échelle qui apparaît.",
-	"goal_en": "Collect all the gold, then climb to the top by the ladder that appears.",
+	"goal_fr": "Ramasse tout l'or, puis monte par l'échelle qui apparaît. Les bords de l'écran communiquent.",
+	"goal_en": "Collect all the gold, then climb the ladder that appears. The screen edges are connected.",
 }
 
 const COLS := 28
@@ -106,14 +107,14 @@ func _generate(n_gold: int, n_guards: int) -> void:
 		var c: Vector2i = free[rng.randi_range(0, free.size() - 1)]
 		guards.append({"cell": c, "from": c, "t": 1.0, "trap": 0.0, "man": StickMan.new(), "speed": GUARD_SPEED - i * 0.4})
 
-func inside(c: Vector2i) -> bool:
-	return c.x >= 0 and c.x < COLS and c.y >= 0 and c.y < ROWS
+func looped(c: Vector2i) -> Vector2i:
+	return Vector2i(posmod(c.x, COLS), c.y)
 
 func tile(c: Vector2i) -> int:
-	return tiles[c.y][c.x] if inside(c) else SOLID
+	return tiles[c.y][posmod(c.x, COLS)] if c.y >= 0 and c.y < ROWS else SOLID
 
 func _is_hole(c: Vector2i) -> bool:
-	return holes.has(c)
+	return holes.has(looped(c))
 
 ## seen : ce que croient les gardes, qui ne voient pas les trous.
 func passable(c: Vector2i, seen := false) -> bool:
@@ -144,6 +145,12 @@ func _center(c: Vector2i) -> Vector2:
 func pos_of(a: Dictionary) -> Vector2:
 	return _center(a.from).lerp(_center(a.cell), a.t)
 
+## Écart entre deux acteurs, au plus court : les bords se touchent.
+func gap(a: Dictionary, b: Dictionary) -> float:
+	var d := pos_of(a) - pos_of(b)
+	d.x = absf(d.x)
+	return Vector2(minf(d.x, absf(COLS * CELL - d.x)), d.y).length()
+
 func _physics_process(delta: float) -> void:
 	anim_t += delta
 	fx.update(delta)
@@ -161,7 +168,7 @@ func _physics_process(delta: float) -> void:
 	for g in guards:
 		_update_guard(g, delta)
 	for g in guards:
-		if not finished and safe_t <= 0.0 and g.trap <= 0.0 and pos_of(g).distance_to(pos_of(player)) < CELL * 0.6:
+		if not finished and safe_t <= 0.0 and g.trap <= 0.0 and gap(g, player) < CELL * 0.6:
 			_caught()
 			return
 
@@ -215,11 +222,14 @@ func _anim(a: Dictionary, anim: String) -> void:
 func _advance(a: Dictionary, dist: float) -> void:
 	a.t = minf(1.0, a.t + dist)
 	if a.t >= 1.0:
+		a.cell = looped(a.cell)
 		a.from = a.cell
 
 func _start(a: Dictionary, d: Vector2i) -> void:
 	a.from = a.cell
-	a.cell += d
+	a.cell = looped(a.cell + d)
+	if d.x != 0:
+		a.from.x = a.cell.x - d.x
 	a.t = 0.0
 	if d.x != 0:
 		a.man.facing = d.x
@@ -279,14 +289,15 @@ func _update_player(delta: float) -> void:
 			_anim(player, "idle")
 
 func can_dig(c: Vector2i, side: int) -> bool:
-	var h := c + Vector2i(side, 1)
-	return h.x >= 0 and h.x < COLS and tile(h) == BRICK and not holes.has(h) and tile(c + Vector2i(side, 0)) == EMPTY and supported(c)
+	var h := looped(c + Vector2i(side, 1))
+	return tile(h) == BRICK and not holes.has(h) and tile(c + Vector2i(side, 0)) == EMPTY and supported(c)
 
 func _dig(side: int) -> bool:
 	if not can_dig(player.cell, side):
 		return false
-	holes[player.cell + Vector2i(side, 1)] = HOLE_TIME
+	holes[looped(player.cell + Vector2i(side, 1))] = HOLE_TIME
 	dig_t = DIG_TIME
+	Sfx.play("chop")
 	fx.burst(_center(player.cell + Vector2i(side, 1)), Color("c4803f"), 16, 220.0, 5.0)
 	player.man.facing = side
 	player.man.play("punch", false)
@@ -314,7 +325,7 @@ func _update_guard(g: Dictionary, delta: float) -> void:
 		_start(g, Vector2i.DOWN)
 		return
 	var d := _hunt(g.cell)
-	if d == Vector2i.ZERO or guards.any(func(o): return o != g and o.cell == g.cell + d and o.trap <= 0.0):
+	if d == Vector2i.ZERO or guards.any(func(o): return o != g and o.cell == looped(g.cell + d) and o.trap <= 0.0):
 		_anim(g, "idle")
 		return
 	_anim(g, "walk")
@@ -331,9 +342,10 @@ func _hunt(from: Vector2i) -> Vector2i:
 		if c == player.cell:
 			return first[c]
 		for d: Vector2i in moves(c, true):
-			if not first.has(c + d):
-				first[c + d] = d if c == from else first[c]
-				todo.append(c + d)
+			var n := looped(c + d)
+			if not first.has(n):
+				first[n] = d if c == from else first[c]
+				todo.append(n)
 	return Vector2i.ZERO
 
 func _end(victory: bool) -> void:
@@ -352,6 +364,16 @@ func _end(victory: bool) -> void:
 func _img(name: String, center: Vector2, size: Vector2, flip := false, tint := Color.WHITE) -> void:
 	Kit.sprite(self, ART + name + ".png", center, size, flip, tint)
 
+## Où dessiner un acteur : aux deux bords à la fois pendant qu'il les traverse.
+func _spots(a: Dictionary) -> Array[Vector2]:
+	var p := pos_of(a)
+	var out: Array[Vector2] = [p]
+	if p.x < OX + CELL:
+		out.append(p + Vector2(COLS * CELL, 0))
+	elif p.x > OX + (COLS - 1) * CELL:
+		out.append(p - Vector2(COLS * CELL, 0))
+	return out
+
 func _draw_guard(g: Dictionary) -> void:
 	var beat := fposmod(anim_t * 7.0, 2.0) < 1.0
 	var img := "zombie_idle"
@@ -365,7 +387,8 @@ func _draw_guard(g: Dictionary) -> void:
 			img = "zombie_hang"
 		else:
 			img = "zombie_walk1" if beat else "zombie_walk2"
-	_img(img, pos_of(g) - Vector2(0, 3), Vector2(30, 41), g.man.facing < 0)
+	for p in _spots(g):
+		_img(img, p - Vector2(0, 3), Vector2(30, 41), g.man.facing < 0)
 
 func _draw() -> void:
 	draw_set_transform(fx.offset)
@@ -412,7 +435,8 @@ func _draw() -> void:
 	for g in guards:
 		_draw_guard(g)
 	if safe_t <= 0.0 or fposmod(safe_t, 0.2) < 0.12:
-		Kit.hero(self, player.man, pos_of(player) + Vector2(0, CELL * 0.5), CELL * 1.12, Color.WHITE, Color("e23b4e"), 8.0, fx.offset)
+		for p in _spots(player):
+			Kit.hero(self, player.man, p + Vector2(0, CELL * 0.5), CELL * 1.12, Color.WHITE, Color("e23b4e"), 8.0, fx.offset)
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"

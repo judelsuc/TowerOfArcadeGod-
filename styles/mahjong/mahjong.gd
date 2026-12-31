@@ -140,6 +140,7 @@ func _process(delta: float) -> void:
 		return
 	time_left -= delta
 	if Input.is_action_just_pressed("ui_accept") and hint_t <= 0.0:
+		Sfx.play("magic")
 		hint = find_pair()
 		hint_t = 2.0
 		time_left -= 10.0
@@ -157,10 +158,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if hit < 0:
 		selected = -1
 	elif not is_free(hit):
+		Sfx.play("error")
 		bad_t = 0.8
 	elif selected >= 0 and hit != selected and tiles[hit].face == tiles[selected].face:
+		Sfx.play("chip")
 		_remove(selected, hit)
 	else:
+		Sfx.play("tap")
 		selected = -1 if hit == selected else hit
 
 func _remove(a: int, b: int) -> void:

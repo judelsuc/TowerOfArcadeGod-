@@ -126,6 +126,7 @@ func bounce_time(i: int, list: Array) -> float:
 func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if clock == 0.0:
+		fx.mute = true
 		MusicManager.stop_music()  # la musique d'ambiance couvrirait le rythme ; elle revient au niveau suivant
 	clock += delta
 	fx.update(delta)

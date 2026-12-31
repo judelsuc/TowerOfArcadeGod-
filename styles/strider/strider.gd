@@ -89,6 +89,7 @@ func tick(delta: float) -> void:
 			if g.intersects(box(feet, hw, 52.0)):
 				slide_t = 0.05
 	if Input.is_action_just_pressed("btn_c") and on_ground and slide_cd <= 0.0:
+		Sfx.play("swish")
 		slide_t = 0.4
 		slide_cd = 0.6
 	tall = 26.0 if slide_t > 0.0 else 52.0
@@ -102,6 +103,7 @@ func tick(delta: float) -> void:
 	move(delta)
 	feet.x = clampf(feet.x, 10.0, world_len - 10.0)
 	if Input.is_action_just_pressed("ui_accept") and slash_cd <= 0.0:
+		Sfx.play("slice")
 		slash_cd = 0.3
 		slash_t = 0.14
 		strike(man, "punch", 0.22)
@@ -137,6 +139,7 @@ func _update_guards(delta: float) -> void:
 				e.aim -= delta
 				if e.aim <= 0.0:
 					e.cd = rng.randf_range(1.3, 2.0)
+					Sfx.play("zap")
 					shots.append({"pos": e.pos + Vector2(e.face * 26, -36), "vel": Vector2(e.face * 300.0, 0), "dead": false})
 			else:
 				e.cd -= delta
@@ -145,6 +148,7 @@ func _update_guards(delta: float) -> void:
 		if slash_t > 0.0 and slash_box().intersects(box(e.pos, 12, 54)):
 			e.dead = true
 			e.t = 0.0
+			Sfx.play("hit")
 			fx.burst(e.pos + Vector2(0, -30), Color("ffb060"), 16)
 			fx.popup(e.pos + Vector2(-16, -60), "+40")
 			fx.shake(3.0)

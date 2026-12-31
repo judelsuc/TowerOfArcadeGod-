@@ -109,6 +109,7 @@ func _physics_process(delta: float) -> void:
 		dash = 0.55
 		dash_cd = 2.2
 		v = face * top * 1.9
+		Sfx.play("power")
 		fx.puff(_scr(p) + Vector2(0, 10), Color(1, 1, 1, 0.8), 10)
 	if dash <= 0.0:
 		v = v.move_toward(dir * top, top * (3.2 if dir != Vector2.ZERO else 1.6) * delta)
@@ -161,6 +162,7 @@ func _collect() -> void:
 						m = j
 				stuck.remove_at(m)
 			if o.s * zoom > 11.0:
+				Sfx.play("pluck")
 				fx.ring(_scr(o.p), Color(1, 1, 1, 0.8), 20.0 + o.s * zoom)
 			if o.k.begins_with("person"):
 				fx.popup(_scr(o.p) + Vector2(0, -40), "AAAH !", Color.WHITE, 16)

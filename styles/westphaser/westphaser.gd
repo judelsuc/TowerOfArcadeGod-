@@ -134,8 +134,10 @@ func _shoot() -> void:
 	if reload_t > 0.0:
 		return
 	if ammo <= 0:
+		Sfx.play("switch")
 		reload_t = 1.0
 		return
+	Sfx.play("gun")
 	ammo -= 1
 	fire_cd = 0.32
 	flash = 0.07
@@ -152,6 +154,7 @@ func _shoot() -> void:
 			g.hit = true
 			fx.burst(aim, Color("ffcc55") if g.bandit else Color("ff5555"), 14, 240, 5)
 			fx.ring(aim, Color.WHITE, 36)
+			Sfx.play("hit")
 			if g.bandit:
 				kills += 1
 				GameManager.add_score(8)

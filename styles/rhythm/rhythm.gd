@@ -71,6 +71,7 @@ func setup(data: LevelData) -> void:
 	song_end = (beats + 5) * beat
 	man.pos = Vector2(280, 376)
 	MusicManager.stop_music()
+	fx.mute = true
 	kick = _voice(_sound(0.16, func(t: float) -> float: return sin(TAU * (52.0 * t + 9.0 * (1.0 - exp(-t * 32.0)))) * exp(-t * 16.0)), -4.0)
 	hat = _voice(_sound(0.05, func(t: float) -> float: return randf_range(-1, 1) * exp(-t * 90.0)), -16.0)
 	lead = _voice(_sound(0.3, func(t: float) -> float: return (signf(sin(TAU * 330.0 * t)) * 0.35 + sin(TAU * 330.0 * t) * 0.5) * exp(-t * 9.0)), -9.0)

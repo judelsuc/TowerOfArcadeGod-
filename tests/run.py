@@ -36,7 +36,8 @@ def play(fam, mode, seed, secs, shots=None):
     m = re.search(r"^RESULT \S+ \S+ (\w+) ([\d.]+) score=\S+ used=(\S*)", out, re.M)
     if not m:
         return dict(mode=mode, seed=seed, res="PLANTE", t=0.0, errs=errs or [out[-600:]], used=set())
-    return dict(mode=mode, seed=seed, res=m[1], t=float(m[2]), errs=errs, used=set(m[3].split(",")) - {""})
+    return dict(mode=mode, seed=seed, res=m[1], t=float(m[2]), errs=errs, used=set(m[3].split(",")) - {""},
+                snd={k: int(v) for k, v in re.findall(r"(\w+):(\d+)", (re.search(r"^SOUNDS (.*)", out, re.M) or [0, ""])[1])})
 
 def check(fam, pool, secs):
     has_bot = os.path.exists(f"{ROOT}/tests/bots/{fam}.gd")
@@ -45,7 +46,18 @@ def check(fam, pool, secs):
     jobs += [pool.submit(play, fam, "random", s, 60) for s in SEEDS[:3]]
     return fam, has_bot, jobs
 
-def verdict(has_bot, runs):
+JINGLES = {"win", "lose", "life"}
+OWN_MUSIC = {"rhythm", "rythmemachine"}  # ils fabriquent leurs sons
+
+def sounds(runs):
+    """Sons d'un jeu joué par le robot : {nom: nombre}, nombre par seconde."""
+    tot = {}
+    runs = [r for r in runs if r["mode"] == "bot" and "snd" in r]
+    for r in runs:
+        for k, v in r["snd"].items(): tot[k] = tot.get(k, 0) + v
+    return tot, sum(tot.values()) / max(1.0, sum(r["t"] for r in runs))
+
+def verdict(fam, has_bot, runs):
     bad = [] if has_bot else ["pas de robot"]
     for r in runs:
         tag = f"{r['mode']}#{r['seed']}"
@@ -54,6 +66,9 @@ def verdict(has_bot, runs):
         if r["mode"] == "bot" and r["res"] in ("LOST", "TIMEOUT"): bad.append(f"{tag} {r['res']} à {r['t']} s")
         if r["mode"] == "idle" and r["res"] == "WON": bad.append(f"{tag} gagne sans jouer")
         if r["mode"] == "idle" and r["res"] == "LOST" and r["t"] < MIN_IDLE: bad.append(f"{tag} perd en {r['t']} s")
+    snd, rate = sounds(runs)
+    if has_bot and fam not in OWN_MUSIC and len(set(snd) - JINGLES) < 2: bad.append(f"presque muet : {snd}")
+    if rate > 11.0: bad.append(f"trop de bruits : {rate:.1f} par seconde")
     return bad
 
 if __name__ == "__main__":
@@ -61,6 +76,7 @@ if __name__ == "__main__":
     ap.add_argument("games", nargs="*"); ap.add_argument("--all", action="store_true")
     ap.add_argument("--shots", action="store_true"); ap.add_argument("-j", type=int, default=3)
     ap.add_argument("--secs", type=float, default=300); ap.add_argument("--table", help="écrit un tableau markdown")
+    ap.add_argument("--sounds", action="store_true", help="liste les bruitages joués par le robot")
     a = ap.parse_args()
     games = families() if a.all else a.games
     if not games: ap.error("donner des jeux ou --all")
@@ -72,12 +88,15 @@ if __name__ == "__main__":
     with cf.ThreadPoolExecutor(a.j) as pool:
         for fam, has_bot, jobs in [check(g, pool, a.secs) for g in games]:
             runs = [j.result() for j in jobs]
-            bad = verdict(has_bot, runs)
+            bad = verdict(fam, has_bot, runs)
             bots = [r["t"] for r in runs if r["mode"] == "bot"]; idle = [r["t"] for r in runs if r["mode"] == "idle"]
             keys = ",".join(sorted(set().union(*[r["used"] for r in runs if r["mode"] == "bot"] or [set()])))
             info = f"robot {min(bots):.0f}-{max(bots):.0f} s, " if bots else ""
             print(f"{'KO' if bad else 'OK'} {fam:15} {info}inactif {min(idle):.0f}-{max(idle):.0f} s  touches: {keys}", flush=True)
             for b in bad: print("     - " + b)
+            if a.sounds:
+                snd, rate = sounds(runs)
+                print(f"     sons {rate:.1f}/s : " + " ".join(f"{k}:{v}" for k, v in sorted(snd.items(), key=lambda x: -x[1])))
             ko += bool(bad); rows.append((fam, bad, bots, keys))
             if a.shots:
                 play(fam, "bot" if has_bot else "random", 1, a.secs, f"{ROOT}/tests/out/{fam}")

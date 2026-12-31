@@ -94,10 +94,12 @@ func _player(delta: float) -> void:
 	cam = fposmod(cam + dx(cam, pos.x + facing * 170.0 + vx * 0.15) * minf(1.0, 4.0 * delta), WORLD)
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.17
+		Sfx.play("laser")
 		lasers.append({"p": pos + Vector2(facing * 40, 4), "v": facing * 1150.0 + vx, "t": 0.5})
 	if Input.is_action_just_pressed("btn_b") and bombs > 0:
 		bombs -= 1
 		flash = 0.35
+		Sfx.play("bigboom")
 		fx.shake(10.0)
 		for e in foes:
 			if absf(sx(e.p.x) - 480.0) < 480.0:
@@ -105,6 +107,7 @@ func _player(delta: float) -> void:
 		shots.clear()
 	if Input.is_action_just_pressed("btn_c") and hyper_cd <= 0.0:
 		hyper_cd = 3.0
+		Sfx.play("teleport")
 		fx.ring(pos, Color("66ffff"), 90.0)
 		pos = Vector2(fposmod(pos.x + rng.randf_range(1200, 3600), WORLD), rng.randf_range(130, 380))
 		cam = pos.x
@@ -158,6 +161,7 @@ func _foe(e: Dictionary, delta: float) -> void:
 	e.cd -= delta
 	if e.cd <= 0.0 and absf(sx(e.p.x) - 480.0) < 470.0:
 		e.cd = rng.randf_range(1.6, 2.8)
+		Sfx.play("zap")
 		shots.append({"p": e.p, "v": to.normalized() * 230.0, "t": 4.0})
 	if to.length() < 34.0 and invuln <= 0.0:
 		_kill(e)

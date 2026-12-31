@@ -114,6 +114,7 @@ func _physics_process(delta: float) -> void:
 			loot.erase(l)
 			stolen += 1
 			GameManager.add_score(20)
+			Sfx.play("glass")
 			fx.burst(center(l.cell), Color("ffe66b"), 14)
 			fx.popup(center(l.cell), "%d/%d" % [stolen, target])
 			if stolen == target:
@@ -129,6 +130,7 @@ func _physics_process(delta: float) -> void:
 		_end(false)
 
 func _noise(reach: float) -> void:
+	Sfx.play("step")
 	fx.ring(pos, Color(0.7, 0.8, 1.0, 0.35), reach * 0.5)
 	for g in guards:
 		if g.mode != "chase" and g.pos.distance_to(pos) < reach:

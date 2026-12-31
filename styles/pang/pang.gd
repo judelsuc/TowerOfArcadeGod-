@@ -103,6 +103,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and hooks.size() < (2 if double_t > 0.0 else 1):
 		fire_cd = 0.25
 		hooks.append({"x": x, "y": FLOOR - 60.0, "t": 0.0})
+		Sfx.play("throw")
 		fx.burst(Vector2(x, FLOOR - 74), Color("fff2a0"), 5, 120, 3, 0)
 	for h in hooks:
 		h.y -= 640.0 * delta
@@ -112,6 +113,7 @@ func _physics_process(delta: float) -> void:
 			if h.x > b.position.x and h.x < b.end.x and h.y < b.end.y and h.y > b.position.y - 20.0:
 				stop = true
 		if stop:
+			Sfx.play("tap", 1.0, -4.0)
 			fx.burst(Vector2(h.x, h.y), Color("d8e4f0"), 5, 130, 3)
 			h.y = -999.0
 	hooks = hooks.filter(func(h): return h.y > -900.0)
@@ -132,6 +134,7 @@ func _balls(delta: float) -> void:
 		if b.p.y > FLOOR - r:
 			b.p.y = FLOOR - r
 			b.v.y = -sqrt(2.0 * GRAV * HIGH[b.s])
+			Sfx.play("bump", 1.5, -12.0)
 			fx.puff(Vector2(b.p.x, FLOOR - 2), Color(1, 1, 1, 0.35), 3)
 		elif b.p.y < 34.0 + r:
 			b.p.y = 34.0 + r
@@ -177,6 +180,7 @@ func _pop(b: Dictionary, born: Array) -> void:
 	var pts: int = [0, 10, 7, 5][b.s]
 	GameManager.add_score(pts)
 	fx.popup(b.p, "+%d" % pts)
+	Sfx.play("pluck", 1.4 - 0.2 * b.s)
 	fx.burst(b.p, _tint(b.s), 8 + b.s * 5, 150.0 + b.s * 50, 3.0 + b.s, 300)
 	fx.ring(b.p, Color.WHITE, R[b.s] * 1.7)
 	if b.s > 1:
@@ -195,6 +199,7 @@ func _gifts(delta: float) -> void:
 			else:
 				double_t = 15.0
 			GameManager.add_score(5)
+			Sfx.play("power")
 			fx.ring(g.p, Color("ffe04a"), 50)
 			fx.popup(g.p, "+1" if g.k == "heart" else "x2", Color("ff9ab0"), 18)
 			g.k = ""

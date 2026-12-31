@@ -168,6 +168,7 @@ func _steer(delta: float) -> void:
 	if aim != Vector2.ZERO:
 		face = aim.normalized()
 	if Input.is_action_just_pressed("ui_accept"):
+		Sfx.play("cloth")
 		_split()
 	var mid := center()
 	for c in cells:
@@ -265,6 +266,7 @@ func _eat() -> void:
 				c.gulp = 0.16
 				if not c.has("name"):
 					GameManager.add_score(2)
+					Sfx.play("tap", 1.3, -3.0)
 				q.p = _spot()
 	for i in foes.size():
 		for j in foes.size():
@@ -280,10 +282,12 @@ func _eat() -> void:
 				c.gulp = 0.35
 				GameManager.add_score(int(f.m) + 20)
 				fx.popup(scr(f.p), "+%d" % int(f.m), Color("ffe066"), 20)
+				Sfx.play("pluck")
 				fx.burst(scr(f.p), f.col, 14, 200.0)
 				_respawn(f, i)
 			elif inv <= 0.0 and _swallow(f, c):
 				f.gulp = 0.4
+				Sfx.play("slime")
 				fx.burst(scr(c.p), c.col, 16, 220.0)
 				cells.remove_at(k)
 				if cells.is_empty():

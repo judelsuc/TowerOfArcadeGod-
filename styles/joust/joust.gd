@@ -74,6 +74,7 @@ func tick(delta: float) -> void:
 		flap = true
 		flap_cd = 0.19
 		wing = 1.0
+		Sfx.play("flap")
 		fx.puff(feet + Vector2(-face * 14, -20), Color(1, 1, 1, 0.35), 2)
 	var dx := dir_x()
 	if dx != 0.0:
@@ -94,6 +95,7 @@ func tick(delta: float) -> void:
 
 func _burn() -> void:
 	hp -= 1
+	Sfx.play("splash")
 	fx.burst(Vector2(feet.x, LAVA), Color("ff8030"), 30, 320.0, 5.0)
 	fx.shake(8.0)
 	if hp <= 0:
@@ -154,6 +156,7 @@ func _update_foes(delta: float) -> void:
 			vel.y = -240.0
 			GameManager.add_score(20 + 10 * e.tier)
 			fx.popup(e.pos + Vector2(-12, -70), "+%d" % (20 + 10 * e.tier))
+			Sfx.play("hit")
 			fx.burst(e.pos + Vector2(0, -30), TINTS[e.tier], 22, 260.0)
 			fx.shake(5.0)
 			eggs.append({"pos": e.pos + Vector2(0, -10), "vel": Vector2(e.vel.x * 0.6, -140), "t": 0.0, "tier": e.tier, "on": true, "last": e.get("last", false)})
@@ -167,6 +170,7 @@ func _update_foes(delta: float) -> void:
 			vel.x = s * 260.0
 			e.vel.x = -s * 200.0
 			e.dir = -int(s)
+			Sfx.play("metal")
 			fx.burst((feet + e.pos) / 2.0 + Vector2(0, -44), Color("ffe36b"), 8)
 	foes = foes.filter(func(e): return not e.dead)
 

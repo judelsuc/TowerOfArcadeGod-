@@ -106,8 +106,10 @@ func _physics_process(delta: float) -> void:
 		_hurt()
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.2
+		Sfx.play("laser")
 		lasers.append(pos + Vector2(cam + 34, 2))
 	if Input.is_action_just_pressed("btn_b") and bombs.size() < 3:
+		Sfx.play("down")
 		bombs.append({"p": pos + Vector2(cam, 14), "v": Vector2(SCROLL + 70, 60)})
 	var wx := pos.x + cam
 	if invuln <= 0.0:
@@ -150,6 +152,7 @@ func _things(delta: float) -> void:
 				if e.t > every and e.p.x - cam < PW - 10 and e.p.x > me.x + 60:
 					e.t = 0.0
 					var from: Vector2 = e.p + Vector2(0, -34 if e.k == "turret" else -90)
+					Sfx.play("zap")
 					shots.append({"p": from, "v": (me - from).normalized() * 210.0 + Vector2(SCROLL if cam < length else 0.0, 0) * 0.5})
 		if invuln <= 0.0 and e.k != "tank" and Rect2(_box(e)).grow(12).has_point(me):
 			if e.k != "core":
@@ -199,6 +202,7 @@ func _strike(p: Vector2, r: float, dmg: int) -> bool:
 			continue
 		if dmg > 0:
 			e.hp -= dmg
+			Sfx.play("metal", 1.0, -6.0)
 			fx.burst(p, Color("ffd27a"), 6, 160.0, 3.0)
 		if e.hp <= 0:
 			var c := _box(e).get_center()

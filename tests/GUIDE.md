@@ -48,3 +48,15 @@ rectangles, cercles ou traits pour ses personnages, ennemis, décors et objets.
 - Vie : `Fx` (`core/fx.gd`) pour explosions, éclats, poussière, points qui montent, secousse. Animer ce qui vit.
 - Texte et jauges : `UiTheme.text` et `UiTheme.bar`, jamais la police par défaut.
 - Un sprite ne change pas la zone de collision : elle doit correspondre à ce qu'on voit.
+
+## Bruitages
+
+- `Sfx.play("laser")` ; second paramètre : hauteur, troisième : volume en dB. Noms dans `assets/sounds/SOURCE.md`.
+- `Fx` ajoute seul le bruit des explosions (`boom`), des gains (`popup("+…")`), des secousses et des gros éclats. Il se tait si le jeu vient de jouer un son qui suffit.
+- Ne jamais jouer un son dans une fonction que le robot simule (`step_cube`, `step_body`, `step_ball`) : le jouer dans l'appelant.
+- `tests/run.py --sounds jeu` liste les bruits d'une partie du robot. Un jeu presque muet ou trop bruyant est KO.
+
+## Tactile
+
+- `"sides": true` dans `INFO` : un gros bouton à gauche et un à droite au lieu du joystick (flipper, jonglage).
+- `TouchControls.vibrate(ms)` : retour haptique. Les boutons, le joystick et les sons de `Sfx.BUZZ` vibrent déjà.

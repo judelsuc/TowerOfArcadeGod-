@@ -15,6 +15,7 @@ func _ready() -> void:
 	order.shuffle()
 	items = [
 		[I18n.t("play"), func() -> void: LevelLoader.start_run(randi())],
+		[I18n.t("random"), LevelLoader.start_random],
 		[I18n.t("practice"), LevelLoader.show_select],
 		[I18n.t("options"), LevelLoader.show_options],
 	]
@@ -96,6 +97,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.is_action_pressed("ui_accept"):
 			LevelLoader.start_run(randi())
+		elif event.keycode == KEY_R:
+			LevelLoader.start_random()
 		elif event.keycode == KEY_E:
 			LevelLoader.show_select()
 		elif event.keycode == KEY_O:

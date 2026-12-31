@@ -141,6 +141,7 @@ func _physics_process(delta: float) -> void:
 func _open_airlock() -> void:
 	for c in gates:
 		grid[c.y][c.x] = FLOOR
+		Sfx.play("door")
 		fx.ring(center(c), Color("7dffea"), 70.0)
 	gates.clear()
 	flow_from = Vector2i(-1, -1)
@@ -154,6 +155,7 @@ func _shoot() -> void:
 		targets.append(boss.pos)
 	var dir := aim(pos, face, targets, 460.0)
 	for a in ([-0.22, 0.0, 0.22] if weapon == "spread" else [0.0]):
+		Sfx.play("laser")
 		shots.append({"pos": pos + dir * 10.0, "vel": dir.rotated(a) * 620.0, "hits": []})
 
 func _update_shots(delta: float) -> void:
@@ -179,6 +181,7 @@ func _update_shots(delta: float) -> void:
 			s.dead = true
 			boss.hp -= 1
 			boss.hit = 0.08
+			Sfx.play("metal", 1.0, -6.0)
 			fx.burst(s.pos, Color("ff8df0"), 4)
 			if boss.hp <= 0:
 				fx.boom(boss.pos, 2.2)

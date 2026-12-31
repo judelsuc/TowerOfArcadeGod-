@@ -112,6 +112,7 @@ func _physics_process(delta: float) -> void:
 		var ahead: bool = c.z > pos + PZ
 		if not c.done and not ahead:
 			c.done = true
+			Sfx.play("swish", 0.6, 4.0)
 			passed += 1
 			GameManager.add_score(10)
 		elif c.done and ahead:

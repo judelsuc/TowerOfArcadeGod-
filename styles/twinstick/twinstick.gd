@@ -144,6 +144,7 @@ func _player(delta: float) -> void:
 	if fire_cd <= 0.0:
 		fire_cd = 0.14
 		for a in ([-0.2, 0.0, 0.2] if spread_t > 0.0 else [0.0]):
+			Sfx.play("laser", 1.2)
 			bullets.append({"p": pos + dir * 18.0, "v": dir.rotated(a) * 620.0})
 
 ## Déplacement qui glisse le long des murs et des piliers.
@@ -166,6 +167,7 @@ func _foes(delta: float) -> void:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				e.cd = 2.0
+				Sfx.play("zap")
 				shots.append({"p": e.p, "v": dir * 230.0})
 			if to.length() < 230.0:
 				dir = -dir * 0.5
@@ -228,9 +230,11 @@ func _hurt(d: float) -> void:
 	invuln = 0.9
 	hp -= d
 	fx.shake(10.0)
+	Sfx.play("hurt")
 	_boom(pos, Color("ff3333"))
 
 func _boom(p: Vector2, c: Color) -> void:
+	Sfx.play("hit")
 	fx.burst(p, c, 12, 220, 5, 0)
 	fx.ring(p, c.lightened(0.4), 30)
 

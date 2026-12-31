@@ -162,6 +162,7 @@ func _hop() -> void:
 	# La berge entre deux nénuphars arrête la grenouille au lieu de la tuer.
 	if to > ROWS - 1 or (to == 0 and pad_at(x) == null):
 		return
+	Sfx.play("jump", 1.4, -4.0)
 	hop_from = Vector2(x, y_of(row))
 	row = to
 	x = tx
@@ -181,6 +182,7 @@ func _home() -> void:
 	GameManager.add_score(30 + int(frog_t))
 	var at := Vector2(p.x, y_of(0))
 	fx.burst(at, Color("ffe66b"), 24)
+	Sfx.play("ok")
 	fx.ring(at, Color("b6f08a"), 60.0)
 	fx.popup(at + Vector2(0, 20), "%d/%d" % [homes, target])
 	if homes >= target:
@@ -206,9 +208,11 @@ func _die(how: String) -> void:
 	fx.shake(6.0)
 	var at := Vector2(x, y_of(row))
 	if how == "water":
+		Sfx.play("splash")
 		fx.burst(at, Color("d6f4ff"), 26, 200.0)
 		fx.ring(at, Color("d6f4ff"), 50.0)
 	else:
+		Sfx.play("hit")
 		fx.burst(at, Color("4fc23f"), 22)
 		fx.burst(at, Color("d8503c"), 10)
 	if how == "time":

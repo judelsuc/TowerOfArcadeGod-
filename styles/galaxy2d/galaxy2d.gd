@@ -141,6 +141,7 @@ func _physics_process(delta: float) -> void:
 			buffer = 0.0
 			ground = false
 			vel += up * JUMP
+			Sfx.play("jump")
 			fx.puff(pos - up * FEET, Color(1, 1, 1, 0.5))
 			man.play("jump")
 	else:
@@ -154,6 +155,7 @@ func _physics_process(delta: float) -> void:
 	up = (pos - pl.p).normalized()
 	if pos.distance_to(pl.p) <= pl.r + FEET + (0.5 if ground else 0.0):
 		if not ground:
+			Sfx.play("step")
 			fx.puff(pos - up * FEET, Color(1, 1, 1, 0.4))
 		ground = true
 	if ground:
@@ -215,6 +217,7 @@ func _touch(pl: Dictionary, falling: bool, _was: Vector2) -> void:
 				e.flat = 0.01
 				vel = vel - up * vel.dot(up) + up * 330.0
 				GameManager.add_score(15)
+				Sfx.play("hit")
 				fx.burst(foe_pos(e) - Vector2(cam, 0), Color("ff7a4a") if e.fire else Color("c07af0"), 12, 180)
 				fx.popup(foe_pos(e) - Vector2(cam, 20), "+15")
 			elif d.length() < 32.0:
@@ -229,6 +232,7 @@ func _touch(pl: Dictionary, falling: bool, _was: Vector2) -> void:
 		man.play("win")
 		GameManager.add_score(150 + hp * 30)
 		for c in ["ffe04a", "ff8ad0", "7ae0ff"]:
+			Sfx.play("power")
 			fx.burst(goal - Vector2(cam, 0), Color(c), 20, 340, 6, 60)
 		fx.ring(goal - Vector2(cam, 0), Color.WHITE, 160)
 		level_won.emit()

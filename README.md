@@ -29,7 +29,7 @@ res://
 ├── styles/          # un dossier par famille de moteur + son générateur
 ├── procgen/         # LevelGenerator : (style_id, seed, étage) → données de niveau
 ├── ui/              # HUD, menus, transitions
-└── assets/          # sprites/, music/, sfx/, fonts/ (CC0)
+└── assets/          # sprites/, music/, sounds/, fonts/ (CC0)
 ```
 
 ## ▶️ Lancer

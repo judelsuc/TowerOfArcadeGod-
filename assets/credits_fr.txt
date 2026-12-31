@@ -6,7 +6,7 @@ moteur : Godot 4 (GDScript)
 licence du code : MIT
 
 police : Press Start 2P (CodeMan38, OFL 1.1)
-images : Kenney (www.kenney.nl, CC0)
+images et bruitages : Kenney (www.kenney.nl, CC0)
 fantômes : nicubunu (OpenGameArt 2010, CC0)
 musiques : Kevin MacLeod / Incompetech (CC-BY 4.0)
 

@@ -11,16 +11,21 @@ func _bfs(from: Vector2i, goal: Callable, free: Callable) -> Vector2i:
 		if c != from and goal.call(c):
 			return first[c]
 		for d in g.moves(c):
-			if not first.has(c + d) and free.call(c + d):
-				first[c + d] = d if c == from else first[c]
-				todo.append(c + d)
+			var n: Vector2i = g.looped(c + d)
+			if not first.has(n) and free.call(n):
+				first[n] = d if c == from else first[c]
+				todo.append(n)
 	return Vector2i.ZERO
+
+func _dx(d: int) -> int:
+	var k := posmod(d, g.COLS)
+	return mini(k, g.COLS - k)
 
 func _guard_gap(c: Vector2i) -> int:
 	var best := 99
 	for e in g.guards:
 		if e.trap <= 0.8:
-			best = mini(best, absi(e.cell.x - c.x) + 2 * absi(e.cell.y - c.y))
+			best = mini(best, _dx(e.cell.x - c.x) + 2 * absi(e.cell.y - c.y))
 	return best
 
 func tick(_f: int) -> void:
@@ -55,4 +60,4 @@ func tick(_f: int) -> void:
 	go(d)
 
 func _others_far(e: Dictionary, c: Vector2i) -> bool:
-	return g.guards.all(func(o): return o == e or o.trap > 0.0 or absi(o.cell.x - c.x) + absi(o.cell.y - c.y) > 3)
+	return g.guards.all(func(o): return o == e or o.trap > 0.0 or _dx(o.cell.x - c.x) + absi(o.cell.y - c.y) > 3)

@@ -92,6 +92,7 @@ func _physics_process(delta: float) -> void:
 		elif speed > front.now:
 			speed = front.now * 0.7
 			front.z += 150.0
+			Sfx.play("metal")
 			fx.burst(Vector2(PW / 2, 420), Color("ffd060"), 14)
 	if hit and crash_t <= 0.0:
 		crash_t = 1.9
@@ -108,6 +109,7 @@ func _physics_process(delta: float) -> void:
 		stage += 1
 		time_left += stage_time
 		GameManager.add_score(150)
+		Sfx.play("life")
 		msg = "CHECKPOINT  +%d s" % int(stage_time)
 		msg_t = 1.8
 	if my_seg() >= goal_seg:

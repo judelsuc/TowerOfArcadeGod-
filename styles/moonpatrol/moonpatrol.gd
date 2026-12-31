@@ -87,6 +87,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.26
 		flash = 0.06
+		Sfx.play("laser")
 		shots.append({"p": Vector2(bx() + 34, y - 17), "v": Vector2(620, 0), "x0": bx()})
 		shots.append({"p": Vector2(bx() - 8, y - 36), "v": Vector2(SCROLL, -560), "x0": bx()})
 	_ufos(delta)
@@ -105,6 +106,7 @@ func _drive(delta: float) -> void:
 	if ground:
 		y = gy
 		if Input.is_action_just_pressed("jump"):
+			Sfx.play("jump", 0.8)
 			vy = -JUMP
 			ground = false
 	if not ground:
@@ -113,6 +115,7 @@ func _drive(delta: float) -> void:
 		if y >= gy and vy > 0.0:
 			y = gy
 			ground = true
+			Sfx.play("bump", 1.0, -6.0)
 			fx.puff(Vector2(bx() - 20, y), Color(0.8, 0.75, 0.85, 0.5), 6)
 	if invuln > 0.0:
 		return
@@ -147,6 +150,7 @@ func _ufos(delta: float) -> void:
 		u.cd -= delta
 		if u.cd <= 0.0 and u.t < 9.0:
 			u.cd = 2.7
+			Sfx.play("down")
 			bombs.append({"p": u.p, "v": Vector2(clampf(sx - u.p.x, -110, 110) * 0.6, 70)})
 	ufos = ufos.filter(func(u): return u.t < 13.0)
 	for b in bombs:

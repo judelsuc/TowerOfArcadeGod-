@@ -120,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	see_room(pos)
 	if Input.is_action_pressed("ui_accept") and fire_t <= 0.0:
 		fire_t = FIRE_TIME
+		Sfx.play("throw")
 		shots.append({"pos": pos, "vel": _aim() * SHOT_SPEED})
 	if Input.is_action_just_pressed("btn_b") and potions > 0:
 		_magic()
@@ -149,6 +150,7 @@ func _open_gates() -> void:
 	keys -= 1
 	for c in gates:
 		grid[c.y][c.x] = FLOOR
+		Sfx.play("door")
 		fx.burst(center(c), Color("c0cbdc"), 12)
 	gates.clear()
 	flow_from = Vector2i(-1, -1)
@@ -157,6 +159,7 @@ func _open_gates() -> void:
 
 func _magic() -> void:
 	potions -= 1
+	Sfx.play("bigboom")
 	fx.shake(8.0)
 	fx.ring(pos, Color("63c6ff"), 420.0)
 	for m in monsters.duplicate():
@@ -215,6 +218,7 @@ func _kill(m: Dictionary) -> void:
 	m.hp = 0
 	monsters.erase(m)
 	GameManager.add_score(KINDS[m.kind].pts)
+	Sfx.play("hit")
 	fx.burst(m.pos, Color("8ff0c0") if m.kind == "ghost" else Color("e8644a"), 12)
 
 func _hit_nest(n: Dictionary, dmg: int) -> void:

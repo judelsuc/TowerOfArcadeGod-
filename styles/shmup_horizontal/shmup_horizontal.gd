@@ -70,6 +70,7 @@ func _physics_process(delta: float) -> void:
 		fire_cd = 0.18
 		for i in power:
 			var a := (i - (power - 1) / 2.0) * 0.16
+			Sfx.play("laser")
 			bullets.append({"p": ship + Vector2(30, 0), "v": Vector2.from_angle(a) * 640.0})
 	if t < travel:
 		spawn_t -= delta
@@ -113,6 +114,7 @@ func _update_foes(delta: float) -> void:
 			e.cd -= delta
 			if e.cd <= 0.0 and e.p.x < 940 and e.p.x > 260:
 				e.cd = 1.8
+				Sfx.play("zap")
 				shots.append({"p": e.p, "v": (ship - e.p).normalized() * 230.0})
 		if e.p.distance_to(ship) < 34.0 and invuln <= 0.0:
 			e.hp = 0
@@ -134,10 +136,12 @@ func _update_boss(delta: float) -> void:
 		var from: Vector2 = boss.p + Vector2(-90, 0)
 		if boss.n % 3 == 0:
 			for i in 7:
+				Sfx.play("zap")
 				shots.append({"p": from, "v": Vector2.from_angle(PI + (i - 3) * 0.24) * 190.0})
 		else:
 			var a: float = (ship - from).angle()
 			for i in 3:
+				Sfx.play("zap")
 				shots.append({"p": from, "v": Vector2.from_angle(a + (i - 1) * 0.22) * 250.0})
 	if absf(ship.x - boss.p.x) < 100 and absf(ship.y - boss.p.y) < 75:
 		_hurt()
@@ -158,6 +162,7 @@ func _update_shots(delta: float) -> void:
 			b.p.x = 9999.0
 			boss.hp -= 1
 			boss.flash = 0.06
+			Sfx.play("metal", 1.0, -8.0)
 			fx.burst(b.p.min(Vector2(boss.p.x - 60, 9999)), Color("9fe8ff"), 3, 160, 3, 0)
 			if boss.hp <= 0 and not finished:
 				for i in 6:
@@ -181,6 +186,7 @@ func _update_shots(delta: float) -> void:
 		if c.distance_to(ship) < 40.0:
 			power = mini(power + 1, 4)
 			GameManager.add_score(10)
+			Sfx.play("power")
 			fx.ring(ship, Color("7ad8ff"), 70)
 			fx.popup(ship, "+1 CANON" if SaveSystem.lang == "fr" else "+1 GUN", Color("7ad8ff"), 16)
 	capsules = capsules.map(func(c): return c - Vector2(70.0 * delta, 0)).filter(func(c): return c.x > -30 and c.distance_to(ship) >= 40.0)

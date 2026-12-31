@@ -131,6 +131,7 @@ func _physics_process(delta: float) -> void:
 	ball_cd -= delta
 	_move_me(delta)
 	if Input.is_action_just_pressed("ui_accept") and ball.is_empty() and ball_cd <= 0.0:
+		Sfx.play("throw")
 		ball = {"cell": near_cell(me), "from": near_cell(me), "t": 1.0, "dir": face, "life": 7.0}
 	_move_cakes(delta)
 	if finished or dead_t > 0.0:
@@ -205,6 +206,7 @@ func _move_me(delta: float) -> void:
 	me.t = 0.0
 	me.dur = WALK if open.has(to) else DIG
 	if not open.has(to):
+		Sfx.play("chop", 1.4, -6.0)
 		fx.burst(at(Vector2(to) - Vector2(d) * 0.3), Color("8a6244"), 5, 110.0, 4.0)
 
 func _move_cakes(delta: float) -> void:
@@ -240,6 +242,7 @@ func _move_cakes(delta: float) -> void:
 						k.y = 0.0
 						if k.drop >= 2:
 							cakes.erase(k)
+							Sfx.play("hit", 0.7)
 							fx.burst(at(k.cell), Color("ffb3e0"), 22)
 							fx.burst(at(k.cell), Color("f3e6c8"), 12)
 							fx.shake(5.0)
@@ -319,6 +322,7 @@ func _move_ball(delta: float) -> void:
 		if not ok.call(d):
 			var side := DIRS.filter(func(q): return q != -d and ok.call(q))
 			d = side[rng.randi_range(0, side.size() - 1)] if side else -d
+			Sfx.play("pluck")
 			fx.burst(pos_of(ball), Color("9fe8ff"), 4, 90.0, 3.0)
 		if ok.call(d):
 			ball.dir = d
@@ -333,6 +337,7 @@ func _move_ball(delta: float) -> void:
 			_kill(f, 20, "ball")
 			ball = {}
 			ball_cd = 1.2
+			Sfx.play("teleport")
 			fx.ring(p, Color("9fe8ff"), 50.0)
 			return
 	if ball.life <= 0.0:
@@ -343,6 +348,7 @@ func _move_ball(delta: float) -> void:
 func _kill(f: Dictionary, pts: int, _how: String) -> void:
 	foes.erase(f)
 	GameManager.add_score(pts)
+	Sfx.play("hit")
 	fx.burst(pos_of(f), Color("8ee04a"), 18)
 	fx.popup(pos_of(f), "+%d" % pts)
 

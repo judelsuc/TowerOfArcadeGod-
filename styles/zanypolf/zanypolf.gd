@@ -268,18 +268,22 @@ func _physics_process(delta: float) -> void:
 				trail.pop_front()
 			if ball.hit >= 0:
 				bumps[ball.hit].t = 0.2
+				Sfx.play("pluck")
 				fx.ring(bumps[ball.hit].p, Color("ffe066"), 50.0)
 				GameManager.add_score(10)
 			elif ball.p.distance_to(p0) > 60.0:
+				Sfx.play("teleport")
 				fx.ring(p0, Color.WHITE, 40.0)
 				fx.ring(ball.p, Color.WHITE, 40.0)
 			elif v0.length() > 160.0 and absf(v0.angle_to(ball.v)) > 0.3:
+				Sfx.play("tap")
 				fx.burst(ball.p, Color("ffe9c0"), 5, 110.0, 3.0)
 			if r == "hole":
 				_sunk()
 			elif r == "water":
 				state = "splash"
 				wait = 0.9
+				Sfx.play("ok")
 				fx.ring(ball.p, Color("d8f3ff"), 46.0)
 				fx.burst(ball.p, Color("9fdcff"), 16, 190.0)
 				fx.popup(ball.p + Vector2(0, -20), "PLOUF !" if SaveSystem.lang == "fr" else "SPLASH!", Color.WHITE, 18)
@@ -355,6 +359,7 @@ func _shoot(v: Vector2) -> void:
 	left -= 1
 	state = "roll"
 	intro = 0.0
+	Sfx.play("kick")
 	fx.puff(ball.p, Color(1, 1, 1, 0.7), 4)
 
 # ---------------------------------------------------------------- dessin

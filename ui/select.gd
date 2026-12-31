@@ -4,10 +4,12 @@ extends Node2D
 const COLS := 5
 const PAGE := 20
 static var sel := 0
+var shown := -1
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	MusicManager.play_theme("day")
+	shown = sel
 
 static func tile(i: int) -> Rect2:
 	var k := i % PAGE
@@ -47,6 +49,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		LevelLoader.start_practice(sel)
 	elif event.is_action_pressed("pause"):
 		LevelLoader.show_menu()
+	if sel != shown:
+		if shown >= 0:
+			Sfx.play("tap")
+		shown = sel
 	queue_redraw()
 
 func _draw() -> void:

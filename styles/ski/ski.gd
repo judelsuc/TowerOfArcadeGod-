@@ -212,6 +212,7 @@ func _ski(delta: float) -> void:
 		if z <= 0.0:
 			z = 0.0
 			vz = 0.0
+			Sfx.play("skid")
 			fx.puff(scr(p), Color(1, 1, 1, 0.9), 8)
 			var tours := int(spun / TAU + 0.35)
 			if tours > 0:
@@ -242,6 +243,7 @@ func _ski(delta: float) -> void:
 	if absf(v.x) > 200.0 and int(time * 30.0) % 3 == 0:
 		fx.puff(scr(p) + Vector2(-signf(v.x) * 12.0, 6), Color(1, 1, 1, 0.8), 1)
 	if Input.is_action_just_pressed("ui_accept"):
+		Sfx.play("jump")
 		vz = 260.0
 		z = 1.0
 		spun = -1.0 # un petit saut ne permet pas de figure
@@ -256,6 +258,7 @@ func _collide() -> void:
 				boost = 1.2
 				GameManager.add_score(40 + mini(combo, 8) * 10)
 				fx.popup(scr(p) + Vector2(0, -60), "+%d" % (40 + mini(combo, 8) * 10), Color("2f9bff"), 18)
+				Sfx.play("coin")
 				fx.burst(scr(Vector2(g.x - 74, g.y)), Color("ff5a4e"), 6)
 				fx.burst(scr(Vector2(g.x + 74, g.y)), Color("2f9bff"), 6)
 			else:
@@ -303,6 +306,7 @@ func _crash() -> void:
 	spun = 0.0
 	boost = 0.0
 	v = Vector2(v.x * 0.3, 130)
+	Sfx.play("hit")
 	fx.shake(9.0)
 	fx.puff(scr(p), Color(1, 1, 1, 0.95), 16)
 	fx.burst(scr(p), Color.WHITE, 18, 200.0, 6.0)

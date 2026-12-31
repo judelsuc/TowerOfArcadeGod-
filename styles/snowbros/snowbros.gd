@@ -53,11 +53,13 @@ func tick(delta: float) -> void:
 			b.vel.x = face * ROLL
 			cd = 0.3
 			strike(man, "kick", 0.25)
+			Sfx.play("kick")
 			fx.burst(b.pos + Vector2(0, -20), Color.WHITE, 14)
 			fx.shake(3.0)
 		elif b == null:
 			cd = 0.2
 			strike(man, "punch", 0.15)
+			Sfx.play("throw")
 			flakes.append({"pos": feet + Vector2(face * 18, -34), "vel": Vector2(face * 330, -70), "t": 0.0, "dead": false})
 	for f in flakes:
 		f.t += delta
@@ -69,9 +71,11 @@ func tick(delta: float) -> void:
 			if not f.dead and body(e).grow(7).has_point(f.pos):
 				f.dead = true
 				e.snow += 1.0
+				Sfx.play("tap")
 				fx.burst(f.pos, Color.WHITE, 6, 110.0, 3.0)
 				if e.snow >= FULL:
 					e.dead = true
+					Sfx.play("cloth")
 					balls.append({"pos": Vector2(clampf(e.pos.x, 90.0, PW - 90.0), e.pos.y), "vel": Vector2.ZERO, "roll": false, "bounces": 0, "t": 0.0, "foe": e, "chain": 0, "rot": 0.0, "dead": false})
 					fx.ring(e.pos + Vector2(0, -18), Color("bfe8ff"), 36.0)
 	flakes = flakes.filter(func(f): return not f.dead)
@@ -129,6 +133,7 @@ func _update_balls(delta: float) -> void:
 			b.bounces += 1
 			b.vel.x = -r.wall * ROLL
 			fx.shake(3.0)
+			Sfx.play("bump")
 			fx.burst(b.pos + Vector2(r.wall * 18, -18), Color.WHITE, 10)
 			if b.bounces >= 3 or b.t > 7.0 or (b.pos.y >= 498 and b.bounces >= 2):
 				_crush(b.pos, 0)
@@ -152,6 +157,7 @@ func _crush(p: Vector2, chain: int) -> void:
 	var pts := 25 + 15 * chain
 	GameManager.add_score(pts)
 	fx.popup(p + Vector2(-14, -46), "+%d" % pts)
+	Sfx.play("hit")
 	fx.burst(p + Vector2(0, -18), Color("e8f8ff"), 20, 260.0)
 	drop_fruit(p + Vector2(0, -8), TREATS)
 

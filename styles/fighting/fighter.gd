@@ -113,6 +113,7 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 			guard = dir * facing < 0
 			if jump:
 				vel.y = -720.0
+				Sfx.play("jump", 0.8)
 				guard = false
 		_pose(dir)
 	elif grounded():

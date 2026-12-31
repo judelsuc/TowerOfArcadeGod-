@@ -268,6 +268,7 @@ func _die(kind: String) -> void:
 	how = kind
 	dead = 1.3 if kind == "fall" else 1.2
 	var at := scr(me.p, me.z)
+	Sfx.play("vanish")
 	fx.shake(6.0)
 	if kind == "break":
 		for i in 3:

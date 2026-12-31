@@ -34,7 +34,7 @@ func tick(f: int) -> void:
 				for d in [Vector2i.RIGHT, Vector2i.DOWN]:
 					var a := Vector2i(c, r)
 					var b: Vector2i = a + d
-					if b.x < g.COLS and b.y < g.ROWS and _value(a, b) > best:
+					if b.x < g.COLS and b.y < g.ROWS and _value(a, b) > 0 and _value(a, b) >= best:  # à égalité, le plus bas : plus de chaînes
 						best = _value(a, b)
 						plan = [a, "right" if d.x else "down"]
 		return
