@@ -1,212 +1,408 @@
-extends StyleBase
+extends "res://styles/topdown.gd"
+## Diablo : crypte sombre, meutes endormies, butin, niveaux, et le Seigneur des Ombres tout au fond.
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Diablo",
+	"fr": "Flèches : marcher   Espace : épée   X : boule de feu   Maj : boire une potion",
+	"en": "Arrows: walk   Space: sword   X: fireball   Shift: drink a potion",
+	"goal_fr": "Tue des monstres pour devenir plus fort, puis abats le Seigneur des Ombres.",
+	"goal_en": "Kill monsters to grow stronger, then slay the Lord of Shadows.",
+}
 
-const PW := 960.0
-const PH := 540.0
-const TILE := 40.0
-const COLS := 24
-const ROWS := 13
+const DIR := "res://assets/sprites/diablo/"
+const SPEED := 170.0
+const RADIUS := 15.0
+const SWING := 0.34
+# t : case de tiny-dungeon ; fig : personnage composé.
+const KINDS := {
+	"imp": {"t": Vector2i(2, 9), "hp": 3.0, "speed": 105.0, "dmg": 6.0, "xp": 6},
+	"bat": {"t": Vector2i(0, 10), "hp": 2.0, "speed": 135.0, "dmg": 4.0, "xp": 5},
+	"wraith": {"t": Vector2i(1, 10), "hp": 4.0, "speed": 80.0, "dmg": 8.0, "xp": 8},
+	"orc": {"fig": [Vector2i(0, 3), Vector2i(7, 4), Vector2i(41, 6)], "hp": 6.0, "speed": 88.0, "dmg": 10.0, "xp": 12},
+}
+const BOSS_HP := 60.0
 
-const MONSTERS := [
-	{"name": "squelette", "color": "cccccc", "hp": 30, "dmg": 6, "speed": 70},
-	{"name": "gobelin", "color": "55cc55", "hp": 20, "dmg": 4, "speed": 110},
-	{"name": "araignée", "color": "8855aa", "hp": 15, "dmg": 5, "speed": 130},
-	{"name": "golem", "color": "998877", "hp": 80, "dmg": 12, "speed": 40},
-	{"name": "démon", "color": "ff3333", "hp": 60, "dmg": 15, "speed": 80},
-	{"name": " chauve-souris", "color": "6666aa", "hp": 12, "dmg": 3, "speed": 150},
-]
-const LOOT := [
-	{"name": "or", "color": "ffcc00", "w": 40},
-	{"name": "potion", "color": "ff5599", "w": 25},
-	{"name": "épée magic", "color": "66ccff", "w": 15},
-	{"name": "épée rare", "color": "aa66ff", "w": 10},
-	{"name": "épée légendaire", "color": "ffaa00", "w": 6},
-	{"name": "armure", "color": "cccccc", "w": 4},
-]
-
-var walls: Array = []
-var man: StickMan = null
-var hp := 100.0
-var dmg := 12.0
+var time_left := 180.0
+var pos := Vector2.ZERO
+var face := Vector2.DOWN
+var left := false
+var hp := 80.0
+var hp_max := 80.0
+var mana := 40.0
+var mana_max := 40.0
+var level := 1
+var xp := 0
+var dmg := 2.0
+var armor := 0.0
+var potions := 2
+var swing_t := 0.0
+var hurt_t := 0.0
+var walking := false
 var monsters: Array = []
-var loots: Array = []
-var boss: Dictionary = {}
-var kills := 0
-var time_left := 120.0
-var fire_cd := 0.0
-var target_pos := Vector2()
+var bolts: Array = []  # {pos, vel, foe}
+var items: Array = []  # {pos, kind}
+var torches: Array = []
+var pillars: Array = []
+var boss := {}
+var boss_room := 0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
-	rng.seed = data.seed + 7474
-	palette = data.params.get("palette", {})
-	time_left = data.params.get("db_time", 120.0)
-	walls.clear()
-	for i in COLS * ROWS:
-		walls.append(false)
-	for c in COLS:
-		walls[c] = true
-		walls[(ROWS - 1) * COLS + c] = true
-	for r in ROWS:
-		walls[r * COLS] = true
-		walls[r * COLS + COLS - 1] = true
-	for i in 30 + rng.randi_range(0, 15):
-		var c := rng.randi_range(2, COLS - 3)
-		var r := rng.randi_range(2, ROWS - 3)
-		walls[r * COLS + c] = true
-	man = StickMan.new()
-	man.pos = Vector2(2.5 * TILE, 2.5 * TILE)
-	target_pos = man.pos
-	hp = 100.0
-	dmg = 12.0
-	monsters.clear()
-	loots.clear()
-	var n := 8 + rng.randi_range(0, 6)
-	for i in n:
-		monsters.append(_spawn_monster(false))
-	boss = _spawn_monster(true)
-	kills = 0
-	fire_cd = 0.0
-	finished = false
+	rng.seed = data.seed + 6660
+	texture_filter = TEXTURE_FILTER_NEAREST
+	time_left = data.params.get("db_time", 125.0) + 70.0
+	_generate()
+	follow(pos)
+	see_room(pos)
 
-func _w(c: int, r: int) -> bool:
-	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
-		return true
-	return walls[r * COLS + c]
+func _generate() -> void:
+	make_rooms(5, 3, 8, 6, 0.25)
+	var start := [0, 4, 10, 14][rng.randi_range(0, 3)] as int
+	var dist := room_steps(start)
+	for r in rooms.size():
+		if dist[r] > dist[boss_room]:
+			boss_room = r
+	var taken := {room_center(start): true}
+	pos = center(room_center(start))
+	for r in rooms.size():
+		var q: Rect2i = rooms[r].rect
+		for c in [q.position + Vector2i(2, 1), q.position + Vector2i(5, 4)]:
+			if r != start and rng.randf() < 0.5:
+				grid[c.y][c.x] = GATE  # solide, dessiné comme une colonne
+				pillars.append(c)
+				taken[c] = true
+				taken[c + Vector2i.UP] = true
+		var t := q.position + Vector2i(rng.randi_range(0, 1) * 7, rng.randi_range(0, 1) * 5)
+		if rng.randf() < 0.75 or r == boss_room:
+			torches.append(center(t))
+			taken[t] = true
+		if r == boss_room:
+			boss = {"pos": center(room_center(r)), "hp": BOSS_HP, "hit": 0.0, "t": 2.0, "awake": false, "left": false, "ring": 0}
+			continue
+		if r == start:
+			continue
+		var kind: String = KINDS.keys()[rng.randi_range(0, 2 if dist[r] < 2 else 3)]
+		for i in (2 if kind == "orc" else rng.randi_range(2, 4)):
+			var k: Dictionary = KINDS[kind]
+			monsters.append({"pos": center(spot(r, taken, 0)), "kind": kind, "hp": k.hp, "hit": 0.0, "cd": 0.0, "awake": false, "left": false})
+		var gift: String = ["potion", "sword", "armor", "gold", "potion"][r % 5]
+		items.append({"pos": center(spot(r, taken)), "kind": gift})
 
-func _spawn_monster(is_boss: bool) -> Dictionary:
-	var m: Dictionary = MONSTERS[rng.randi_range(0, MONSTERS.size() - 1)].duplicate()
-	if is_boss:
-		m = MONSTERS[4].duplicate()
-		m.hp = 200
-		m.dmg = 20
-		m.name = "SEIGNEUR DES OMBRES"
-	var c := 0
-	var r := 0
-	while true:
-		c = rng.randi_range(2, COLS - 3)
-		r = rng.randi_range(2, ROWS - 3)
-		if not walls[r * COLS + c] and Vector2((c + 0.5) * TILE, (r + 0.5) * TILE).distance_to(man.pos) > 200:
-			break
-	return {"pos": Vector2((c + 0.5) * TILE, (r + 0.5) * TILE), "hp": m.hp, "max_hp": m.hp, "dmg": m.dmg, "speed": m.speed, "color": m.color, "name": m.name, "boss": is_boss, "t": rng.randf() * 6}
-
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	anim_t += delta
+	fx.update(delta)
+	queue_redraw()
 	if finished:
 		return
 	time_left -= delta
-	fire_cd = max(0.0, fire_cd - delta)
-	if time_left <= 0:
-		finished = true
-		level_lost.emit()
+	swing_t -= delta
+	hurt_t -= delta
+	mana = minf(mana_max, mana + delta * 3.0)
+	var v := input_dir()
+	walking = v != Vector2.ZERO
+	if walking:
+		face = v
+		if absf(v.x) > 0.1:
+			left = v.x < 0
+		pos = slide(pos, v * SPEED * (0.55 if swing_t > 0.1 else 1.0) * delta, RADIUS)
+	update_flow(pos, 13)
+	see_room(pos)
+	if Input.is_action_pressed("ui_accept") and swing_t <= 0.0:
+		_swing()
+	if Input.is_action_just_pressed("btn_b"):
+		if mana >= 12.0:
+			mana -= 12.0
+			bolts.append({"pos": pos, "vel": aim(pos, face, _targets(), 460.0) * 420.0, "foe": false})
+		else:
+			fx.popup(pos - Vector2(0, 30), "Plus de mana" if SaveSystem.lang == "fr" else "No mana", Color("6fa8ff"))
+	if Input.is_action_just_pressed("btn_c") and potions > 0 and hp < hp_max:
+		potions -= 1
+		hp = minf(hp_max, hp + 50.0)
+		fx.popup(pos - Vector2(0, 30), "+50", Color("ff6b81"))
+		fx.ring(pos, Color("ff6b81"), 40.0)
+	_take_items()
+	_update_bolts(delta)
+	for m in monsters.duplicate():
+		_update_monster(m, delta)
+	if boss:
+		_update_boss(delta)
+	follow(pos, delta)
+	if finished:
 		return
-	var mv := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		mv.x -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv.x += 1
-	if Input.is_action_pressed("ui_up"):
-		mv.y -= 1
-	if Input.is_action_pressed("ui_down"):
-		mv.y += 1
-	if mv != Vector2.ZERO:
-		target_pos = man.pos + mv.normalized() * 60
-		var np := man.pos + mv.normalized() * 200 * delta
-		if not _w(int(np.x / TILE), int(np.y / TILE)):
-			man.pos = np
-			man.facing = 1 if mv.x >= 0 else (-1 if mv.x < 0 else man.facing)
-	man.set_pose(StickMan.WALK_A if mv != Vector2.ZERO and int(Time.get_ticks_msec() / 140) % 2 == 0 else StickMan.IDLE)
-	man.update(delta)
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
-		fire_cd = 0.35
-		for m in monsters:
-			if m.pos.distance_to(man.pos) < 56:
-				m.hp -= dmg
-				GameManager.add_score(5)
-	for l in loots:
-		if l.pos.distance_to(man.pos) < 24:
-			l.dead = true
-			_apply_loot(l)
-	loots = loots.filter(func(l): return not l.get("dead", false))
-	for m in monsters:
-		m.t += delta
-		var d = man.pos - m.pos
-		if d.length() < 320:
-			var np = m.pos + d.normalized() * m.speed * delta
-			if not _w(int(np.x / TILE), int(np.y / TILE)):
-				m.pos = np
-		if d.length() < 26:
-			hp -= m.dmg * delta
-			if hp <= 0:
-				finished = true
-				man.start_ragdoll(PH - 6, Vector2(0, -300))
-				man.update(0.5)
-				level_lost.emit()
-				return
-	var dead: Array = []
-	for m in monsters:
-		if m.hp <= 0:
-			dead.append(m)
-			kills += 1
-			GameManager.add_score(50 if m.boss else 20)
-			_drop_loot(m.pos)
-			if m.boss:
-				finished = true
-				GameManager.add_score(500)
-				level_won.emit()
-				return
-	for m in dead:
-		monsters.erase(m)
-	queue_redraw()
+	if hp <= 0.0 or time_left <= 0.0:
+		finished = true
+		fx.burst(pos, Color("c01f2e"), 30)
+		fx.shake(9.0)
+		level_lost.emit()
 
-func _drop_loot(pos: Vector2) -> void:
-	var n := 2 + rng.randi_range(0, 3)
-	for i in n:
-		var total := 0
-		for l in LOOT:
-			total += l.w
-		var pick := rng.randi_range(1, total)
-		var acc := 0
-		var chosen: Dictionary = LOOT[0]
-		for l in LOOT:
-			acc += l.w
-			if pick <= acc:
-				chosen = l
-				break
-		loots.append({"pos": pos + Vector2(rng.randf_range(-16, 16), rng.randf_range(-16, 16)), "name": chosen.name, "color": chosen.color})
+func _targets() -> Array:
+	var out := monsters.map(func(m): return m.pos)
+	if boss:
+		out.append(boss.pos)
+	return out
 
-func _apply_loot(l: Dictionary) -> void:
-	match l.name:
-		"or":
-			GameManager.add_score(15)
-		"potion":
-			hp = min(100.0, hp + 30)
-		"épée magic":
-			dmg += 6
-		"épée rare":
-			dmg += 12
-		"épée légendaire":
-			dmg += 25
-		"armure":
-			hp = min(100.0, hp + 15)
+func _swing() -> void:
+	swing_t = SWING
+	face = aim(pos, face, _targets(), 90.0, 1.3)
+	for m in monsters.duplicate():
+		if _in_reach(m.pos, 62.0):
+			_hit(m, dmg)
+	if boss and _in_reach(boss.pos, 92.0):
+		_hit_boss(dmg)
+
+func _in_reach(p: Vector2, reach: float) -> bool:
+	var d := p - pos
+	return d.length() < 26.0 or (d.length() < reach and absf(face.angle_to(d)) < 1.15 and sight(pos, p))
+
+func _hit(m: Dictionary, n: float) -> void:
+	m.hp -= n
+	m.hit = 0.12
+	m.awake = true
+	fx.burst(m.pos, Color("c01f2e"), 6, 150.0)
+	shove(m, pos, 22.0, 14.0)
+	if m.hp > 0.0 or not m in monsters:
+		return
+	monsters.erase(m)
+	GameManager.add_score(8)
+	fx.burst(m.pos, Color("c01f2e"), 16)
+	xp += KINDS[m.kind].xp
+	if xp >= level * 30:
+		xp -= level * 30
+		level += 1
+		hp_max += 12.0
+		hp = minf(hp_max, hp + 30.0)
+		mana_max += 5.0
+		dmg += 0.6
+		fx.ring(pos, Color("ffe66b"), 80.0)
+		fx.popup(pos - Vector2(0, 34), "Niveau %d !" % level if SaveSystem.lang == "fr" else "Level %d!" % level, Color("ffe66b"), 18)
+	var luck := rng.randf()
+	if luck < 0.22:
+		items.append({"pos": m.pos, "kind": "potion"})
+	elif luck < 0.5:
+		items.append({"pos": m.pos, "kind": "gold"})
+
+func _hit_boss(n: float) -> void:
+	boss.hp -= n
+	boss.hit = 0.1
+	boss.awake = true
+	fx.burst(boss.pos, Color("ff7a3c"), 8, 170.0)
+	if boss.hp <= 0.0:
+		finished = true
+		for i in 5:
+			fx.boom(boss.pos + Vector2(rng.randf_range(-50, 50), rng.randf_range(-50, 50)), 1.3)
+		fx.shake(16.0)
+		boss = {}
+		GameManager.add_score(200 + int(time_left / 2.0))
+		level_won.emit()
+
+func _take_items() -> void:
+	for i in items.duplicate():
+		if i.pos.distance_to(pos) > 30.0:
+			continue
+		items.erase(i)
+		fx.burst(i.pos, Color("ffe66b"), 8)
+		var fr := SaveSystem.lang == "fr"
+		match i.kind:
+			"potion":
+				potions += 1
+				fx.popup(i.pos, "+1 potion", Color("ff6b81"))
+			"gold":
+				GameManager.add_score(15)
+				fx.popup(i.pos, "+15")
+			"sword":
+				dmg += 1.0
+				fx.popup(i.pos, "Épée affûtée" if fr else "Sharper sword", Color("9fd4ff"), 16)
+			"armor":
+				armor = minf(0.6, armor + 0.2)
+				fx.popup(i.pos, "Armure" if fr else "Armor", Color("9fd4ff"), 16)
+
+func _hurt(n: float) -> void:
+	hp -= n * (1.0 - armor)
+	hurt_t = 0.2
+	fx.shake(4.0)
+	fx.burst(pos, Color("c01f2e"), 6)
+
+func _update_bolts(delta: float) -> void:
+	for b in bolts:
+		b.pos += b.vel * delta
+		if solid(cell_at(b.pos)):
+			b.dead = true
+		elif b.foe:
+			if b.pos.distance_to(pos) < 20.0:
+				b.dead = true
+				_hurt(12.0)
+		else:
+			if boss and boss.pos.distance_to(b.pos) < 52.0:
+				b.dead = true
+				_hit_boss(dmg * 1.5)
+				if finished:
+					break
+			for m in monsters:
+				if m.pos.distance_to(b.pos) < 26.0:
+					b.dead = true
+			if b.has("dead"):
+				for m in monsters.duplicate():
+					if m.pos.distance_to(b.pos) < 60.0:
+						_hit(m, dmg * 1.5)
+		if b.has("dead"):
+			fx.boom(b.pos, 0.6)
+	bolts = bolts.filter(func(b): return not b.has("dead"))
+
+func _update_monster(m: Dictionary, delta: float) -> void:
+	m.hit -= delta
+	m.cd -= delta
+	var k: Dictionary = KINDS[m.kind]
+	var far: float = m.pos.distance_to(pos)
+	if not m.awake:
+		if far < 210.0 and sight(m.pos, pos):
+			for o in monsters:
+				if o.pos.distance_to(m.pos) < 190.0:
+					o.awake = true
+		return
+	if flow.get(cell_at(m.pos), 99) > 12:
+		return
+	chase(m, pos, k.speed * delta * (0.3 if m.cd > 0.6 else 1.0), 14.0, 28.0, monsters)
+	if far < 36.0 and m.cd <= 0.0:
+		m.cd = 1.0
+		_hurt(k.dmg)
+
+func _update_boss(delta: float) -> void:
+	boss.hit -= delta
+	if not boss.awake:
+		if rooms[boss_room].rect.has_point(cell_at(pos)):
+			boss.awake = true
+			fx.popup(boss.pos - Vector2(0, 60), "SEIGNEUR DES OMBRES" if SaveSystem.lang == "fr" else "LORD OF SHADOWS", Color("ff5a3c"), 20)
+			fx.shake(8.0)
+		return
+	boss.t -= delta
+	boss.left = pos.x < boss.pos.x
+	if boss.pos.distance_to(pos) > 56.0:
+		boss.pos = slide(boss.pos, (boss.pos.direction_to(pos) if sight(boss.pos, pos) else descend(boss.pos, flow)) * 62.0 * delta, 22.0)
+	elif boss.t < 1.2:
+		boss.t = 2.0
+		_hurt(16.0)
+	if boss.t <= 0.0:
+		boss.t = 2.4
+		boss.ring += 1
+		var n := 9 if boss.ring % 2 else 3
+		for i in n:
+			var a: float = TAU * i / n + boss.ring if n == 9 else boss.pos.angle_to_point(pos) + (i - 1) * 0.35
+			bolts.append({"pos": boss.pos, "vel": Vector2.from_angle(a) * 170.0, "foe": true})
+
+func _tiny(t: Vector2i, p: Vector2, size := 48.0, flip := false, tint := Color.WHITE) -> void:
+	Kit.tile(self, DIR + "tiny.png", Rect2(t * 16, Vector2(16, 16)), p, Vector2(size, size), flip, tint)
+
+func _cave(t: Vector2i, p: Vector2, tint := Color.WHITE, size := 48.0) -> void:
+	Kit.tile(self, DIR + "caves.png", Rect2(t * 17, Vector2(16, 16)), p, Vector2(size, size), false, tint)
 
 func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "0a0508"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for r in ROWS:
-		for c in COLS:
-			if walls[r * COLS + c]:
-				draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color("2a1a12"))
-	for l in loots:
-		draw_circle(l.pos, 7, Color(l.color))
+	draw_rect(Rect2(0, 0, 960, 540), Color("08070d"))
+	var o := world_origin()
+	draw_set_transform(o)
+	var v := visible_cells()
+	for y in range(v.position.y, v.end.y):
+		for x in range(v.position.x, v.end.x):
+			var c := Vector2i(x, y)
+			var p := center(c)
+			var n := absi(x * 11 + y * 7 + x * y * 3)
+			if cell(c) != WALL:
+				var evil: bool = rooms[boss_room].rect.has_point(c)
+				_cave(Vector2i(16 + n % 4, 11 if evil else 10), p, Color(1.0, 0.5, 0.45) if evil else Color(0.62, 0.6, 0.72))
+				if cell(c + Vector2i.UP) == WALL:
+					draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 12)), Color(0, 0, 0, 0.4))
+				if n % 19 == 0:
+					_cave(Vector2i(n % 4, 2), p)
+			elif cell(c + Vector2i.DOWN) != WALL:
+				_cave(Vector2i(8 + n % 4, 3 if n % 5 == 0 else 2), p, Color(0.8, 0.75, 0.9))
+				if n % 7 == 0:
+					_cave(Vector2i(4 + n % 2, 3), p, Color(0.8, 0.9, 0.8))
+			else:
+				draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 48)), Color("16131f"))
+				if cell(c + Vector2i.UP) != WALL:
+					draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 6)), Color("6d6880"))
+				for s in [-1, 1]:
+					if cell(c + Vector2i(s, 0)) != WALL:
+						draw_rect(Rect2(p + Vector2(-24 if s < 0 else 18, -24), Vector2(6, 48)), Color("6d6880"))
+	for t in torches:
+		_cave(Vector2i(13 + int(anim_t * 8.0) % 2, 17), t)
+	for c in pillars:
+		Kit.glow(self, center(c) + Vector2(4, 14), 34, Color(0, 0, 0, 0.7))
+		_cave(Vector2i(0, 5), center(c) - Vector2(0, 48), Color(0.8, 0.78, 0.9))
+		_cave(Vector2i(0, 6), center(c), Color(0.8, 0.78, 0.9))
+	for i in items:
+		var p: Vector2 = i.pos + Vector2(0, sin(anim_t * 4.0 + i.pos.x) * 2.0)
+		Kit.glow(self, p, 30, Color(1.0, 0.8, 0.4, 0.5))
+		match i.kind:
+			"potion": _tiny(Vector2i(7, 9), p, 40.0)
+			"sword": _tiny(Vector2i(8, 8), p, 44.0)
+			"armor": _tiny(Vector2i(6, 8), p, 44.0)
+			"gold": _cave(Vector2i(15, 12), p, Color(1.2, 1.2, 1.0))
 	for m in monsters:
-		draw_circle(m.pos, 12 if not m.boss else 20, Color(m.color))
-		draw_rect(Rect2(m.pos.x - 16, m.pos.y - (20 if not m.boss else 30), 32, 5), Color("331111"))
-		draw_rect(Rect2(m.pos.x - 16, m.pos.y - (20 if not m.boss else 30), 32 * max(0.0, m.hp) / m.max_hp, 5), Color("ff4444"))
-	man.draw_on(self, Color(palette.get("player", "ffee00")), 3.5)
-	var font := UiTheme.font()
-	draw_rect(Rect2(16, 16, 200, 12), Color("331111"))
-	draw_rect(Rect2(16, 16, 200 * max(0.0, hp) / 100.0, 12), Color("ff4444"))
-	draw_string(font, Vector2(16, 48), "DMG: %.0f  Kills: %d  Temps: %d  Entree=attaque" % [dmg, kills, int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+		var k: Dictionary = KINDS[m.kind]
+		var hop := absf(sin(anim_t * 9.0 + m.pos.x * 0.05)) * (4.0 if m.awake else 0.0)
+		var tint := Color(4, 3, 3) if m.hit > 0.0 else (Color.WHITE if m.awake else Color(0.7, 0.7, 0.8))
+		Kit.glow(self, m.pos + Vector2(0, 18), 22, Color(0, 0, 0, 0.7))
+		if k.has("fig"):
+			Kit.figure(self, DIR + "chars.png", k.fig, m.pos - Vector2(0, hop), 48.0, m.left, tint)
+		else:
+			_tiny(k.t, m.pos - Vector2(0, hop), 48.0, m.left, tint)
+		if m.hp < k.hp:
+			UiTheme.bar(self, Rect2(m.pos - Vector2(18, 34), Vector2(36, 7)), m.hp / k.hp, Color("e23b4e"))
+	if boss:
+		Kit.glow(self, boss.pos + Vector2(0, 50), 80, Color(0, 0, 0, 0.8))
+		Kit.glow(self, boss.pos, 110 + 8 * sin(anim_t * 5.0), Color(1.0, 0.25, 0.1, 0.55))
+		_tiny(Vector2i(2, 9), boss.pos - Vector2(0, absf(sin(anim_t * 5.0)) * 6.0), 128.0, boss.left, Color(3, 3, 3) if boss.hit > 0.0 else Color(0.9, 0.5, 0.75))
+	if hp > 0.0:
+		var hop := absf(sin(anim_t * 11.0)) * 4.0 if walking else 0.0
+		var p := pos - Vector2(0, hop)
+		Kit.glow(self, pos + Vector2(0, 19), 24, Color(0, 0, 0, 0.7))
+		var layers: Array = [Vector2i(0, 0), Vector2i(16, 0) if armor == 0.0 else Vector2i(10, 4), Vector2i(20, 3) if armor < 0.3 else Vector2i(27, 0)]
+		if armor > 0.0:
+			layers.append(Vector2i(37, 0))
+		Kit.figure(self, DIR + "chars.png", layers, p, 48.0, left, Color(3, 1.4, 1.4) if hurt_t > 0.0 else Color.WHITE)
+		var t := clampf(swing_t / SWING, 0.0, 1.0)
+		var a := face.angle() + (lerpf(1.2, -1.2, t) if swing_t > 0.0 else 0.5)
+		if swing_t > 0.0:
+			for i in 7:
+				var b := face.angle() + lerpf(-1.2, lerpf(1.2, -1.2, t), i / 6.0)
+				draw_arc(p, 46.0, b - 0.15, b + 0.15, 5, Color(1, 0.95, 0.8, 0.12 * i), 14.0)
+		draw_set_transform(o + p + Vector2.from_angle(a) * 24.0, a + PI / 2.0)
+		_tiny(Vector2i(8, 8), Vector2.ZERO, 42.0)
+		draw_set_transform(o)
+	for b in bolts:
+		Kit.glow(self, b.pos, 34, Color(1.0, 0.45, 0.1, 0.95) if not b.foe else Color(0.9, 0.2, 1.0, 0.9))
+		Kit.glow(self, b.pos, 13, Color(1, 1, 0.8))
+		fx.puff(b.pos, Color(1.0, 0.5, 0.2, 0.25), 1) if Engine.get_physics_frames() % 4 == 0 else null
+	var lights: Array = [[pos, 290.0, 1.0]]
+	for t in torches:
+		lights.append([t, 170.0 + 8.0 * sin(anim_t * 9.0 + t.x), 0.8])
+		Kit.glow(self, t, 120, Color(1.0, 0.55, 0.2, 0.22 + 0.04 * sin(anim_t * 11.0 + t.x)))
+	for b in bolts:
+		lights.append([b.pos, 150.0, 0.7])
+	if boss and boss.awake:
+		lights.append([boss.pos, 260.0, 0.8])
+	draw_darkness(lights, Color(0.02, 0.01, 0.05, 0.95))
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
+	_orb(Vector2(58, 480), hp / hp_max, Color("d3202f"))
+	_orb(Vector2(902, 480), mana / mana_max, Color("2c62e6"))
+	for i in mini(potions, 8):
+		_tiny(Vector2i(7, 9), Vector2(126 + i * 26, 508), 36.0)
+	UiTheme.text(self, Vector2(480, 520), ("Niveau %d" if SaveSystem.lang == "fr" else "Level %d") % level, 14, Color("ffe66b"), 0)
+	UiTheme.bar(self, Rect2(380, 526, 200, 8), float(xp) / (level * 30), Color("ffe66b"))
+	UiTheme.text(self, Vector2(16, 28), ("Temps %d" if SaveSystem.lang == "fr" else "Time %d") % ceili(time_left), 13, Color("ff6b6b") if time_left < 30 else Color.WHITE)
+	if boss and boss.awake:
+		UiTheme.bar(self, Rect2(280, 14, 400, 18), boss.hp / BOSS_HP, Color("ff5a3c"))
+	draw_minimap(Vector2(960 - w * 3.6 - 12, 12), 3.6, [[cell_at(pos), Color("5fff8a")], [room_center(boss_room), Color("ff5a3c")]])
+
+## Fiole ronde qui se vide, comme dans l'original.
+func _orb(c: Vector2, ratio: float, color: Color) -> void:
+	draw_circle(c, 47, Color("2a2433"))
+	draw_circle(c, 43, Color(color.darkened(0.85), 1.0))
+	var y := lerpf(41.0, -41.0, clampf(ratio, 0.0, 1.0))
+	while y < 41.0:
+		var half := sqrt(maxf(0.0, 41.0 * 41.0 - y * y))
+		draw_rect(Rect2(c + Vector2(-half, y), Vector2(half * 2.0, 3.0)), color.lerp(Color.BLACK, (y + 41.0) / 200.0))
+		y += 3.0
+	Kit.glow(self, c - Vector2(14, 16), 20, Color(1, 1, 1, 0.5))
+	draw_arc(c, 45, 0, TAU, 48, Color("8d7f63"), 4.0, true)

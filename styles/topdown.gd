@@ -302,3 +302,22 @@ func draw_smooth_walls(top: Color, edge: Color, front: Color) -> void:
 						else:
 							var tall := cs * 0.62 + 4.0 if cell(c + Vector2i.DOWN) != WALL else cs
 							draw_rect(Rect2(r.position + Vector2(cs - 4.0 if d.x > 0 else 0.0, 0), Vector2(4, tall)), edge)
+
+## Obscurité lissée d'une case à l'autre. lights : [[position, rayon, force], ...]. À dessiner dans le repère du monde.
+func draw_darkness(lights: Array, dark: Color) -> void:
+	var v := visible_cells()
+	var near := lights.filter(func(l): return Rect2(cam, VIEW).grow(l[1]).has_point(l[0]))
+	var level: Array = []
+	for y in range(v.position.y, v.end.y + 1):
+		var row := PackedColorArray()
+		for x in range(v.position.x, v.end.x + 1):
+			var p := Vector2(x, y) * cs
+			var a := 0.0
+			for l in near:
+				a += l[2] * smoothstep(1.0, 0.15, p.distance_to(l[0]) / l[1])
+			row.append(Color(dark, dark.a * (1.0 - minf(a, 1.0))))
+		level.append(row)
+	for y in v.size.y:
+		for x in v.size.x:
+			var p := Vector2(v.position + Vector2i(x, y)) * cs
+			draw_polygon([p, p + Vector2(cs, 0), p + Vector2(cs, cs), p + Vector2(0, cs)], [level[y][x], level[y][x + 1], level[y + 1][x + 1], level[y + 1][x]])

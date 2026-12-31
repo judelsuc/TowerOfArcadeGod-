@@ -45,3 +45,8 @@ static func art(name: String, rows: Array, colors: Dictionary) -> Texture2D:
 					im.set_pixel(x, y, Color(colors[rows[y][x]]))
 		_art[name] = ImageTexture.create_from_image(im)
 	return _art[name]
+
+## Personnage de la planche « roguelike characters » : corps, habits, casque, arme superposés (cases de 16 px, marge de 1).
+static func figure(c: CanvasItem, path: String, layers: Array, center: Vector2, size: float, flip := false, tint := Color.WHITE) -> void:
+	for l: Vector2i in layers:
+		tile(c, path, Rect2(l * 17, Vector2(16, 16)), center, Vector2(size, size), flip, tint)
