@@ -37,7 +37,6 @@ func tick(_f: int) -> void:
 		var s: Dictionary = g.body.duplicate()
 		s.t = g.t
 		s.wi = 0
-		_step(s, 1, false, 1)
 		plan = search(s, ACTS.size(), _step, _heur, _id)
 	var a: Array = ACTS[plan[_n / slice]] if _n / slice < plan.size() else ACTS[1]
 	_n += 1
