@@ -29,7 +29,12 @@ var props: Array = []
 var foes: Array = []
 var shots: Array = []
 var bolts: Array = []
-var fx: Array = []
+var fx := Fx.new()
+var blasts: Array = []  ## {"p","t","s"}
+var glow := Node2D.new()
+var over := Node2D.new()
+const ART := "res://assets/sprites/spaceharrier/"
+const INK := Color("2c2a3c")
 var prop_t := 2.0
 var foe_t := 2.5
 var waves := 0
@@ -40,6 +45,13 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 3030
 	palette = data.params.get("palette", {})
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	glow.draw.connect(_draw_glow)
+	over.draw.connect(_draw_over)
+	add_child(glow)
+	add_child(over)
 	hits = data.params.get("player_hits", 3)
 	target_dist = data.params.get("har_dist", 5000.0)
 
@@ -53,12 +65,14 @@ func project(x: float, y: float, z: float) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	t += delta
-	for f in fx:
-		f.p += f.v * delta
-		f.t -= delta
-	fx = fx.filter(func(f): return f.t > 0.0)
+	fx.update(delta)
+	for b in blasts:
+		b.t += delta
+	blasts = blasts.filter(func(b): return b.t < 0.4)
 	man.update(delta)
 	queue_redraw()
+	glow.queue_redraw()
+	over.queue_redraw()
 	if finished:
 		return
 	invuln = maxf(0.0, invuln - delta)
@@ -84,9 +98,10 @@ func _physics_process(delta: float) -> void:
 	if prop_t <= 0.0:
 		prop_t = rng.randf_range(0.45, 0.9) * (1.0 if boss.is_empty() else 2.5)
 		var kind := "tree" if rng.randf() < 0.55 else "rock"
+		var skin: String = ["treePalm", "treeLong", "treePine", "mushroom_red"][rng.randi_range(0, 3)] if kind == "tree" else ("rock" if rng.randf() < 0.65 else "bush")
 		# Un obstacle sur trois arrive droit sur le joueur.
 		var x := hero.x if rng.randf() < 0.33 else rng.randf_range(-560, 560)
-		props.append({"kind": kind, "x": x, "z": FAR})
+		props.append({"kind": kind, "skin": skin, "x": x, "z": FAR})
 	_world(delta)
 
 func _spawn_wave() -> void:
@@ -143,6 +158,7 @@ func _world(delta: float) -> void:
 				e.hp = 0
 				b.z = 99.0
 				GameManager.add_score(6)
+				fx.popup(project(e.x, e.y, e.z), "+6")
 				_boom(project(e.x, e.y, e.z), scale_at(e.z) * 1.6)
 				break
 		if not boss.is_empty() and absf(boss.z - b.z) < 0.7 and Vector2(boss.x - b.x, boss.y - b.y).length() < 90:
@@ -184,6 +200,7 @@ func _hurt() -> void:
 		return
 	hits -= 1
 	invuln = 2.0
+	fx.shake(12.0)
 	_boom(project(hero.x, hero.y + 50, 0), 1.0)
 	if hits <= 0:
 		finished = true
@@ -191,13 +208,37 @@ func _hurt() -> void:
 		level_lost.emit()
 
 func _boom(p: Vector2, s: float) -> void:
-	for i in 14:
-		fx.append({"p": p, "v": Vector2.from_angle(i * TAU / 14) * rng.randf_range(60, 240) * s, "t": 0.5, "s": s})
+	fx.boom(p, clampf(s, 0.4, 1.5))
+	blasts.append({"p": p, "t": 0.0, "s": s})
+
+func _spr(name: String, p: Vector2, size: Vector2, col := Color.WHITE, foot := false, rot := 0.0, on: CanvasItem = self) -> void:
+	on.draw_set_transform(p + fx.offset, rot, Vector2(signf(size.x), 1))
+	var a := size.abs()
+	on.draw_texture_rect(Sprites.tex(ART + name), Rect2(Vector2(-a.x / 2, -a.y if foot else -a.y / 2), a), false, col)
+	on.draw_set_transform(Vector2.ZERO)
+
+func _sky() -> void:
+	var c := [Color("2a2a78"), Color("b05ab8"), Color("ffc0a0")]
+	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(PW + 20, -20), Vector2(PW + 20, 130), Vector2(-20, 130)]), PackedColorArray([c[0], c[0], c[1], c[1]]))
+	draw_polygon(PackedVector2Array([Vector2(-20, 130), Vector2(PW + 20, 130), Vector2(PW + 20, HORIZON + 10), Vector2(-20, HORIZON + 10)]), PackedColorArray([c[1], c[1], c[2], c[2]]))
+	for i in 40:
+		draw_circle(Vector2(fposmod(i * 211.3 - hero.x * 0.03, PW), fmod(i * 47.9, 120.0)), 0.8 + (i % 3) * 0.5, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 2.0 + i)))
+	_spr("planet1.webp", Vector2(700 - hero.x * 0.05, 118), Vector2(270, 270), Color(1, 0.94, 0.97))
+	_spr("planet2.webp", Vector2(170 - hero.x * 0.06, 62), Vector2(74, 74))
+	var x := fposmod(-hero.x * 0.09 + t * 4.0, 640.0) - 640.0
+	while x < PW:
+		draw_texture_rect(Sprites.tex(ART + "cloudLayerB1.png"), Rect2(x, HORIZON - 92, 641, 250), false, Color(1.0, 0.78, 0.86, 0.75))
+		x += 640.0
+	x = fposmod(-hero.x * 0.14, 560.0) - 560.0
+	while x < PW:
+		draw_texture_rect(Sprites.tex(ART + "mountains.png"), Rect2(x, HORIZON - 62, 561, 210), false, Color(0.62, 0.42, 0.85))
+		x += 560.0
 
 func _floor() -> void:
-	var a := Color("4f9e4a")
-	var b := Color("3f8a3e")
-	draw_rect(Rect2(0, HORIZON, PW, PH - HORIZON), a)
+	var a := Color("2fae9a")
+	var b := Color("238a90")
+	var haze := Color("ffb8b0")
+	draw_rect(Rect2(-20, HORIZON, PW + 40, PH - HORIZON + 20), a)
 	var off := fposmod(t * RUN, 2.0)
 	for k in range(-1, 16):
 		var z0 := maxf(-0.6, k * 1.0 - off + 1.0)
@@ -207,35 +248,30 @@ func _floor() -> void:
 		for c in range(-8, 9):
 			if (c + k) % 2 == 0:
 				draw_colored_polygon(PackedVector2Array([project(c * 160, 0, z0), project(c * 160 + 160, 0, z0), project(c * 160 + 160, 0, z1), project(c * 160, 0, z1)]), b)
+	# Brume à l'horizon, sol plus sombre devant.
+	draw_polygon(PackedVector2Array([Vector2(-20, HORIZON - 1), Vector2(PW + 20, HORIZON - 1), Vector2(PW + 20, HORIZON + 90), Vector2(-20, HORIZON + 90)]), PackedColorArray([haze, haze, Color(haze, 0), Color(haze, 0)]))
+	draw_polygon(PackedVector2Array([Vector2(-20, 420), Vector2(PW + 20, 420), Vector2(PW + 20, PH + 20), Vector2(-20, PH + 20)]), PackedColorArray([Color(0.05, 0.1, 0.3, 0), Color(0.05, 0.1, 0.3, 0), Color(0.05, 0.1, 0.3, 0.4), Color(0.05, 0.1, 0.3, 0.4)]))
+
+func _fade(z: float) -> Color:
+	return Color(1, 1, 1, clampf((FAR + 0.3 - z) / 2.5, 0, 1) * clampf((z + 0.8) * 4.0, 0.0, 1.0))
 
 func _draw_prop(p: Dictionary) -> void:
 	var s := scale_at(p.z)
-	var base := project(p.x, 0, p.z)
-	draw_set_transform(base, 0.0, Vector2(s, s))
-	if p.kind == "tree":
-		draw_rect(Rect2(-16, -300, 32, 300), Color("6b4a2a"))
-		draw_rect(Rect2(-16, -300, 10, 300), Color("8a6338"))
-		for c in [Vector2(-40, -300), Vector2(40, -300), Vector2(0, -345)]:
-			draw_circle(c, 48, Color("1f6b35"))
-			draw_circle(c + Vector2(-8, -10), 32, Color("2f8c48"))
-	else:
-		draw_colored_polygon(PackedVector2Array([Vector2(-55, 0), Vector2(-38, -44), Vector2(-5, -62), Vector2(34, -48), Vector2(55, 0)]), Color("7a7480"))
-		draw_colored_polygon(PackedVector2Array([Vector2(-55, 0), Vector2(-38, -44), Vector2(-5, -62), Vector2(-16, 0)]), Color("9c96a4"))
-	draw_set_transform(Vector2.ZERO)
+	var tex := Sprites.tex(ART + p.skin + ".png")
+	var size := tex.get_size()
+	# Même zone de choc pour tous : tronc haut de 340, ou rocher bas.
+	var h: float = 400.0 if p.kind == "tree" else 120.0
+	if p.skin == "mushroom_red":
+		h = 900.0  # le champignon n'occupe que le bas de son image
+	_shadow(p.x, p.z, 60)
+	_spr(p.skin + ".png", project(p.x, 0, p.z), Vector2(size.x / size.y * h, h) * s, _fade(p.z), true)
 
 func _shadow(x: float, z: float, r: float) -> void:
-	draw_set_transform(project(x, 0, z), 0.0, Vector2(1, 0.3) * scale_at(z))
-	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.3))
+	draw_set_transform(project(x, 0, z) + fx.offset, 0.0, Vector2(1, 0.3) * scale_at(z))
+	draw_circle(Vector2.ZERO, r, Color(0, 0.05, 0.15, 0.3))
 	draw_set_transform(Vector2.ZERO)
 
-func _draw() -> void:
-	draw_rect(Rect2(0, 0, PW, HORIZON), Color("5aa7e8"))
-	draw_rect(Rect2(0, HORIZON - 70, PW, 70), Color("9ed0f5"))
-	for i in 7:
-		var mx := fposmod(i * 190.0 - hero.x * 0.1, PW + 200) - 100
-		draw_colored_polygon(PackedVector2Array([Vector2(mx - 110, HORIZON), Vector2(mx, HORIZON - 34 - i % 3 * 16), Vector2(mx + 110, HORIZON)]), Color("6f8fb8"))
-	_floor()
-	# Tout ce qui a une profondeur est dessiné du plus loin au plus proche.
+func _items() -> Array:
 	var items: Array = []
 	for p in props:
 		items.append([p.z, "prop", p])
@@ -243,73 +279,117 @@ func _draw() -> void:
 		items.append([e.z, "foe", e])
 	for s in shots:
 		items.append([s.p.z, "shot", s])
-	for b in bolts:
-		items.append([b.z, "bolt", b])
 	if not boss.is_empty():
 		items.append([boss.z, "boss", boss])
 	items.append([0.0, "hero", null])
 	items.sort_custom(func(a, b): return a[0] > b[0])
-	for it in items:
+	return items
+
+func _draw() -> void:
+	_sky()
+	_floor()
+	# Tout ce qui a une profondeur est dessiné du plus loin au plus proche.
+	for it in _items():
 		var o = it[2]
 		match it[1]:
 			"prop":
 				_draw_prop(o)
 			"foe":
 				_shadow(o.x, o.z, 40)
-				var p := project(o.x, o.y, o.z)
-				var s := scale_at(o.z)
-				var c := Color("e84a6a") if o.rush else Color("9a5ae0")
-				draw_circle(p, 44 * s, c)
-				draw_circle(p - Vector2(10, 12) * s, 22 * s, c.lightened(0.3))
-				draw_circle(p + Vector2(0, 4) * s, 14 * s, Color.WHITE)
-				draw_circle(p + Vector2(0, 4) * s, 7 * s, Color.BLACK)
-				for k in 4:
-					draw_line(p + Vector2(-30 + k * 20, 34) * s, p + Vector2(-34 + k * 22 + sin(t * 9 + k) * 8, 66) * s, c, 6 * s)
+				var s := scale_at(o.z) * 150.0
+				var flap := fmod(t + o.i, 0.16) < 0.08
+				if o.rush:
+					_spr("fish_purple_up.png" if flap else "fish_purple_down.png", project(o.x, o.y, o.z), Vector2(s, s) * 0.95, _fade(o.z), false, sin(t * 6.0 + o.i) * 0.3)
+				else:
+					_spr("bee_a.png" if flap else "bee_b.png", project(o.x, o.y, o.z), Vector2(s if o.x > hero.x else -s, s), _fade(o.z))
 			"boss":
 				_draw_boss(o)
 			"shot":
 				_shadow(o.p.x, o.p.z, 20)
-				var p := project(o.p.x, o.p.y, o.p.z)
-				var s := scale_at(o.p.z)
-				draw_circle(p, 26 * s, Color("ff5522"))
-				draw_circle(p, 15 * s, Color("ffee66"))
-			"bolt":
-				var p := project(o.x, o.y, o.z)
-				draw_circle(p, 16 * scale_at(o.z) + 2, Color("66ffff"))
-				draw_circle(p, 8 * scale_at(o.z) + 1, Color.WHITE)
 			"hero":
 				_shadow(hero.x, 0, 34)
 				if invuln <= 0.0 or fmod(invuln, 0.2) < 0.12 or hits <= 0:
-					var feet := project(hero.x, hero.y, 0)
+					var feet := project(hero.x, hero.y, 0) + fx.offset
 					man.pos = feet - Vector2(0, 44)
-					man.draw_on(self, Color(palette.get("player", "ffee00")), 6.0)
-					draw_line(man.pos + Vector2(10, -26), man.pos + Vector2(16, -52), Color("334455"), 9.0)
-	for f in fx:
-		draw_circle(f.p, (16.0 * f.t + 2.0) * f.s, Color(1.0, 0.4 + f.t, 0.2, f.t * 2.0))
+					man.draw_on(self, Color("f4f6ff"), 7.0)
+					var g := man.pos + Vector2(12, -24)
+					draw_line(g + Vector2(-2, 4), g + Vector2(7, -34), INK, 16.0)
+					draw_line(g + Vector2(-1, 1), g + Vector2(6, -31), Color("e05a4a"), 10.0)
+					draw_line(g + Vector2(1, -2), g + Vector2(5, -26), Color("ffb090"), 3.0)
+
+func _draw_glow() -> void:
+	for s in shots:
+		var k: float = scale_at(s.p.z) * 100.0
+		var p := project(s.p.x, s.p.y, s.p.z)
+		_spr("light_01.png", p, Vector2(k, k) * 1.2, Color(1.0, 0.3, 0.1), false, t * 8.0, glow)
+		_spr("fire_01.png", p, Vector2(k, k) * 0.9, Color(1.0, 0.8, 0.3), false, -t * 6.0, glow)
+	for b in bolts:
+		var k: float = scale_at(b.z) * 95.0
+		var p := project(b.x, b.y, b.z)
+		_spr("glow.png", p, Vector2(k, k), Color(0.2, 0.8, 1.0), false, 0.0, glow)
+		_spr("star_07.png", p, Vector2(k, k) * 0.8, Color(0.9, 1.0, 1.0), false, t * 10.0, glow)
+	if fire_cd > 0.09 and hits > 0:
+		_spr("star_07.png", project(hero.x, hero.y, 0) + Vector2(20, -106), Vector2(80, 80), Color(0.6, 0.9, 1.0), false, t * 20.0, glow)
+	for b in blasts:
+		var q: float = b.t / 0.4
+		var w: float = 190.0 * b.s * (0.5 + q)
+		_spr("fire_01.png", b.p, Vector2(w, w), Color(1.0, 0.7 - q * 0.4, 0.3, 1.0 - q), false, b.s * 7.0, glow)
+
+func _draw_over() -> void:
+	fx.draw(over)
 	for i in hits:
-		draw_circle(Vector2(26 + i * 28, 22), 9, Color("ff3355"))
+		_spr("heart.png", Vector2(28 + i * 36, 24), Vector2(58, 58), Color.WHITE, false, 0.0, over)
 	if boss.is_empty():
-		draw_rect(Rect2(300, 16, 360, 10), Color(0, 0, 0, 0.35))
-		draw_rect(Rect2(300, 16, 360 * clampf(dist / target_dist, 0, 1), 10), Color("66ffcc"))
+		UiTheme.bar(over, Rect2(300, 16, 360, 12), dist / target_dist if not finished else 1.0, Color("7affd0"))
 	else:
-		draw_rect(Rect2(300, 16, 360, 12), Color(0.3, 0, 0))
-		draw_rect(Rect2(300, 16, 360 * boss.hp / 40.0, 12), Color("ff4444"))
+		UiTheme.bar(over, Rect2(300, 16, 360, 14), boss.hp / 40.0, Color("ff5a5a"))
+		UiTheme.text(over, Vector2(480, 54), "DRAGON", 14, Color("ffd0a0"), 0)
 
 func _draw_boss(o: Dictionary) -> void:
-	for i in range(6, -1, -1):
+	for i in range(8, -1, -1):
 		# Le corps suit la tête avec du retard.
-		var bt: float = o.t - i * 0.22
-		var z: float = o.z + i * 0.45
+		var bt: float = o.t - i * 0.17
+		var z: float = o.z + i * 0.38
 		var bx := sin(bt * 0.9) * 300.0 if i > 0 else float(o.x)
 		var by := 170.0 + sin(bt * 1.7) * 90.0 if i > 0 else float(o.y)
-		var p := project(bx, by, z)
+		var p := project(bx, by, z) + fx.offset
 		var s := scale_at(z)
-		var c := Color.WHITE if o.flash > 0.0 else Color("3fae5a").darkened(i * 0.06)
-		draw_circle(p, (92.0 - i * 9.0) * s, c)
-		draw_circle(p + Vector2(0, 20) * s, (60.0 - i * 7.0) * s, Color("ffe08a"))
+		var r: float = (92.0 - i * 7.5) * s
+		var c := Color.WHITE if o.flash > 0.0 else (Color("ef5a6a") if i % 2 == 0 else Color("f58a5a"))
+		_shadow(bx, z, 80.0 - i * 6)
+		# Crête.
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.4, -r * 0.8), p + Vector2(0, -r * 1.55), p + Vector2(r * 0.4, -r * 0.8)]), INK)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.27, -r * 0.8), p + Vector2(0, -r * 1.38), p + Vector2(r * 0.27, -r * 0.8)]), Color("ffd45a"))
+		draw_circle(p, r + 5.0 * s + 1.0, INK)
+		draw_circle(p, r, c.darkened(0.2))
+		draw_circle(p - Vector2(0, r * 0.1), r * 0.88, c)
+		draw_circle(p + Vector2(0, r * 0.34), r * 0.6, Color("ffe6b0") if o.flash <= 0.0 else Color.WHITE)
+		draw_circle(p + Vector2(-r * 0.35, -r * 0.5), r * 0.17, Color(1, 1, 1, 0.5))
+		if i == 1:
+			# Ailes qui battent.
+			var f := sin(t * 7.0) * 0.5
+			for k in [-1, 1]:
+				var tip := p + Vector2(k * r * 2.9, -r * (1.2 + f))
+				var wing := PackedVector2Array([p + Vector2(k * r * 0.7, -r * 0.4), tip, p + Vector2(k * r * 2.2, -r * 0.1 * (1 + f)), p + Vector2(k * r * 1.7, r * 0.35), p + Vector2(k * r * 0.8, r * 0.25)])
+				draw_colored_polygon(wing, Color("a03a8a"))
+				wing.append(wing[0])
+				draw_polyline(wing, INK, 5.0 * s + 1.5, true)
+				draw_line(wing[0], wing[2], INK, 3.0 * s + 1.0, true)
 		if i == 0:
 			for k in [-1, 1]:
-				draw_colored_polygon(PackedVector2Array([p + Vector2(k * 40, -70) * s, p + Vector2(k * 95, -150) * s, p + Vector2(k * 78, -48) * s]), Color("fff0c0"))
-				draw_circle(p + Vector2(k * 38, -22) * s, 20 * s, Color.WHITE)
-				draw_circle(p + Vector2(k * 34, -18) * s, 9 * s, Color("cc0000"))
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-45, 28) * s, p + Vector2(45, 28) * s, p + Vector2(0, 74) * s]), Color("aa1122"))
+				var horn := PackedVector2Array([p + Vector2(k * 40, -66) * s, p + Vector2(k * 104, -158) * s, p + Vector2(k * 78, -44) * s])
+				draw_colored_polygon(horn, Color("fff0c0"))
+				horn.append(horn[0])
+				draw_polyline(horn, INK, 6.0 * s, true)
+				var eye := p + Vector2(k * 36, -24) * s
+				draw_circle(eye, 25 * s, INK)
+				draw_circle(eye, 20 * s, Color("fff6a0"))
+				draw_circle(eye + Vector2(-k * 5, 4) * s, 10 * s, INK)
+				draw_line(eye + Vector2(-k * 28, -8) * s, eye + Vector2(k * 24, -28) * s, INK, 9 * s, true)
+			var open: float = 26.0 + 22.0 * clampf(1.0 - o.cd * 2.0, 0, 1)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-50, 24) * s, p + Vector2(50, 24) * s, p + Vector2(28, 30 + open) * s, p + Vector2(-28, 30 + open) * s]), Color("5a1020"))
+			for k in 5:
+				var x := -40.0 + k * 20.0
+				draw_colored_polygon(PackedVector2Array([p + Vector2(x - 9, 24) * s, p + Vector2(x + 9, 24) * s, p + Vector2(x, 42) * s]), Color.WHITE)
+			for k in [-1, 1]:
+				draw_circle(p + Vector2(k * 13, 8) * s, 5 * s, INK)
