@@ -15,9 +15,9 @@ const RADIUS := 15.0
 const SHOT_SPEED := 460.0
 const FIRE_TIME := 0.24
 const KINDS := {
-	"ghost": {"tile": Vector2i(1, 10), "hp": 1, "speed": 78.0, "dmg": 7.0, "pts": 10},
-	"brute": {"tile": Vector2i(1, 9), "hp": 3, "speed": 62.0, "dmg": 9.0, "pts": 20},
-	"spider": {"tile": Vector2i(2, 10), "hp": 1, "speed": 115.0, "dmg": 5.0, "pts": 15},
+	"ghost": {"tile": Vector2i(1, 10), "hp": 1, "speed": 78.0, "dmg": 7.0, "pts": 4},
+	"brute": {"tile": Vector2i(1, 9), "hp": 3, "speed": 62.0, "dmg": 9.0, "pts": 6},
+	"spider": {"tile": Vector2i(2, 10), "hp": 1, "speed": 115.0, "dmg": 5.0, "pts": 5},
 }
 
 var pos := Vector2.ZERO
@@ -183,8 +183,8 @@ func _take_items() -> void:
 				potions += 1
 				fx.popup(p, "Magie" if SaveSystem.lang == "fr" else "Magic", Color("63c6ff"))
 			"chest":
-				GameManager.add_score(50)
-				fx.popup(p, "+50")
+				GameManager.add_score(20)
+				fx.popup(p, "+20")
 		fx.burst(p, Color("ffe9a8"), 10)
 
 func _update_shots(delta: float) -> void:
@@ -222,9 +222,9 @@ func _hit_nest(n: Dictionary, dmg: int) -> void:
 	n.hit = 0.12
 	if n.hp <= 0:
 		nests.erase(n)
-		GameManager.add_score(50)
+		GameManager.add_score(20)
 		fx.boom(center(n.cell), 0.9)
-		fx.popup(center(n.cell), "+50")
+		fx.popup(center(n.cell), "+20")
 		fx.shake(4.0)
 
 func _update_nests(delta: float) -> void:
