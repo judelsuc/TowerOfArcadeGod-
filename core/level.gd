@@ -38,7 +38,11 @@ func start(level_data: LevelData) -> void:
 	engine.process_mode = Node.PROCESS_MODE_DISABLED
 	_show_center(I18n.t("ready"))
 
-func _show_center(text: String) -> void:
+## Le résultat s'affiche en haut, en bandeau fin, pour laisser voir la fin du jeu.
+func _show_center(text: String, thin := false) -> void:
+	center.position.y = 60.0 if thin else 215.0
+	center.size.y = 56.0 if thin else 110.0
+	center_label.size.y = center.size.y
 	center_label.text = text
 	center.visible = true
 
@@ -88,7 +92,7 @@ func _on_lost() -> void:
 func _result(key: String) -> void:
 	state = State.RESULT
 	t = 0.0
-	_show_center(I18n.t(key))
+	_show_center(I18n.t(key), true)
 
 func _on_life_gained() -> void:
 	life_t = 1.5
