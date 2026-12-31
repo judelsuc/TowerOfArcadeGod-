@@ -35,7 +35,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"max_moves": 60 + rng.randi_range(0, 40),
 		"hp": 100.0,
 		"round_time": 60.0,
-		"plat_width": 60 + rng.randi_range(0, 60),
+		"plat_width": 110 + rng.randi_range(0, 60),
 		"rungun_time": 60.0,
 		"rungun_spawn": max(0.4, 1.6 - rng.randf() * 0.8),
 		"brick_cols": 10 + rng.randi_range(0, 5),
