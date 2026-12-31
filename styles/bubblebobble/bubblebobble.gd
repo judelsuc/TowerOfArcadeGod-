@@ -1,173 +1,166 @@
-extends StyleBase
+extends "res://styles/arena_base.gd"
+## Bubble Bobble : enfermer les monstres dans des bulles, puis les faire éclater.
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Bubble Bobble",
+	"fr": "←→ : bouger   Haut ou X : sauter   Espace : souffler une bulle",
+	"en": "←→: move   Up or X: jump   Space: blow a bubble",
+	"goal_fr": "Enferme chaque monstre dans une bulle, puis touche-la pour l'éclater.",
+	"goal_en": "Trap every monster in a bubble, then touch it to pop it.",
+}
 
-const PW := 960.0
-const PH := 540.0
-const GRAV := 1400.0
-const MOVE := 240.0
-const JUMP := 580.0
-const FLOOR := 500.0
+const RUN := 215.0
+const SWEETS := ["cherry", "cupCake", "candyRed", "candyBlue", "candyYellow", "cookiePink", "cookieChoco", "creamPink"]
+const KINDS := ["mouse", "slime_normal", "ladybug", "snail"]
 
-var platforms: Array = []
-var man: StickMan = null
-var vel := Vector2()
-var on_ground := false
-var fire_cd := 0.0
 var bubbles: Array = []
-var enemies: Array = []
-var lives := 3
-var invuln := 0.0
-var time_left := 100.0
+var blow_cd := 0.0
+var choco := false
+var total := 0
 
 func setup(data: LevelData) -> void:
-	super.setup(data)
-	rng.seed = data.seed + 7070
-	palette = data.params.get("palette", {})
-	time_left = data.params.get("bb_time", 100.0)
-	platforms = [
-		Rect2(0, FLOOR, PW, 40),
-		Rect2(80, 400, 220, 18), Rect2(PW - 300, 400, 220, 18),
-		Rect2(180, 300, 200, 18), Rect2(PW - 380, 300, 200, 18),
-		Rect2(330, 200, 300, 18),
-	]
-	man = StickMan.new()
-	man.pos = Vector2(100, FLOOR - 36)
-	vel = Vector2()
-	bubbles.clear()
-	enemies.clear()
-	var n := 4 + rng.randi_range(0, 4)
-	for i in n:
-		var p: Vector2 = Vector2(rng.randf_range(200, PW - 200), FLOOR - 36)
-		enemies.append({"pos": p, "dir": 1 if rng.randf() < 0.5 else -1, "trapped": false, "t": 0.0})
-	lives = 3
-	invuln = 0.0
-	fire_cd = 0.0
-	finished = false
+	init_arena(data, 86)
+	hp = 4
+	hp_max = 4
+	choco = rng.randf() < 0.5
+	time_left = maxf(80.0, data.params.get("bb_time", 100.0))
+	total = rng.randi_range(6, 8)
+	for i in total:
+		var fly := i % 4 == 3
+		foes.append(new_foe(perch(i), "bee" if fly else KINDS[rng.randi() % KINDS.size()], fly))
+	pose_man()
 
-func _rects_solid(p: Vector2) -> bool:
-	for r in platforms:
-		if r.has_point(p):
-			return true
-	return false
-
-func _process(delta: float) -> void:
+func tick(delta: float) -> void:
+	blow_cd = maxf(0.0, blow_cd - delta)
+	run(RUN, delta)
+	jump("jump", JUMP, delta)
+	move(delta)
+	pose_man()
+	if Input.is_action_just_pressed("ui_accept") and blow_cd <= 0.0:
+		blow_cd = 0.28
+		strike(man, "punch", 0.18)
+		bubbles.append({"pos": feet + Vector2(face * 22, -30), "d": face, "go": 0.42, "t": 0.0, "foe": null, "r": 12.0, "dead": false})
+	var fury := 1.5 if time_left < 25.0 else 1.0
+	for e in foes:
+		walk_foe(e, (112.0 if e.get("angry", false) else 78.0) * fury, delta)
+		if e.wait <= 0.0 and box().grow(-2).intersects(body(e)):
+			hurt(e.pos.x)
+	_update_bubbles(delta)
+	foes = foes.filter(func(e): return not e.dead)
+	update_fruits(delta, 20)
 	if finished:
 		return
-	time_left -= delta
-	invuln = max(0.0, invuln - delta)
-	fire_cd = max(0.0, fire_cd - delta)
-	if time_left <= 0:
-		finished = true
-		level_lost.emit()
-		return
-	var x := 0
-	if Input.is_action_pressed("ui_left"):
-		x -= 1
-	if Input.is_action_pressed("ui_right"):
-		x += 1
-	vel.x = x * MOVE
-	if Input.is_action_just_pressed("jump") and on_ground:
-		vel.y = -JUMP
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
-		fire_cd = 0.4
-		bubbles.append({"pos": man.pos + Vector2(man.facing * 24, -16), "vel": Vector2(man.facing * 380, 0), "trapped": null, "t": 0.0})
-	vel.y = min(vel.y + GRAV * delta, 900.0)
-	var p := man.pos + vel * delta
-	p.x = clamp(p.x, 20, PW - 20)
-	on_ground = false
-	if not _rects_solid(Vector2(p.x, p.y + 36)):
-		p.y += vel.y * delta
-	else:
-		if vel.y > 0:
-			while _rects_solid(Vector2(p.x, p.y + 36)):
-				p.y -= 2
-			on_ground = true
-			vel.y = 0
-		p.x += vel.x * delta
-		if _rects_solid(Vector2(p.x, p.y + 36)):
-			p.x -= vel.x * delta
-	man.pos = p
-	man.facing = 1 if x >= 0 else (-1 if x < 0 else man.facing)
-	man.set_pose(StickMan.WALK_A if x != 0 and on_ground and int(Time.get_ticks_msec() / 140) % 2 == 0 else StickMan.IDLE)
-	man.update(delta)
+	if foes.is_empty() and not bubbles.any(func(b): return b.foe != null):
+		end_t = 2.2 if end_t < 0.0 else end_t - delta
+		if end_t <= 0.0 or fruits.is_empty():
+			end(true, 250 + int(time_left))
+
+func _update_bubbles(delta: float) -> void:
 	for b in bubbles:
 		b.t += delta
-		if b.t < 0.6:
-			b.pos += b.vel * delta
+		b.r = minf(21.0, b.r + 40.0 * delta)
+		if b.go > 0.0:
+			b.go -= delta
+			b.pos.x += b.d * 400.0 * delta
+			for e in foes:
+				if b.foe == null and not e.dead and body(e).grow(12).has_point(b.pos):
+					b.foe = e
+					b.go = 0.0
+					b.t = 0.0
+					e.dead = true
+					fx.ring(b.pos, Color("bff4ff"), 34.0)
 		else:
-			b.pos.y -= 60 * delta
-			b.vel = Vector2()
-		if b.pos.y < 60:
+			# La bulle monte, puis dérive sous le plafond vers le centre.
+			b.pos.y += -(46.0 if b.pos.y > 100.0 else 0.0) * delta + sin(b.t * 3.0) * 0.3
+			if b.pos.y <= 101.0:
+				b.pos.x += signf(480.0 - b.pos.x) * 22.0 * delta
+			for o in bubbles:
+				if o != b and o.pos.distance_squared_to(b.pos) < 1400.0:
+					b.pos += (b.pos - o.pos).normalized() * 40.0 * delta
+		b.pos.x = clampf(b.pos.x, 92, PW - 92)
+		if b.foe != null and b.t > 9.0:
+			# Trop tard : le monstre sort, furieux.
+			var e: Dictionary = b.foe
+			e.dead = false
+			e.angry = true
+			e.pos = b.pos + Vector2(0, 14)
+			e.vel = Vector2.ZERO
+			e.wait = 0.4
+			foes.append(e)
 			b.dead = true
-	for e in enemies:
-		if e.trapped:
+			fx.burst(b.pos, Color("ff7a7a"), 14)
 			continue
-		e.t += delta
-		var ep = e.pos + Vector2(e.dir * 60 * delta, 0)
-		if ep.x < 40 or ep.x > PW - 40 or not _rects_solid(Vector2(ep.x, ep.y + 36)):
-			e.dir *= -1
-		else:
-			e.pos = ep
-	for b in bubbles:
-		if b.get("dead", false):
-			continue
-		for e in enemies:
-			if not e.trapped and b.t < 0.6 and e.pos.distance_to(b.pos) < 26:
-				e.trapped = true
-				b.trapped = e
-				b.t = 0.6
-			if e.trapped:
-				e.pos = b.pos
-	for b in bubbles:
-		if b.get("dead", false) or b.trapped == null:
-			continue
-		if b.t > 3.5:
-			b.trapped = null
+		if b.foe == null and b.t > 5.0:
 			b.dead = true
-			GameManager.add_score(40)
+			fx.burst(b.pos, Color("d8f8ff"), 5, 90.0, 2.0)
 			continue
-		if man.pos.distance_to(b.pos) < 24:
-			b.trapped = null
+		if b.go <= 0.0 and (b.foe == null or b.t > 0.35) and box().grow(b.r * 0.7).has_point(b.pos):
+			if b.foe == null and vel.y > 0.0 and b.pos.y > feet.y - 12 and Input.is_action_pressed("jump"):
+				vel.y = -JUMP * 0.95
+				fx.ring(b.pos, Color("bff4ff"), 26.0)
+				continue
 			b.dead = true
-			GameManager.add_score(40)
-	if invuln <= 0:
-		for e in enemies:
-			if not e.trapped and e.pos.distance_to(man.pos) < 28:
-				lives -= 1
-				invuln = 2.0
-				if lives <= 0:
-					finished = true
-					man.start_ragdoll(PH - 6, Vector2(0, -300))
-					man.update(0.5)
-					level_lost.emit()
-					return
-	bubbles = bubbles.filter(func(b): return not b.get("dead", false))
-	enemies = enemies.filter(func(e): return not e.trapped)
-	if enemies.is_empty():
-		finished = true
-		GameManager.add_score(200 + lives * 50)
-		level_won.emit()
-		return
-	queue_redraw()
+			fx.burst(b.pos, Color("d8f8ff"), 14, 200.0)
+			if b.foe != null:
+				GameManager.add_score(30)
+				fx.popup(b.pos + Vector2(-12, -26), "+30")
+				fx.shake(3.0)
+				drop_fruit(b.pos + Vector2(0, 10), SWEETS)
+	bubbles = bubbles.filter(func(b): return not b.dead)
 
-func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "0a1a2a"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	var wall_col: Color = Color(palette.get("wall", "00ffff"))
-	for r in platforms:
-		draw_rect(r, Color("3a5a7a"))
-		draw_rect(r, wall_col, false, 2.0)
+func paint() -> void:
+	sky(Color("ffb3dc"), Color("ffe9c4"))
+	for i in 5:
+		spr("bg/cloud%d" % (i % 4 + 1), Vector2(fposmod(i * 260.0 + clock_fx * (5 + i), PW + 260) - 130, 70 + (i * 97) % 200), Vector2(190, 96), false, Color(1, 0.94, 1, 0.75))
+	var dim := Color(1.0, 0.86, 0.94, 0.55)
+	for i in 6:
+		var x := 120.0 + i * 145.0
+		var h := 120.0 + (i * 71) % 110
+		tiled("candy/canePink", Rect2(x - 12, 500 - h, 24, h), Vector2(24, 40), dim)
+		spr("candy/" + ["lollipopRed", "lollipopGreen", "lollipopFruitYellow"][i % 3], Vector2(x, 480 - h), Vector2(92, 92), false, dim, sin(clock_fx + i) * 0.05)
+	var c := "choco" if choco else "cake"
+	for w in [Rect2(0, -10, 70, 520), Rect2(890, -10, 70, 520)]:
+		tiled("candy/%sCenter" % c, w, Vector2(70, 65))
+		for j in 9:
+			spr("candy/" + ["candyRed", "candyBlue", "candyGreen", "candyYellow"][j % 4], Vector2(w.position.x + 35, 30 + j * 60), Vector2(30, 30), false, Color.WHITE, j * 1.3)
+	tiled("candy/%sMid" % c, Rect2(-8, 500, PW + 16, 60), Vector2(61, 60))
+	for p: Rect2 in plats:
+		var n := maxi(2, roundi(p.size.x / 44.0))
+		var s := p.size.x / n
+		for i in n:
+			var part := "Left" if i == 0 else ("Right" if i == n - 1 else "Mid")
+			draw_texture_rect(Sprites.tex(ART + "candy/%sHalf%s.png" % [c, part]), Rect2(p.position.x + i * s, p.position.y, s + 0.6, 44), false)
+	draw_fruits("candy/")
+	for e in foes:
+		_paint_foe(e, e.pos, 40, Color(1, 1, 1, 0.55 if e.wait > 0 else 1.0))
 	for b in bubbles:
-		draw_circle(b.pos, 16, Color(0.6, 0.8, 1.0, 0.5))
-		draw_circle(b.pos, 16, Color("aaccff"), false, 2.0)
-	for e in enemies:
-		if e.trapped:
-			continue
-		draw_circle(e.pos + Vector2(0, -10), 12, Color("ff8833"))
-	if invuln <= 0 or int(invuln * 10) % 2 == 0:
-		man.draw_on(self, Color(palette.get("player", "ffee00")), 3.5)
-	var font := UiTheme.font()
-	draw_string(font, Vector2(16, 30), "Vies / Lives: %d   Ennemis: %d   Temps: %d   Entree=bulles Haut/X=saut" % [lives, enemies.size(), int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+		_paint_bubble(b)
+	draw_hero()
+	fx.draw(self)
+	draw_hearts()
+	var left: int = foes.size() + bubbles.filter(func(b): return b.foe != null).size()
+	text(Vector2(480, 24), loc("Monstres : %d", "Monsters: %d") % left, 14, Color.WHITE, 0)
+	if time_left < 25.0 and frame(2, 4) == 0 and not finished:
+		text(Vector2(480, 50), loc("VITE !", "HURRY UP!"), 20, Color("ff5a7a"), 0)
+	draw_clock()
+
+func _paint_foe(e: Dictionary, p: Vector2, h: float, tint: Color) -> void:
+	var angry: bool = e.get("angry", false)
+	if angry:
+		tint = tint * Color(1.0, 0.55, 0.55)
+	var ab: String = ["a", "b"][frame(2, 9.0 if angry else 6.0, e.t)]
+	stand("foes/" + ("bee_" + ab if e.fly else e.kind + "_walk_" + ab), p, h, e.dir > 0, tint)
+
+func _paint_bubble(b: Dictionary) -> void:
+	var p: Vector2 = b.pos
+	var r: float = b.r * (1.0 + 0.05 * sin(b.t * 8.0))
+	var col := Color("7fdcff")
+	if b.foe != null:
+		if b.t > 6.0 and frame(2, 8) == 0:
+			col = Color("ff6a6a")
+		_paint_foe(b.foe, p + Vector2(sin(b.t * 14) * 2, 14), 30, Color.WHITE)
+	draw_circle(p, r, Color(col, 0.28))
+	draw_arc(p, r, 0, TAU, 28, Color("3a6ea8", 0.8), 3.0, true)
+	draw_arc(p, r - 2, 0, TAU, 28, Color(col.lightened(0.5), 0.9), 1.5, true)
+	draw_arc(p, r * 0.68, -2.7, -1.7, 8, Color(1, 1, 1, 0.95), 3.5, true)
+	draw_circle(p + Vector2(r, r) * 0.42, 2.5, Color(1, 1, 1, 0.8))
