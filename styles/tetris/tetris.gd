@@ -26,7 +26,8 @@ const SHAPES := [
 	[[1, 1, 0], [0, 1, 1]],
 	[[0, 1, 1], [1, 1, 0]],
 ]
-const COLORS := ["44ddff", "ffee44", "cc66ff", "5577ff", "ff9933", "ff5566", "44ee66"]
+const ART := "res://assets/sprites/tetris/"
+const COLORS := ["44bbff", "ffdd44", "ff9ad5", "b48cff", "ff9933", "ff5566", "8ad03a"]
 
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
@@ -48,6 +49,8 @@ var line_target := 10
 var score := 0
 var flash_rows: Array = []
 var flash_t := 0.0
+var fx := Fx.new()
+var clock := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -110,6 +113,8 @@ static func rotated(s: Array) -> Array:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	fx.update(delta)
+	clock += delta
 	if finished:
 		return
 	if flash_t > 0.0:
@@ -174,6 +179,8 @@ func _lock() -> void:
 		for c in shape[r].size():
 			if shape[r][c] == 1 and py + r >= 0:
 				grid[py + r][px + c] = type
+				if r == shape.size() - 1:
+					fx.puff(Vector2(OX + (px + c + 0.5) * CELL, OY + (py + r + 1) * CELL), Color(1, 1, 1, 0.4), 2)
 	flash_rows.clear()
 	for r in ROWS:
 		if not grid[r].has(-1):
@@ -182,6 +189,10 @@ func _lock() -> void:
 		_spawn()
 	else:
 		flash_t = 0.25
+		fx.shake(2.0 + flash_rows.size() * 2.0)
+		for r in flash_rows:
+			for c in COLS:
+				fx.burst(Vector2(OX + (c + 0.5) * CELL, OY + (r + 0.5) * CELL), Color(COLORS[grid[r][c]]), 4, 200.0)
 
 func _remove_rows() -> void:
 	for r in flash_rows:  # de haut en bas : les rangées suivantes ne bougent pas
@@ -192,6 +203,7 @@ func _remove_rows() -> void:
 	lines += n
 	var pts: int = [0, 20, 50, 90, 160][n]
 	score += pts
+	fx.popup(Vector2(480, 260), "%d x LIGNE" % n if SaveSystem.lang == "fr" else "%d x LINE" % n, Color("ffe66b"), 16 + n * 4)
 	GameManager.add_score(pts)
 	if lines >= line_target:
 		_end(true)
@@ -206,25 +218,28 @@ func _end(victory: bool) -> void:
 	else:
 		level_lost.emit()
 
-func _block(p: Vector2, s: float, col: Color) -> void:
-	draw_rect(Rect2(p + Vector2(1, 1), Vector2(s - 2, s - 2)), col)
-	draw_rect(Rect2(p + Vector2(1, 1), Vector2(s - 2, 4)), col.lightened(0.45))
-	draw_rect(Rect2(p + Vector2(1, s - 5), Vector2(s - 2, 4)), col.darkened(0.35))
+func _block(p: Vector2, s: float, t: int, tint := Color.WHITE) -> void:
+	Sprites.draw(self, ART + "b%d.png" % t, Rect2(p, Vector2(s, s)), tint * (Color("b48cff") if t == 3 else Color.WHITE))
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "0d0518")))
-	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color("08080f"))
-	for c in range(1, COLS):
-		draw_line(Vector2(OX + c * CELL, OY), Vector2(OX + c * CELL, OY + ROWS * CELL), Color(1, 1, 1, 0.06))
-	for r in range(1, ROWS):
-		draw_line(Vector2(OX, OY + r * CELL), Vector2(OX + COLS * CELL, OY + r * CELL), Color(1, 1, 1, 0.06))
-	draw_rect(Rect2(OX - 3, OY - 3, COLS * CELL + 6, ROWS * CELL + 6), Color("8899cc"), false, 3.0)
+	Art.scene(self, ART + "bg.png", 160, Color("5a63b8"))
+	Art.gradient(self, Rect2(0, 0, 960, 540), Color(0.12, 0.05, 0.3, 0.75), Color(0.9, 0.35, 0.3, 0.35))
+	for i in 40:
+		var tw := 0.4 + 0.4 * sin(clock * 2.0 + i)
+		draw_circle(Vector2(fposmod(i * 211.0, 960), fposmod(i * 67.0, 230)), 1.5, Color(1, 1, 0.85, tw))
+	var o := fx.offset
+	Art.panel(self, Rect2(OX - 10 + o.x, OY - 10 + o.y, COLS * CELL + 20, ROWS * CELL + 20), Color("0d0f26"), Color("ffcf5a"), 10, 5, 16)
+	for c in COLS:
+		if c % 2:
+			draw_rect(Rect2(OX + c * CELL + o.x, OY + o.y, CELL, ROWS * CELL), Color(1, 1, 1, 0.035))
 	for r in ROWS:
 		for c in COLS:
 			if grid[r][c] >= 0:
-				var white := flash_rows.has(r) and int(flash_t * 20) % 2 == 0
-				_block(Vector2(OX + c * CELL, OY + r * CELL), CELL, Color.WHITE if white else Color(COLORS[grid[r][c]]))
+				var at := Vector2(OX + c * CELL, OY + r * CELL) + o
+				_block(at, CELL, grid[r][c])
+				if flash_rows.has(r):
+					draw_rect(Rect2(at, Vector2(CELL, CELL)), Color(1, 1, 1, 0.4 + 0.6 * (1.0 - flash_t / 0.25)))
 	if flash_t <= 0.0:
 		var gy := py
 		while not collides(shape, px, gy + 1):
@@ -232,18 +247,19 @@ func _draw() -> void:
 		for r in shape.size():
 			for c in shape[r].size():
 				if shape[r][c] == 1:
-					draw_rect(Rect2(OX + (px + c) * CELL + 2, OY + (gy + r) * CELL + 2, CELL - 4, CELL - 4), Color(Color(COLORS[type]), 0.6), false, 2.0)
+					_block(Vector2(OX + (px + c) * CELL, OY + (gy + r) * CELL) + o, CELL, type, Color(1, 1, 1, 0.3))
 		for r in shape.size():
 			for c in shape[r].size():
 				if shape[r][c] == 1:
-					_block(Vector2(OX + (px + c) * CELL, OY + (py + r) * CELL), CELL, Color(COLORS[type]))
-	var font := UiTheme.font()
-	var nx := OX + COLS * CELL + 40
-	draw_string(font, Vector2(nx, 50), "SUIVANT" if fr else "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+					_block(Vector2(OX + (px + c) * CELL, OY + (py + r) * CELL) + o, CELL, type)
+	Art.panel(self, Rect2(660, 40, 190, 150), Color(0.05, 0.06, 0.15, 0.85), Color("ffcf5a"), 14, 3)
+	UiTheme.text(self, Vector2(755, 74), "SUIVANT" if fr else "NEXT", 14, Color("c9d2f0"), 0)
 	var ns: Array = SHAPES[next_type]
 	for r in ns.size():
 		for c in ns[r].size():
 			if ns[r][c] == 1:
-				_block(Vector2(nx + c * CELL, 70 + r * CELL), CELL, Color(COLORS[next_type]))
-	draw_string(font, Vector2(60, 50), "LIGNES" if fr else "LINES", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
-	draw_string(font, Vector2(60, 90), "%d/%d" % [lines, line_target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+				_block(Vector2(755 + (c - ns[r].size() / 2.0) * 32, 128 + (r - ns.size() / 2.0) * 32), 32, next_type)
+	Art.panel(self, Rect2(110, 40, 190, 150), Color(0.05, 0.06, 0.15, 0.85), Color("ffcf5a"), 14, 3)
+	Art.stat(self, Vector2(132, 78), "LIGNES" if fr else "LINES", "%d/%d" % [lines, line_target])
+	UiTheme.bar(self, Rect2(134, 140, 142, 14), float(lines) / line_target, Color("6ee05a"))
+	fx.draw(self)
