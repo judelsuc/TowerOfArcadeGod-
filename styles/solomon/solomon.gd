@@ -1,238 +1,309 @@
 extends StyleBase
+## Solomon's Key : la baguette crée ou efface un bloc orange devant soi ; clé, puis porte.
+## Les plateformes sont espacées d'au moins deux cases : avec la magie, tout est atteignable.
 
-var man := StickMan.new()
+const INFO := {
+	"title": "Solomon's Key",
+	"fr": "←→ : marcher  Haut : sauter  Espace : bloc devant  Bas + Espace : bloc plus bas",
+	"en": "←→: walk  Up: jump  Space: block ahead  Down + Space: block below ahead",
+	"goal_fr": "Prends la clé puis rejoins la porte, en créant et cassant des blocs orange.",
+	"goal_en": "Grab the key, then reach the door by making and breaking orange blocks.",
+}
+
+const COLS := 16
+const ROWS := 11
+const CELL := 48.0
+const ORIGIN := Vector2(172, 6)
+const HALF_W := 13.0
+const BODY_H := 40.0
+const GRAVITY := 1400.0
+const JUMP := 450.0
+const SPEED := 150.0
+
+enum {EMPTY, STONE, ORANGE}
+
 var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
 var finished := false
-
-var cols := 20
-var rows := 11
-var cell := 48.0
-var ox := 0.0
-var oy := 56.0
-var tiles: Array = []
-var player_cell := Vector2i(1, 1)
-var player_px := Vector2.ZERO
-var moving := false
-var move_from := Vector2.ZERO
-var move_to := Vector2.ZERO
-var move_t := 0.0
+var grid: Array = []
+var feet := Vector2.ZERO  # milieu des pieds, coordonnées dans la grille en pixels
+var vel := Vector2.ZERO
+var on_ground := false
+var face := 1
+var key := Vector2i.ZERO
+var door := Vector2i.ZERO
 var has_key := false
-var round_time := 80.0
-var walk_t := 0.0
-
-const MOVE_TIME := 0.16
-const T_WALL := 0
-const T_FLOOR := 1
-const T_BLOCK := 2
-const T_SPIKE := 3
-const T_KEY := 4
-const T_DOOR := 5
-const T_EXIT := 6
+var gems := {}
+var enemies: Array = []  # {kind, pos (centre), dir, vy, fall}
+var sparks: Array = []
+var time_left := 100.0
+var time_max := 100.0
+var anim_t := 0.0
+var man := StickMan.new()
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
-	rng.seed = data.seed + 555
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("solomon_time", 80.0)
-	var n_blocks: int = data.params.get("solomon_blocks", 4)
-	var n_spikes: int = data.params.get("solomon_spikes", 4)
-	_generate(n_blocks, n_spikes)
-	player_px = _cell_center(player_cell)
-	man.pos = player_px + Vector2(0, 12)
-	man.facing = 1
+	rng.seed = data.seed + 4242
+	time_max = data.params.get("solomon_time", 80.0) + 40.0
+	time_left = time_max
+	_generate(data.params.get("solomon_blocks", 5), data.params.get("solomon_spikes", 3))
 
-func _generate(n_blocks: int, n_spikes: int) -> void:
-	tiles.clear()
-	for r in rows:
+func _generate(n_gems: int, n_enemies: int) -> void:
+	for y in ROWS:
 		var row: Array = []
-		for c in cols:
-			row.append(T_WALL if (r == 0 or r == rows - 1 or c == 0 or c == cols - 1) else T_FLOOR)
-		row.append(T_FLOOR)
-		tiles.append(row)
-	for i in 6 + rng.randi_range(0, 6):
-		var c := rng.randi_range(2, cols - 3)
-		var r := rng.randi_range(2, rows - 3)
-		if c > 3:
-			tiles[r][c] = T_WALL
-	player_cell = Vector2i(1, rng.randi_range(1, rows - 2))
-	tiles[player_cell.y][player_cell.x] = T_FLOOR
-	var key_cell := _free_cell_near(Vector2i(cols / 2, rows / 2))
-	tiles[key_cell.y][key_cell.x] = T_KEY
-	var door_cell := Vector2i(cols - 2, rng.randi_range(1, rows - 2))
-	tiles[door_cell.y][door_cell.x] = T_DOOR
-	var exit_cell := Vector2i(cols - 2, door_cell.y)
-	tiles[exit_cell.y][exit_cell.x] = T_EXIT
-	for i in n_blocks:
-		var bc := _free_cell_near(Vector2i(rng.randi_range(2, cols - 4), rng.randi_range(2, rows - 3)))
-		tiles[bc.y][bc.x] = T_BLOCK
-	for i in n_spikes:
-		var sc := _free_cell_near(Vector2i(rng.randi_range(2, cols - 3), rng.randi_range(1, rows - 2)))
-		tiles[sc.y][sc.x] = T_SPIKE
-	_ensure_path(key_cell)
+		for x in COLS:
+			row.append(STONE if x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 1 else EMPTY)
+		grid.append(row)
+	for i in 60:
+		var w := rng.randi_range(2, 5)
+		var x0 := rng.randi_range(1, COLS - 1 - w)
+		var y := rng.randi_range(3, ROWS - 3)
+		if x0 == 2 or x0 + w == COLS - 2:
+			continue
+		var ok := true
+		for yy in range(y - 1, y + 2):
+			for x in range(maxi(1, x0 - 2), mini(COLS - 1, x0 + w + 2)):
+				ok = ok and grid[yy][x] == EMPTY
+		if ok:
+			for x in range(x0, x0 + w):
+				grid[y][x] = ORANGE if rng.randf() < 0.3 else STONE
+	var left := rng.randf() < 0.5
+	var start := Vector2i(1 if left else COLS - 2, ROWS - 2)
+	face = 1 if left else -1
+	feet = Vector2((start.x + 0.5) * CELL, (start.y + 1) * CELL)
+	key = _spot([start], 9.0, 5)
+	door = _spot([start, key], 6.0, ROWS - 2)
+	for i in n_gems:
+		gems[_spot([start, key, door] + gems.keys(), 2.0, ROWS - 2)] = true
+	var used := [start, key, door]
+	for i in mini(4, 1 + n_enemies / 2):
+		var kind := "ghost" if i % 2 == 1 else "goblin"
+		var c := _spot(used, 5.0, ROWS - 2) if i < 2 else _spot([start], 6.0, ROWS - 2)
+		if kind == "goblin":
+			while cell(c + Vector2i.DOWN) == EMPTY:
+				c.y += 1
+		if (c - start).length() < 6.0:
+			c = Vector2i(COLS - 1 - start.x, start.y)
+		used.append(c)
+		enemies.append({"kind": kind, "pos": (Vector2(c) + Vector2(0.5, 0.5)) * CELL, "dir": 1 if rng.randf() < 0.5 else -1, "vy": 0.0, "fall": 0.0})
 
-func _free_cell_near(around: Vector2i) -> Vector2i:
-	for radius in range(0, 20):
-		for dr in range(-radius, radius + 1):
-			for dc in range(-radius, radius + 1):
-				var c := around.x + dc
-				var r := around.y + dr
-				if c > 0 and c < cols - 1 and r > 0 and r < rows - 1 and tiles[r][c] == T_FLOOR:
-					return Vector2i(c, r)
-	return around
+## Case vide à au moins dist cases des autres, pas plus bas que la ligne max_y.
+func _spot(others: Array, dist: float, max_y: int) -> Vector2i:
+	for i in 400:
+		var c := Vector2i(rng.randi_range(1, COLS - 2), rng.randi_range(1, max_y))
+		var d := dist - i / 60.0
+		if cell(c) == EMPTY and others.all(func(o): return Vector2(o - c).length() >= d) and not c in others:
+			return c
+	return Vector2i(COLS / 2, 1)
 
-func _ensure_path(target: Vector2i) -> void:
-	var seen := {}
-	var queue: Array = [player_cell]
-	seen[player_cell] = true
-	while not queue.is_empty():
-		var cur: Vector2i = queue.pop_back()
-		if cur == target:
-			return
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n = cur + d
-			if n.x > 0 and n.x < cols - 1 and n.y > 0 and n.y < rows - 1 and not seen.has(n):
-				var t: int = tiles[n.y][n.x]
-				if t != T_WALL and t != T_DOOR:
-					seen[n] = true
-					queue.append(n)
+func cell(c: Vector2i) -> int:
+	return grid[c.y][c.x] if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS else STONE
 
-func _cell_center(c: Vector2i) -> Vector2:
-	return Vector2(ox + c.x * cell + cell / 2, oy + c.y * cell + cell - 14)
+func cell_of(p: Vector2) -> Vector2i:
+	return Vector2i((p / CELL).floor())
+
+func here() -> Vector2i:
+	return cell_of(feet - Vector2(0, BODY_H / 2))
+
+func _blocked(f: Vector2) -> bool:
+	for x in [f.x - HALF_W, f.x + HALF_W - 0.1]:
+		for y in [f.y - BODY_H, f.y - BODY_H / 2, f.y - 0.1]:
+			if cell(cell_of(Vector2(x, y))) != EMPTY:
+				return true
+	return false
 
 func _physics_process(delta: float) -> void:
+	anim_t += delta
+	man.update(delta)
+	for s in sparks:
+		s.t -= delta
+	sparks = sparks.filter(func(s): return s.t > 0.0)
+	queue_redraw()
 	if finished:
-		man.update(delta)
-		queue_redraw()
 		return
-	round_time -= delta
-	if round_time <= 0.0:
+	time_left -= delta
+	if time_left <= 0.0:
 		_end(false)
 		return
-	if moving:
-		move_t += delta / MOVE_TIME
-		if move_t >= 1.0:
-			moving = false
-			player_cell = Vector2i(round(move_to.x), round(move_to.y))
-			player_px = _cell_center(player_cell)
-			_check_cell()
-		else:
-			player_px = move_from.lerp(move_to, move_t)
-	else:
-		_handle_input()
-	walk_t += delta * 10.0
-	if moving:
-		man.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
-	else:
-		man.set_pose(StickMan.IDLE)
-	man.pos = player_px + Vector2(0, 12)
-	man.update(delta)
-	queue_redraw()
-
-func _handle_input() -> void:
-	var dirs := {"ui_left": Vector2i(-1, 0), "ui_right": Vector2i(1, 0), "ui_up": Vector2i(0, -1), "ui_down": Vector2i(0, 1)}
-	for action in dirs:
-		if Input.is_action_just_pressed(action):
-			_try_step(dirs[action])
-			return
-
-func _try_step(dir: Vector2i) -> void:
-	var nc := player_cell + dir
-	if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
+	_move_player(delta)
+	if Input.is_action_just_pressed("ui_accept"):
+		_cast()
+	var c := here()
+	if c == key and not has_key:
+		has_key = true
+		GameManager.add_score(100)
+	if gems.erase(c):
+		GameManager.add_score(50)
+	if c == door and has_key:
+		_end(true)
 		return
-	var t: int = tiles[nc.y][nc.x]
-	match t:
-		T_WALL, T_DOOR, T_EXIT:
-			if t == T_EXIT and has_key:
-				_end(true)
-			return
-		T_BLOCK:
-			var beyond := nc + dir
-			if beyond.x > 0 and beyond.x < cols - 1 and beyond.y > 0 and beyond.y < rows - 1:
-				var bt: int = tiles[beyond.y][beyond.x]
-				if bt == T_FLOOR or bt == T_KEY or bt == T_SPIKE:
-					tiles[beyond.y][beyond.x] = T_BLOCK
-					tiles[nc.y][nc.x] = T_FLOOR
-					_start_move(nc)
-		T_SPIKE:
-			_start_move(nc)
-		_:
-			_start_move(nc)
-
-func _start_move(nc: Vector2i) -> void:
-	moving = true
-	move_t = 0.0
-	move_from = player_px
-	move_to = _cell_center(nc)
-	man.facing = 1 if nc.x >= player_cell.x else -1
-
-func _check_cell() -> void:
-	var t: int = tiles[player_cell.y][player_cell.x]
-	match t:
-		T_KEY:
-			tiles[player_cell.y][player_cell.x] = T_FLOOR
-			has_key = true
-			GameManager.add_score(150)
-		T_SPIKE:
+	for e in enemies.duplicate():
+		_move_enemy(e, delta)
+		var gap: Vector2 = (e.pos - feet + Vector2(0, BODY_H / 2)).abs()
+		if not finished and e in enemies and gap.x < 26 and gap.y < 34:
 			_end(false)
-		T_EXIT:
-			if has_key:
-				_end(true)
+
+func _move_player(delta: float) -> void:
+	var dx := Input.get_axis("ui_left", "ui_right")
+	if absf(dx) > 0.3:
+		face = 1 if dx > 0 else -1
+		man.facing = face
+	else:
+		dx = 0.0
+	if Input.is_action_pressed("ui_down") and on_ground:
+		dx = 0.0
+	vel.x = signf(dx) * SPEED
+	var nx := feet + Vector2(vel.x * delta, 0)
+	if not _blocked(nx):
+		feet = nx
+	elif vel.x != 0.0:
+		# Se coller à l'obstacle.
+		var edge := cell_of(feet + Vector2(signf(vel.x) * (HALF_W + absf(vel.x) * delta), -4)).x
+		var wall := (edge * CELL - HALF_W) if vel.x > 0 else ((edge + 1) * CELL + HALF_W)
+		if absf(wall - feet.x) < 6.0 and not _blocked(Vector2(wall, feet.y)):
+			feet.x = wall
+	if on_ground and Input.is_action_just_pressed("jump"):
+		vel.y = -JUMP
+		on_ground = false
+	vel.y = minf(vel.y + GRAVITY * delta, 700.0)
+	var ny := feet + Vector2(0, vel.y * delta)
+	on_ground = false
+	if not _blocked(ny):
+		feet = ny
+	elif vel.y > 0.0:
+		feet.y = floorf(ny.y / CELL) * CELL
+		vel.y = 0.0
+		on_ground = true
+	else:
+		# Coup de tête : casse un bloc orange.
+		var top := Vector2i(int(feet.x / CELL), int((ny.y - BODY_H) / CELL))
+		if cell(top) == ORANGE:
+			_break(top)
+		feet.y = (top.y + 1) * CELL + BODY_H
+		vel.y = 0.0
+	if not on_ground:
+		man.play("jump" if vel.y < 0 else "fall")
+	elif vel.x != 0.0:
+		man.play("walk")
+	else:
+		man.play("idle")
+
+func target_cell() -> Vector2i:
+	return here() + Vector2i(face, 1 if Input.is_action_pressed("ui_down") else 0)
+
+func _cast() -> void:
+	man.play("punch", false)
+	var c := target_cell()
+	if cell(c) == ORANGE:
+		_break(c)
+	elif cell(c) == EMPTY and c != door and (c != key or has_key):
+		if enemies.any(func(e): return cell_of(e.pos) == c):
+			return
+		grid[c.y][c.x] = ORANGE
+		if _blocked(feet):
+			# Le bloc tient compte du corps du joueur : on le pousse sur le côté.
+			feet.x = (here().x + 0.5) * CELL
+		sparks.append({"c": c, "t": 0.3})
+
+func _break(c: Vector2i) -> void:
+	grid[c.y][c.x] = EMPTY
+	sparks.append({"c": c, "t": 0.3})
+
+func _move_enemy(e: Dictionary, delta: float) -> void:
+	var c := cell_of(e.pos)
+	if e.kind == "goblin":
+		var floor_y := (c.y + 1) * CELL - CELL / 2
+		if cell(c + Vector2i.DOWN) == EMPTY or e.pos.y < floor_y:
+			e.vy = minf(e.vy + GRAVITY * delta, 600.0)
+			e.pos.y += e.vy * delta
+			e.fall += e.vy * delta
+			if cell(cell_of(e.pos) + Vector2i.DOWN) != EMPTY and e.pos.y >= (cell_of(e.pos).y + 0.5) * CELL:
+				e.pos.y = (cell_of(e.pos).y + 0.5) * CELL
+				e.vy = 0.0
+				if e.fall > CELL * 1.5:
+					enemies.erase(e)
+					GameManager.add_score(150)
+				e.fall = 0.0
+			return
+	var ahead: Vector2 = e.pos + Vector2(e.dir * CELL * 0.45, 0)
+	var next := cell_of(ahead)
+	if cell(next) != EMPTY or (e.kind == "goblin" and cell(next + Vector2i.DOWN) == EMPTY):
+		e.dir = -e.dir
+	else:
+		e.pos.x += e.dir * delta * (55.0 if e.kind == "goblin" else 80.0)
 
 func _end(victory: bool) -> void:
 	finished = true
 	if victory:
-		GameManager.add_score(500 + int(round_time) * 5)
+		man.play("win")
+		GameManager.add_score(200 + int(time_left))
 		level_won.emit()
 	else:
+		man.play("ko")
 		level_lost.emit()
 
+func _draw_man(p: Vector2, h: float, color: Color) -> void:
+	draw_set_transform(p, 0.0, Vector2.ONE * h / 94.0)
+	man.pos = Vector2(0, -44)
+	man.draw_on(self, color, 12.0)
+	var top := Vector2(0, -88)
+	draw_colored_polygon([top + Vector2(-16, 0), top + Vector2(16, 0), top + Vector2(-4 * face, -30)], Color("5b8cff"))
+	draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	draw_rect(Rect2(0, 0, 960, 540), bg)
-	for r in rows:
-		for c in cols:
-			var p := Vector2(ox + c * cell, oy + r * cell)
-			var t: int = tiles[r][c]
-			match t:
-				T_WALL:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.25, 0.2, 0.35))
-					draw_rect(Rect2(p, Vector2(cell, cell)), wall_col, false, 2.0)
-				T_FLOOR:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.13, 0.12, 0.18))
-				T_BLOCK:
-					draw_rect(Rect2(p + Vector2(3, 3), Vector2(cell - 6, cell - 6)), Color(0.55, 0.38, 0.2))
-					draw_rect(Rect2(p + Vector2(3, 3), Vector2(cell - 6, cell - 6)), Color(0.35, 0.22, 0.1), false, 2.0)
-				T_SPIKE:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.13, 0.12, 0.18))
-					for i in 4:
-						var sx := p.x + 6 + i * 11
-						draw_colored_polygon(PackedVector2Array([Vector2(sx, p.y + cell - 4), Vector2(sx + 5, p.y + cell - 18), Vector2(sx + 10, p.y + cell - 4)]), Color("ccccdd"))
-				T_KEY:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.13, 0.12, 0.18))
-					var kc := p + Vector2(cell / 2, cell / 2)
-					draw_circle(kc + Vector2(-6, -4), 5, Color("ffee66"), false, 3.0)
-					draw_line(kc + Vector2(-1, -1), kc + Vector2(10, 10), Color("ffee66"), 3.0)
-					draw_line(kc + Vector2(6, 6), kc + Vector2(6, 12), Color("ffee66"), 3.0)
-				T_DOOR:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.4, 0.16, 0.08))
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color("ffaa33"), false, 3.0)
-					draw_circle(p + Vector2(cell - 10, cell / 2), 3, Color("ffee66"))
-				T_EXIT:
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color(0.05, 0.2, 0.08))
-					draw_rect(Rect2(p, Vector2(cell, cell)), Color("44ff88"), false, 3.0)
-					draw_string(ThemeDB.fallback_font, p + Vector2(8, cell / 2 + 6), "OUT" if SaveSystem.lang == "en" else "SOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("44ff88"))
-	draw_circle(player_px + Vector2(0, 26), 14, Color(0, 0, 0, 0.35))
-	man.draw_on(self, player_col)
-	draw_rect(Rect2(20, 16, 200, 14), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(20, 16, 200 * clamp(round_time / 80.0, 0, 1), 14), player_col if has_key else pellet_col)
-	var key_txt := "Clé: oui / Key: yes" if has_key else "Clé: non / Key: no"
-	if SaveSystem.lang == "fr":
-		key_txt = "Clé: oui" if has_key else "Clé: non"
-	draw_string(ThemeDB.fallback_font, Vector2(240, 28), key_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ffee66") if has_key else pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(400, 28), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
-	var hint := "Flèches: bouger/pousser · blocs, clé, porte, pics" if SaveSystem.lang == "fr" else "Arrows: move/push · blocks, key, door, spikes"
-	draw_string(ThemeDB.fallback_font, Vector2(20, 534), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)
+	draw_rect(Rect2(0, 0, 960, 540), Color("11131f"))
+	draw_rect(Rect2(ORIGIN, Vector2(COLS, ROWS) * CELL), Color("1b2140"))
+	for y in ROWS:
+		for x in COLS:
+			var r := Rect2(ORIGIN + Vector2(x, y) * CELL, Vector2(CELL, CELL))
+			match grid[y][x]:
+				STONE:
+					draw_rect(r, Color("4a5478"))
+					draw_rect(r.grow(-3), Color("6f7ba6"))
+					draw_line(r.position + Vector2(3, CELL / 2), r.position + Vector2(CELL - 3, CELL / 2), Color("4a5478"), 2.0)
+				ORANGE:
+					draw_rect(r, Color("8f4a14"))
+					draw_rect(r.grow(-3), Color("e8872b"))
+					draw_rect(r.grow(-13), Color("f5b061"))
+	var dp := ORIGIN + Vector2(door) * CELL
+	draw_rect(Rect2(dp + Vector2(7, 3), Vector2(34, 45)), Color("caa04a"))
+	draw_rect(Rect2(dp + Vector2(11, 8), Vector2(26, 40)), Color("fff2b0") if has_key else Color("4b2d12"))
+	if not has_key:
+		draw_circle(dp + Vector2(24, 26), 4, Color("caa04a"))
+		var kp := ORIGIN + (Vector2(key) + Vector2(0.5, 0.5)) * CELL + Vector2(0, sin(anim_t * 4.0) * 3.0)
+		draw_arc(kp + Vector2(-8, 0), 7, 0, TAU, 16, Color("ffe066"), 4.0)
+		draw_line(kp, kp + Vector2(16, 0), Color("ffe066"), 4.0)
+		draw_line(kp + Vector2(14, 0), kp + Vector2(14, 8), Color("ffe066"), 4.0)
+		draw_line(kp + Vector2(8, 0), kp + Vector2(8, 6), Color("ffe066"), 4.0)
+	for c in gems:
+		var p := ORIGIN + (Vector2(c) + Vector2(0.5, 0.5)) * CELL
+		draw_colored_polygon([p + Vector2(0, -11), p + Vector2(10, 0), p + Vector2(0, 11), p + Vector2(-10, 0)], Color("44e0c0"))
+	for e in enemies:
+		var p: Vector2 = ORIGIN + e.pos
+		if e.kind == "goblin":
+			draw_circle(p + Vector2(0, -8), 12, Color("56c23d"))
+			draw_rect(Rect2(p + Vector2(-9, 2), Vector2(18, 14)), Color("8a4b2a"))
+			var step := sin(anim_t * 12.0) * 4.0
+			draw_line(p + Vector2(-5, 16), p + Vector2(-5 + step, 24), Color("56c23d"), 5.0)
+			draw_line(p + Vector2(5, 16), p + Vector2(5 - step, 24), Color("56c23d"), 5.0)
+			draw_circle(p + Vector2(e.dir * 5, -10), 3, Color("201010"))
+		else:
+			var sway := sin(anim_t * 5.0) * 3.0
+			draw_circle(p + Vector2(0, sway - 4), 15, Color("d9c8ff"))
+			draw_colored_polygon([p + Vector2(-15, sway - 4), p + Vector2(15, sway - 4), p + Vector2(-e.dir * 16, sway + 19)], Color("d9c8ff"))
+			for sx in [-3, 5]:
+				draw_circle(p + Vector2(e.dir * sx, sway - 6), 3, Color("3a1a6a"))
+	if not finished:
+		var t := target_cell()
+		if cell(t) != STONE:
+			draw_rect(Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL)).grow(-2), Color(1, 1, 1, 0.22), false, 2.0)
+	_draw_man(ORIGIN + feet, BODY_H, Color.WHITE)
+	for s in sparks:
+		var p := ORIGIN + (Vector2(s.c) + Vector2(0.5, 0.5)) * CELL
+		for i in 8:
+			draw_circle(p + Vector2.from_angle(i * TAU / 8) * (0.3 - s.t) * 110.0, 4, Color("ffe9a8"))
+	var font := UiTheme.font()
+	var fr := SaveSystem.lang == "fr"
+	draw_string(font, Vector2(12, 30), "Temps" if fr else "Time", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8c4e0"))
+	draw_rect(Rect2(12, 40, 140, 12), Color("2a3050"))
+	draw_rect(Rect2(12, 40, 140 * time_left / time_max, 12), Color("ff6655") if time_left < 20 else Color("66ddff"))
+	draw_string(font, Vector2(12, 84), ("Clé" if fr else "Key") if not has_key else ("Porte !" if fr else "Door!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe066"))
