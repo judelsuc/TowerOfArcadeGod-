@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 		x += 1
 	vel.x = x * MOVE
 	man.facing = 1 if x >= 0 else (-1 if x < 0 else man.facing)
-	if Input.is_action_just_pressed("ui_cancel") and on_ground:
+	if Input.is_action_just_pressed("jump") and on_ground:
 		vel.y = -JUMP
 	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
 		fire_cd = 0.22
@@ -143,4 +143,4 @@ func _draw() -> void:
 	if invuln <= 0 or int(invuln * 10) % 2 == 0:
 		man.draw_on(self, pcol, 4.0)
 	var font := UiTheme.font()
-	draw_string(font, Vector2(16, 30), "PV / HP: %d   Ennemis: %d   Temps: %d   Entrée=tir Echap=saut" % [hp, to_spawn + enemies.size(), int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)
+	draw_string(font, Vector2(16, 30), "PV / HP: %d   Ennemis: %d   Temps: %d   Entrée=tir Haut/X=saut" % [hp, to_spawn + enemies.size(), int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)

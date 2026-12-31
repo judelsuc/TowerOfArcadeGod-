@@ -68,7 +68,7 @@ func _any_spinning() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if finished:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("btn_b"):
 		for i in reels.size():
 			if spinning[i]:
 				spinning[i] = false
@@ -148,4 +148,4 @@ func _draw() -> void:
 	var pellet_col: Color = Color(palette.get("pellet", "ffffff"))
 	draw_string(font, Vector2(PW / 2 - 220, 100), "JACKPOT !   Gains / Win: %d / %d" % [win, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
 	draw_string(font, Vector2(PW / 2 - 260, 450), "Credits: %d   Tours gratuits: %d" % [credits, free_spins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
-	draw_string(font, Vector2(PW / 2 - 260, 480), "Entree = jouer   Echap = arreter les rouleaux   3x ★ = +3 tours   W = joker", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, pellet_col)
+	draw_string(font, Vector2(PW / 2 - 260, 480), "Entree = jouer   X = arreter les rouleaux   3x ★ = +3 tours   W = joker", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, pellet_col)

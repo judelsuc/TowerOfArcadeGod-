@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if finished:
 		return
-	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
 		started = true
 		vy = -FLAP
 
@@ -94,4 +94,4 @@ func _draw() -> void:
 	var font := UiTheme.font()
 	draw_string(font, Vector2(PW / 2 - 60, 60), "%d / %d" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
 	if not started and not finished:
-		draw_string(font, Vector2(PW / 2 - 220, PH / 2 + 80), "Clic / Entree / Echap pour voler !", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffffff"))
+		draw_string(font, Vector2(PW / 2 - 220, PH / 2 + 80), "Clic / Entree / Haut/X pour voler !", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffffff"))

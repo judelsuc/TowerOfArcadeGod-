@@ -56,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		p.vel.x = mv * MOVE
 		p.vel.y += G * delta
-		if p.on_ground and Input.is_action_just_pressed("ui_cancel"):
+		if p.on_ground and Input.is_action_just_pressed("jump"):
 			p.vel.y = -JUMP_V
 			p.on_ground = false
 	if Input.is_action_just_pressed("ui_accept"):

@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		mv.y -= 1
 	if Input.is_action_pressed("ui_down"):
 		mv.y += 1
-	var sneaking := Input.is_action_pressed("ui_select")
+	var sneaking := Input.is_action_pressed("btn_c")
 	var speed := 90.0 if sneaking else 190.0
 	if mv != Vector2.ZERO:
 		var np := man.pos + mv.normalized() * speed * delta

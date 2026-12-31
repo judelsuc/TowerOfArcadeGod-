@@ -1,0 +1,7 @@
+.godot/
+*.import
+!assets/**/*.import
+export/
+/android/
+.DS_Store
+tests/out/

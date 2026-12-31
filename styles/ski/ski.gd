@@ -70,14 +70,14 @@ func _process(delta: float) -> void:
 			tricks += 1
 			rot += PI
 			GameManager.add_score(5)
-		elif Input.is_action_just_pressed("ui_select"):
+		elif Input.is_action_just_pressed("btn_c"):
 			tricks += 2
 			rot += 2 * PI
 			GameManager.add_score(10)
 		vy += GRAV * delta
 		p.y += vy * delta
 	else:
-		if Input.is_action_just_pressed("ui_cancel"):
+		if Input.is_action_just_pressed("jump"):
 			vy = -560
 			airborne = true
 			rot = 0.0
@@ -147,4 +147,4 @@ func _draw() -> void:
 	var font := UiTheme.font()
 	draw_rect(Rect2(16, 16, 300, 10), Color("9ab4cc"))
 	draw_rect(Rect2(16, 16, 300 * min(1.0, dist / target_dist), 10), Color("2244aa"))
-	draw_string(font, Vector2(16, 44), "Distance: %d/%d   Vies: %d   Figures: %d   Echap=saut Entree/Shift=figures" % [int(dist), int(target_dist), lives, tricks], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("223344"))
+	draw_string(font, Vector2(16, 44), "Distance: %d/%d   Vies: %d   Figures: %d   Haut/X=saut Entree/Shift=figures" % [int(dist), int(target_dist), lives, tricks], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("223344"))

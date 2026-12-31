@@ -87,13 +87,13 @@ func _player_input(delta: float) -> void:
 		x += 1
 	p_v.x = x * WALK
 	p.facing = 1 if x >= 0 else -1
-	if Input.is_action_just_pressed("ui_cancel") and p_v.y == 0:
+	if Input.is_action_just_pressed("jump") and p_v.y == 0:
 		p_v.y = -JUMP
 	if Input.is_action_just_pressed("ui_accept") and p_cd <= 0:
 		p_cd = 0.45
 		p_attack = "punch"
 		_try_hit(p, e, 60.0, 8.0, Vector2(160, -120))
-	elif Input.is_action_just_pressed("ui_select") and p_cd <= 0:
+	elif Input.is_action_just_pressed("btn_c") and p_cd <= 0:
 		p_cd = 0.7
 		p_attack = "kick"
 		_try_hit(p, e, 70.0, 14.0, Vector2(220, -60))

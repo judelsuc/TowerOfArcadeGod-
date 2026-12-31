@@ -1,0 +1,80 @@
+extends Node2D
+
+signal finished
+
+const AUTO := 20.0
+
+var data: LevelData = null
+var done := false
+var t := 0.0
+
+func setup(level_data: LevelData) -> void:
+	data = level_data
+	var palette: Dictionary = data.params.get("palette", {})
+	var bg := ParallaxBG.new()
+	bg.z_index = -100
+	add_child(bg)
+	bg.setup_bg(data.seed, palette, data.params.get("theme", "space"))
+	var floor_label := _make_label(Vector2(0, 62), Vector2(960, 40), 16)
+	floor_label.text = I18n.t("floor") % [data.floor, TowerManager.RUN_LENGTH]
+	floor_label.add_theme_color_override("font_color", Color(palette.get("wall", "00ffff")))
+	var title_label := _make_label(Vector2(0, 88), Vector2(960, 40), 26)
+	title_label.text = GameInfo.title(data.style_id)
+	var god_label := _make_label(Vector2(80, 140), Vector2(800, 50), 16)
+	god_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	god_label.text = "⚡ %s" % data.god_name
+	god_label.add_theme_color_override("font_color", Color(palette.get("player", "ffee00")))
+	var challenge_label := _make_label(Vector2(100, 195), Vector2(760, 50), 13)
+	challenge_label.text = data.challenge
+	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	challenge_label.add_theme_color_override("font_color", Color(palette.get("wall", "00ffff")))
+	var anecdote_label := _make_label(Vector2(100, 250), Vector2(760, 110), 12)
+	anecdote_label.text = data.anecdote
+	anecdote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	anecdote_label.add_theme_color_override("font_color", Color(palette.get("pellet", "ffffff")))
+	var goal_label := _make_label(Vector2(90, 372), Vector2(780, 45), 14)
+	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_label.text = GameInfo.goal(data.style_id)
+	goal_label.add_theme_color_override("font_color", Color("ffee66"))
+	var keys_label := _make_label(Vector2(90, 425), Vector2(780, 45), 12)
+	keys_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys_label.text = GameInfo.controls(data.style_id)
+	keys_label.add_theme_color_override("font_color", Color("99d9ff"))
+	var hint_label := _make_label(Vector2(0, 492), Vector2(960, 40), 14)
+	hint_label.text = I18n.t("begin")
+	hint_label.add_theme_color_override("font_color", Color(palette.get("pellet", "ffffff")))
+
+func _make_label(pos: Vector2, size: Vector2, font_size: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = size
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	UiTheme.apply(l)
+	add_child(l)
+	return l
+
+func _process(delta: float) -> void:
+	t += delta
+	queue_redraw()
+	if not done and t >= AUTO:
+		_finish()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if done:
+		return
+	if t > 0.3 and event.is_action_pressed("ui_accept") and not event.is_echo():
+		_finish()
+	elif event.is_action_pressed("pause"):
+		done = true
+		LevelLoader.show_menu()
+
+func _finish() -> void:
+	if done:
+		return
+	done = true
+	finished.emit()
+
+func _draw() -> void:
+	draw_rect(Rect2(70, 50, 820, 475), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(70, 50, 820, 475), Color("8888cc"), false, 2.0)

@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 			var dir = (ball.pos - pl.pos).normalized()
 			ball.vel = dir * max(ball.vel.length(), 220.0)
 			ball.pos = pl.pos + dir * 18
-			if pl.team == 0 and Input.is_action_pressed("ui_select") and pl.cd <= 0:
+			if pl.team == 0 and Input.is_action_pressed("btn_c") and pl.cd <= 0:
 				pl.cd = 0.5
 				var toward_goal = (Vector2(PW / 2, FIELD.position.y) - ball.pos).normalized()
 				ball.vel = toward_goal * 520

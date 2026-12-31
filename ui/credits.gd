@@ -10,13 +10,13 @@ func _ready() -> void:
 	var f := FileAccess.open("res://assets/credits_%s.txt" % SaveSystem.lang, FileAccess.READ)
 	label.text = f.get_as_text()
 	f.close()
-	label.position = Vector2(230, 540)
+	label.position = Vector2(230, 580)
 
 func _process(delta: float) -> void:
 	label.position.y -= SCROLL_SPEED * delta
 	if label.position.y < -label.size.y:
-		label.position.y = 540.0
+		label.position.y = 580.0
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
 		LevelLoader.show_menu()

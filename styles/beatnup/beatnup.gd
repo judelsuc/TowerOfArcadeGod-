@@ -199,7 +199,7 @@ func _handle_player(delta: float) -> void:
 		_try_pickup()
 	player.pos.x = clamp(player.pos.x, ARENA_L, ARENA_R)
 	player.pos.y = clamp(player.pos.y, FLOOR_TOP, FLOOR_BOT)
-	if Input.is_action_just_pressed("ui_cancel") and pz == 0.0:
+	if Input.is_action_just_pressed("btn_b") and pz == 0.0:
 		vz = JUMP_V
 	if Input.is_action_just_pressed("ui_accept") and attack_cd <= 0.0:
 		attack_cd = 0.45
@@ -214,7 +214,7 @@ func _handle_player(delta: float) -> void:
 		else:
 			player.set_pose(StickMan.PUNCH)
 			_attack(70.0, 12.0, Vector2(player.facing * 120, 0))
-	elif Input.is_action_just_pressed("ui_select") and attack_cd <= 0.0:
+	elif Input.is_action_just_pressed("btn_c") and attack_cd <= 0.0:
 		attack_cd = 0.6
 		if held != "":
 			var w: Dictionary = WEAPONS[held]
@@ -464,5 +464,5 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 75), "Ennemis / Foes: %d/%d" % [foes_left, total_to_spawn], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
 	if held != "":
 		draw_string(ThemeDB.fallback_font, Vector2(30, 98), "Arme / Weapon: %s (%d/%d) — Shift: lancer" % [held, held_hits, held_max], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(WEAPONS[held]["color"]))
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 320, 40), "Esc: sauter / jump", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
+	draw_string(ThemeDB.fallback_font, Vector2(PW - 320, 40), "X: sauter / jump", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
 	draw_string(ThemeDB.fallback_font, Vector2(PW - 130, 40), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)

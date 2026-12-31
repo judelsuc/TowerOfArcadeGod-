@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 			figures += 1
 			rot += PI
 			GameManager.add_score(5)
-		elif Input.is_action_just_pressed("ui_select"):
+		elif Input.is_action_just_pressed("btn_c"):
 			figures += 2
 			rot += 2 * PI
 			GameManager.add_score(10)

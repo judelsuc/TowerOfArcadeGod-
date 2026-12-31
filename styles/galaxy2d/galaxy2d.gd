@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 		np = surf
 		vel = vel - (np - pl2.pos).normalized() * vel.dot((np - pl2.pos).normalized())
 		on = true
-		if Input.is_action_just_pressed("ui_cancel"):
+		if Input.is_action_just_pressed("jump"):
 			vel += (np - pl2.pos).normalized() * -JUMP
 	man.pos = np
 	on_planet = on

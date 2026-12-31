@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	cam_x += SPEED * delta
 	var p := man.pos
 	p.x = cam_x + 120
-	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_cancel") or (Input.is_action_pressed("ui_accept")):
+	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("jump") or (Input.is_action_pressed("ui_accept")):
 		if on_ground:
 			vy = -JUMP
 			on_ground = false
@@ -120,4 +120,4 @@ func _draw() -> void:
 	var font := UiTheme.font()
 	draw_rect(Rect2(16, 16, 300, 10), Color("2a1a4a"))
 	draw_rect(Rect2(16, 16, 300 * min(1.0, cam_x / target_dist), 10), Color(palette.get("player", "ffee00")))
-	draw_string(font, Vector2(16, 44), "Progression: %d%%   Vies: %d   Entree/Echap = saut" % [int(100 * cam_x / target_dist), lives], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+	draw_string(font, Vector2(16, 44), "Progression: %d%%   Vies: %d   Entree/Haut/X = saut" % [int(100 * cam_x / target_dist), lives], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))

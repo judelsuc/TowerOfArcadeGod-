@@ -99,9 +99,9 @@ func _process(delta: float) -> void:
 		vel = dash_dir * DASH
 	else:
 		vel.x = input.x * MOVE
-		if Input.is_action_just_pressed("ui_cancel") and on_ground:
+		if Input.is_action_just_pressed("jump") and on_ground:
 			vel.y = -JUMP
-			if Input.is_action_pressed("ui_select") and dash_cd <= 0:
+			if Input.is_action_pressed("btn_c") and dash_cd <= 0:
 				dash_cd = 0.5
 				dashing = 0.15
 				dash_dir = Vector2(input.x if input.x != 0 else float(man.facing), -0.35).normalized()
