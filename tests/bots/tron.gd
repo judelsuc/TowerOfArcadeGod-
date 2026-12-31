@@ -4,6 +4,8 @@ extends "res://tests/grid_bot.gd"
 var last := Vector2i(-1, -1)
 
 func tick(_f: int) -> void:
+	if g.ready_t > 0.0 or g.turbo < 0.2:
+		hold("accept", false)
 	if g.ready_t > 0.0:
 		return
 	var b: Dictionary = g.bikes[0]
@@ -11,6 +13,7 @@ func tick(_f: int) -> void:
 		return
 	var front: int = g._ahead(b.cell, b.dir, 8)
 	last = b.cell
+	hold("accept", front >= 8 and g.turbo > 0.5)
 	if front > 3 and (b.cell.x + b.cell.y) % 6:
 		return
 	var best: Vector2i = b.dir

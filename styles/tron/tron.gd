@@ -52,7 +52,7 @@ func _round(rivals: Array) -> void:
 		_bike(rivals[i], spots[i][0], spots[i][1])
 
 func _bike(id: int, c: Vector2i, d: Vector2i) -> void:
-	bikes.append({"id": id, "cell": c, "from": c - d, "dir": d, "t": 1.0, "trail": [c - d, c], "alive": true, "fade": 1.0, "jam": 0.0, "nerve": rng.randf_range(0.6, 1.0)})
+	bikes.append({"id": id, "cell": c, "from": c - d, "dir": d, "t": 1.0, "trail": [c - d, c], "alive": true, "fade": 1.0, "jam": 0.0, "nerve": rng.randf_range(0.3, 0.8)})
 	grid[c] = id
 	grid[c - d] = id
 
@@ -194,8 +194,8 @@ func _think(b: Dictionary) -> void:
 	var best: Vector2i = b.dir
 	var top := -1.0
 	for d: Vector2i in [b.dir, side, -side]:
-		var v: float = room(b.cell + d, 70) + mini(_ahead(b.cell, d, 14), 14) * 2.0
-		if v > 50.0:
+		var v: float = room(b.cell + d, 45) + mini(_ahead(b.cell, d, 14), 14) * 2.0
+		if v > 40.0:
 			v += signf(Vector2(d).dot(Vector2(aim))) * 14.0 * b.nerve + rng.randf() * 22.0
 		if v > top:
 			top = v
