@@ -2,8 +2,8 @@ extends StyleBase
 
 const INFO := {
 	"title": "Flappy Man",
-	"fr": "Espace, Haut ou clic : battre des ailes",
-	"en": "Space, Up or click: flap",
+	"fr": "Clic, Espace, Haut ou X : battre des ailes",
+	"en": "Click, Space, Up or X: flap",
 	"goal_fr": "Passe entre les tuyaux sans les toucher ni tomber.",
 	"goal_en": "Fly through the pipes without touching them or falling.",
 }
