@@ -1,0 +1,30 @@
+# Réparer un jeu
+
+Un jeu = `styles/<dossier>/<dossier>.gd` (le nom de famille et le chemin sont dans `core/style_registry.gd`)
++ un robot `tests/bots/<famille>.gd`. Modèles : `styles/snake/snake.gd` et `tests/bots/snake.gd`.
+
+## Cadre
+- Zone de jeu 960x540. La barre commune (y 540 à 580) affiche étage, score, vies, touches.
+- `core/level.gd` gèle le jeu 1 s (« PRÊT ? »), puis affiche GAGNÉ/PERDU 1,4 s pendant que le jeu continue de se dessiner.
+- Fin de niveau : `level_won` ou `level_lost`, une seule fois, avec `finished = true`.
+- `StickMan.pos` est la hanche. Les pieds sont 44 px plus bas : `man.pos = pieds - Vector2(0, 44)`.
+- Plateformes : `StyleBase.landing_y(pieds_avant, pieds_après, demi_largeur, rects)`, jamais un test de chevauchement.
+- Touches : `ui_left/right/up/down`, `ui_accept` (Entrée/Espace), `jump` (Haut/X), `btn_b` (X), `btn_c` (Maj/C).
+  Échap est la pause : ne jamais l'utiliser. Ne pas mélanger `jump` et `ui_up`, ni `jump` et `btn_b`, dans un même jeu.
+- Une mécanique de jeu ne dépend jamais de `Time.get_ticks_msec()`, seulement de `delta`.
+
+## Définition de « réparé »
+1. `INFO` rempli : titre, touches réelles (FR/EN), but (FR/EN), une ligne courte chacun (90 caractères au plus pour les touches).
+   Les textes du jeu ne répètent plus les touches et ne sortent pas de l'écran.
+2. Les règles essentielles du jeu d'origine fonctionnent : relire tout le script, corriger les bugs, pas seulement ce que le test voit.
+3. On voit ce qui se passe : personnage posé sur le sol, objectif visible, dangers visibles, rien de caché.
+4. Difficulté humaine : un joueur moyen gagne en quelques essais, en 20 s à 2 min.
+5. Tous les niveaux sont gagnables : la génération ne crée ni trou infranchissable ni objectif inaccessible.
+6. `tests/run.py <famille>` est OK. Le robot joue pour de vrai : il lit l'état mais n'écrit jamais dans le jeu,
+   et utilise toutes les touches utiles annoncées.
+7. Les images de `tests/run.py --shots <famille>` ont été regardées.
+
+Interdit : adoucir `tests/run.py` ou `tests/play.gd`, donner au robot une aide que le joueur n'a pas,
+vider un jeu de son défi pour que le robot gagne.
+Dans `procgen/level_generator.gd`, on peut changer les bornes d'un paramètre de son jeu, mais pas ajouter,
+retirer ou déplacer un appel à `rng` : cela changerait tous les autres jeux.
