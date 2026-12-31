@@ -32,7 +32,10 @@ var bullets: Array = []
 var foes: Array = []
 var shots: Array = []
 var pows: Array = []
-var fx: Array = []
+var fx := Fx.new()
+var booms: Array = []  ## {"p","t","k"}
+const ART := "res://assets/sprites/shmupv/"
+const K := 3.0  ## taille d'un pixel
 var islands: Array = []
 var scroll := 0.0
 
@@ -43,11 +46,30 @@ func setup(data: LevelData) -> void:
 	hits = data.params.get("player_hits", 3)
 	kill_target = int(data.params.get("sv_kills", 25) * 2.0)
 	interval = data.params.get("spawn_interval", 1.0) + 1.3
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for i in 5:
-		var pts := PackedVector2Array()
-		for k in 12:
-			pts.append(Vector2.from_angle(k * TAU / 12) * Vector2(1.3, 0.8) * rng.randf_range(45, 95))
-		islands.append({"p": Vector2(rng.randf_range(0, PW), i * 170.0), "pts": pts})
+		islands.append(_island(i))
+
+## Île en tuiles : bord de plage, arbres, camp et drapeau.
+func _island(i: int) -> Dictionary:
+	var w := rng.randi_range(3, 7)
+	var h := rng.randi_range(3, 5)
+	var tiles: Array = []
+	var dry := i % 3 == 2
+	for y in h:
+		for x in w:
+			var col := 1 if x == 0 else (3 if x == w - 1 else 2)
+			var row := 3 if y == 0 else (5 if y == h - 1 else 4)
+			if col == 2 and row == 4:
+				var r := rng.randf()
+				if r < 0.55:
+					col = 0
+					row = rng.randi_range(4, 5)
+				elif r < 0.7:
+					col = 0
+					row = rng.randi_range(6, 8)
+			tiles.append([Vector2(x, y), Vector2(col + (6 if dry else 0), row)])
+	return {"p": Vector2(rng.randf_range(-60, PW - 200), i * 170.0), "tiles": tiles}
 
 func _physics_process(delta: float) -> void:
 	_update_fx(delta)
@@ -134,6 +156,7 @@ func _update_shots(delta: float) -> void:
 			if e.hp > 0 and bullets[i].distance_to(e.p) < (40.0 if e.kind == 3 else 24.0):
 				bullets[i].y = -999.0
 				e.hp -= 1
+				e.hit = scroll
 				if e.hp <= 0:
 					_kill(e)
 				break
@@ -157,12 +180,15 @@ func _keep_pow(p: Dictionary) -> bool:
 	else:
 		loops += 1
 	GameManager.add_score(20)
+	fx.ring(ship, Color("ffe04a"), 70)
+	fx.popup(ship, "POW !", Color("ffe04a"), 20)
 	return false
 
 func _kill(e: Dictionary) -> void:
 	kills += 1
 	GameManager.add_score(15 if e.kind == 3 else 5)
-	_boom(e.p)
+	fx.popup(e.p, "+15" if e.kind == 3 else "+5", Color("ffe66b"), 12)
+	_boom(e.p, 2.0 if e.kind == 3 else 1.0)
 	waves[e.wave] -= 1
 	if waves[e.wave] == 0 and (e.red or e.kind == 3):
 		pows.append({"x": clampf(e.p.x, 40, PW - 40), "y": e.p.y})
@@ -173,68 +199,84 @@ func _hurt() -> void:
 	hits -= 1
 	invuln = 2.0
 	guns = 2
-	_boom(ship)
+	_boom(ship, 1.6)
+	fx.shake(10.0)
 	if hits <= 0:
 		finished = true
 		level_lost.emit()
 
-func _boom(p: Vector2) -> void:
-	for i in 12:
-		fx.append({"p": p, "v": Vector2.from_angle(i * TAU / 12) * rng.randf_range(40, 190), "t": 0.5})
+func _boom(p: Vector2, k := 1.0) -> void:
+	booms.append({"p": p, "t": 0.0, "k": k})
+	fx.burst(p, Color("ffb52e"), int(9 * k), 200, 5, 0)
+	fx.shake(2.0 * k)
 
 func _update_fx(delta: float) -> void:
-	for f in fx:
-		f.p += f.v * delta
-		f.t -= delta
-	fx = fx.filter(func(f): return f.t > 0.0)
+	fx.update(delta)
+	for b in booms:
+		b.t += delta
+	booms = booms.filter(func(b): return b.t < 0.45)
+
+func _tile(c: Vector2, p: Vector2, k := K, col := Color.WHITE) -> void:
+	draw_texture_rect_region(Sprites.tex(ART + "tiles.png"), Rect2(p, Vector2(16, 16) * k), Rect2(c * 16.0, Vector2(16, 16)), col)
 
 ## Avion vu de dessus, nez vers l'angle a.
-func _plane(p: Vector2, a: float, s: float, body: Color, wing: Color) -> void:
-	draw_set_transform(p, a, Vector2(s, s))
-	draw_rect(Rect2(-2, -24, 12, 48), wing)
-	draw_rect(Rect2(-20, -9, 6, 18), wing)
-	draw_rect(Rect2(-20, -4, 38, 8), body)
-	draw_circle(Vector2(18, 0), 4, body)
-	draw_line(Vector2(23, -10), Vector2(23, 10), Color(1, 1, 1, 0.5), 2.0)
-	draw_circle(Vector2(4, 0), 3, Color("223344"))
+func _plane(name: String, p: Vector2, a: float, k: float, col := Color.WHITE) -> void:
+	draw_set_transform(p + fx.offset, a + PI / 2, Vector2(k, k))
+	draw_texture(Sprites.tex(ART + name + ".png"), Vector2(-16, -16), col)
 	draw_set_transform(Vector2.ZERO)
 
+func _skin(e: Dictionary) -> String:
+	return "bomber" if e.kind == 3 else ("red" if e.red else ("green" if e.kind == 1 else "yellow"))
+
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, PW, PH), Color("14406e"))
-	for i in 26:
-		var w := Vector2(fposmod(i * 173.0, PW), fposmod(i * 97.0 + scroll, PH))
-		draw_line(w, w + Vector2(16, 0), Color(1, 1, 1, 0.12), 2.0)
+	var o := fx.offset
+	var sea := Sprites.tex(ART + "sea.png")
+	for y in range(-1, 3):
+		for x in 3:
+			draw_texture_rect(sea, Rect2(Vector2(x * 480 - 240, y * 480 + roundf(fposmod(scroll * 0.7, 480.0) / 3.0) * 3.0) + o * 0.5, Vector2(480, 480)), false)
+	# Vaguelettes qui scintillent.
+	for i in 46:
+		var w := Vector2(fposmod(i * 173.0, PW), fposmod(i * 97.0 + scroll * 0.7, PH))
+		var k := sin(scroll * 0.05 + i * 1.7)
+		if k > 0.0:
+			draw_rect(Rect2((w / 3.0).round() * 3.0, Vector2(6 + int(k * 4) * 3, 3)), Color(0.75, 0.93, 1.0, 0.55))
 	for isl in islands:
-		draw_set_transform(Vector2(isl.p.x, fposmod(isl.p.y + scroll, PH + 300) - 150))
-		draw_colored_polygon(isl.pts, Color("c9b26a"))
-		draw_set_transform(Vector2(isl.p.x, fposmod(isl.p.y + scroll, PH + 300) - 150), 0.0, Vector2(0.8, 0.8))
-		draw_colored_polygon(isl.pts, Color("3f7d3a"))
-		draw_set_transform(Vector2.ZERO)
-	var shade := Color(0, 0, 0, 0.25)
+		var at := Vector2(isl.p.x, roundf((fposmod(isl.p.y + scroll, PH + 330) - 260) / 3.0) * 3.0) + o
+		for q in isl.tiles:
+			_tile(q[1], at + q[0] * 48.0 + Vector2(6, 9), K, Color(0.03, 0.15, 0.3, 0.35))
+		for q in isl.tiles:
+			_tile(q[1], at + q[0] * 48.0)
+	var shade := Color(0, 0.05, 0.15, 0.32)
 	for e in foes:
-		_plane(e.p + Vector2(14, 20), e.a, 1.7 if e.kind == 3 else 0.9, shade, shade)
+		_plane(_skin(e), e.p + Vector2(16, 26), e.a, 2.7 if e.kind == 3 else 1.8, shade)
 	for e in foes:
-		var c := Color("d8d8c0") if e.kind != 3 else Color("7d8a5a")
-		if e.red:
-			c = Color("ff4433")
-		_plane(e.p, e.a, 1.9 if e.kind == 3 else 1.0, c, c.darkened(0.25))
+		_plane(_skin(e), e.p, e.a, 3.0 if e.kind == 3 else 2.0, Color(4, 4, 4) if scroll - e.get("hit", -99.0) < 4.0 else Color.WHITE)
 	for p in pows:
-		draw_rect(Rect2(p.x - 22, p.y - 11, 44, 22), Color("ffcc22"))
-		draw_string(UiTheme.font(), Vector2(p.x - 18, p.y + 7), "POW", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("aa1111"))
+		var k := 3.0 + (0.4 if fmod(scroll, 20.0) < 10.0 else 0.0)
+		_tile(Vector2(1, 2), Vector2(p.x, p.y) - Vector2(8, 8) * k + o, k)
 	for b in bullets:
-		draw_rect(Rect2(b.x - 2, b.y - 8, 4, 14), Color("ffee66"))
+		draw_rect(Rect2(b.x - 4.5, b.y - 12, 9, 21), Color(1.0, 0.55, 0.1, 0.45))
+		draw_rect(Rect2(b.x - 3, b.y - 10, 6, 15), Color("fff0a0"))
 	for s in shots:
-		draw_circle(s.p, 6, Color("ff3344"))
-		draw_circle(s.p, 3, Color.WHITE)
+		draw_rect(Rect2(s.p - Vector2(9, 6), Vector2(18, 12)), Color("5a1020"))
+		draw_rect(Rect2(s.p - Vector2(6, 9), Vector2(12, 18)), Color("5a1020"))
+		draw_rect(Rect2(s.p - Vector2(6, 6), Vector2(12, 12)), Color("ff4a4a"))
+		draw_rect(Rect2(s.p - Vector2(3, 3), Vector2(3, 3)), Color("ffe0d0"))
 	if hits > 0 and (invuln <= 0.0 or loop_t > 0.0 or fmod(invuln, 0.2) < 0.12):
-		var s := 1.15 + sin(loop_t / LOOP_TIME * PI) * 0.8
+		var s := 2.0 + sin(loop_t / LOOP_TIME * PI) * 1.5
 		var flip := PI if loop_t > 0.25 and loop_t < 0.75 else 0.0
-		_plane(ship + Vector2(16, 24) * s, -PI / 2 + flip, s * 0.9, shade, shade)
-		_plane(ship, -PI / 2 + flip, s, Color("f0f4ff"), Color("5aa0e8"))
-	for f in fx:
-		draw_circle(f.p, 9.0 * f.t + 1.0, Color(1.0, 0.4 + f.t, 0.2, f.t * 2.0))
+		_plane("player", ship + Vector2(10, 17) * s, -PI / 2 + flip, s * 0.9, shade)
+		if fire_cd > 0.1 and loop_t <= 0.0:
+			draw_rect(Rect2(ship + Vector2(-12, -39) + o, Vector2(24, 12)), Color(1.0, 0.85, 0.4, 0.85))
+		_plane("player", ship, -PI / 2 + flip, s)
+	for b in booms:
+		var f := mini(4, int(b.t / 0.09))
+		var k: float = 4.0 * b.k * (0.8 + b.t)
+		_tile(Vector2(4 + f, 0), b.p - Vector2(8, 8) * k + o, k)
+	fx.draw(self)
+	draw_rect(Rect2(0, 0, PW, 40), Color(0.02, 0.1, 0.22, 0.6))
 	for i in hits:
-		_plane(Vector2(26 + i * 38, 24), -PI / 2, 0.6, Color("f0f4ff"), Color("5aa0e8"))
-	var font := UiTheme.font()
-	draw_string(font, Vector2(150, 30), "LOOP x%d" % loops, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("99ddff"))
-	draw_string(font, Vector2(PW - 200, 30), "%d / %d" % [kills, kill_target], HORIZONTAL_ALIGNMENT_RIGHT, 180, 14, Color.WHITE)
+		_plane("player", Vector2(26 + i * 38, 20) - o, -PI / 2, 1.0)
+	UiTheme.text(self, Vector2(160, 27), "LOOPING x%d" % loops if SaveSystem.lang == "fr" else "LOOP x%d" % loops, 14, Color("9fe4ff"))
+	UiTheme.bar(self, Rect2(400, 14, 240, 12), kills / float(kill_target), Color("ffc83a"))
+	UiTheme.text(self, Vector2(PW - 18, 27), "%d / %d" % [mini(kills, kill_target), kill_target], 14, Color.WHITE, 1)
