@@ -49,6 +49,7 @@ tests/run.py snake tetris     # un robot joue chaque jeu avec de vraies touches
 tests/run.py --shots snake    # images dans tests/out/ (xvfb-run nécessaire)
 tests/run.py --all --table tests/STATUS.md
 godot --path . --headless --fixed-fps 60 res://tests/shell.tscn    # menus, pause, fin de partie
+tools/build_web.sh            # version web dans export/web
 ```
 
 Un jeu est OK si le robot gagne sur 5 niveaux, si ne rien faire ne gagne jamais et ne perd pas

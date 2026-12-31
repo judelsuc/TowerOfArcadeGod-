@@ -2,6 +2,7 @@ extends StyleBase
 
 const INFO := {
 	"title": "Snake",
+	"stick4": true,
 	"fr": "Flèches : tourner",
 	"en": "Arrows: turn",
 	"goal_fr": "Mange assez de pommes sans toucher les murs ni ta queue.",
