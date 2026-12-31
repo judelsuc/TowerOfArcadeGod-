@@ -1,0 +1,2 @@
+# Sources des images
+- chocoCenter.png, chocoMid.png, cakeCenter.png, cherry.png, candyBlue.png, cupCake.png, creamPink.png, lollipopRed.png, lollipopGreen.png, canePink.png, canePinkTop.png, heart.png, slimeGreen.png, slimeGreen_walk.png, slimeGreen_squashed.png, spinner.png, spinner_spin.png, walk1.png, walk2.png, walk3.png, walk4.png, hurt.png : pack « platformer-art-complete-pack-often-updated » de Kenney (www.kenney.nl), CC0, https://opengameart.org/content/platformer-art-complete-pack-often-updated
