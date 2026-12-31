@@ -101,17 +101,44 @@ func run() -> void:
 	await tap("II")
 	await tap("MENU")
 	check("retour au menu", TouchControls._screen_name() == "main")
-	# Jeu dont les touches ne sont pas encore décrites : tout est affiché, deux doigts à la fois.
-	LevelLoader.start_practice(StyleRegistry.FAMILIES.find("garden"))
+	# Joystick et bouton en même temps, boutons nommés par leur action.
+	LevelLoader.start_practice(StyleRegistry.FAMILIES.find("dungeoncrawler"))
 	await wait(30)
 	await tap("COMMENCER")
 	await wait(75)
 	c = TouchControls.stick_center
 	touch(1, c + Vector2(60, 0), true)
 	var b: Dictionary = TouchControls.buttons[0]
+	check("boutons nommés par leur action", b.label == "ATTENDRE" and TouchControls.buttons[1].label == "POTION")
 	touch(2, b.pos, true)
 	await wait(2)
 	check("joystick et bouton ensemble", Input.is_action_pressed("ui_right") and Input.is_action_pressed("ui_accept"))
 	await shot("tous")
+	touch(1, c, false)
+	touch(2, b.pos, false)
+	# Flipper : un bouton de chaque côté, utilisables ensemble.
+	LevelLoader.start_practice(StyleRegistry.FAMILIES.find("pinball"))
+	await wait(30)
+	await tap("COMMENCER")
+	await wait(75)
+	var by := {}
+	for q in TouchControls.buttons:
+		by[q.label] = q.pos
+	check("flipper : boutons à gauche et à droite, pas de joystick", by.has("<") and by.has(">") and by.has("LANCER") and not TouchControls.stick_on)
+	var n := TouchControls.buzzes
+	touch(1, by["<"], true)
+	touch(2, by[">"], true)
+	await wait(6)
+	var up: Array = LevelLoader.current_level.engine.flippers.map(func(f: Dictionary) -> bool: return f.angle != LevelLoader.current_level.engine.REST)
+	check("chaque appui vibre", TouchControls.buzzes >= n + 2)
+	check("les deux flippers levés ensemble", up == [true, true])
+	await shot("flipper")
+	touch(1, by["<"], false)
+	touch(2, by[">"], false)
+	await wait()
+	LevelLoader.show_options()
+	await wait(20)
+	check("boutons des options dans l'écran", TouchControls.buttons.all(func(q: Dictionary) -> bool: return q.pos.x - q.size.x / 2.0 >= 0.0 and q.pos.x + q.size.x / 2.0 <= 960.0))
+	await shot("options")
 	print("TOUCH %s" % ("OK" if fails == 0 else "%d ECHECS" % fails))
 	get_tree().quit(mini(fails, 1))

@@ -292,6 +292,7 @@ func _shoot() -> void:
 	fire_cd = 0.2
 	shot_t = 0.4
 	quiet = minf(quiet, 6.0)
+	Sfx.play("gun")
 	bullets.append({"p": pos + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang + rng.randf_range(-0.02, 0.02)) * 760.0, "mine": true})
 	fx.shake(2.5)
 	for e in foes:
@@ -316,6 +317,7 @@ func _think(e: Dictionary, delta: float) -> void:
 		e.a = rotate_toward(e.a, to.angle(), delta * 7.0)
 		if e.see > 0.55 and e.cd <= 0.0 and sharp < 0.3:
 			e.cd = 0.55 if e.k == "soldier1_machine" else 0.85
+			Sfx.play("gun", 0.85)
 			bullets.append({"p": e.p + Vector2.from_angle(e.a) * 12.0, "v": Vector2.from_angle(e.a + rng.randf_range(-0.1, 0.1)) * 370.0, "mine": false})
 			e.shot = t
 		return
@@ -350,6 +352,7 @@ func _bullets(delta: float) -> void:
 		for k in 2:
 			b.p += b.v * delta * 0.5
 			if at(cell(b.p)) == MUR:
+				Sfx.play("tap", 1.0, -6.0)
 				fx.burst(b.p, Color("ffe0a0"), 5, 140, 3, 0)
 				b.v = Vector2.ZERO
 				break
@@ -370,6 +373,7 @@ func _strike(e: Dictionary, b: Dictionary) -> void:
 	e.hp -= 1
 	e.hit = 0.12
 	e.alert = 2.5
+	Sfx.play("hit")
 	fx.burst(b.p, Color("e83a5a"), 9, 190, 4, 0)
 	if e.hp <= 0:
 		kills += 1

@@ -16,6 +16,9 @@ var current_level: Node = null
 var pending_data: LevelData = null
 ## Style joué en entraînement, -1 pendant une vraie partie.
 var practice := -1
+## Entraînement au hasard : un autre jeu à chaque victoire.
+var surprise := false
+var _bag: Array = []
 
 func _switch(path: String) -> Node:
 	get_tree().paused = false
@@ -29,36 +32,56 @@ func _switch(path: String) -> Node:
 	return screen
 
 func start_run(seed_value: int) -> void:
+	Sfx.play("ok")
 	practice = -1
 	TowerManager.new_run(seed_value)
 	GameManager.reset()
 	show_interlude()
 
+func start_random() -> void:
+	start_practice(_draw())
+	surprise = true
+
+## Tous les jeux passent, mélangés, avant qu'un seul ne revienne.
+func _draw() -> int:
+	if _bag.is_empty():
+		_bag = GameInfo.repaired_ids()
+		_bag.shuffle()
+	return _bag.pop_back()
+
 func start_practice(style_id: int) -> void:
+	Sfx.play("ok")
+	surprise = false
 	practice = style_id
 	TowerManager.new_practice(style_id)
 	GameManager.reset()
 	show_interlude()
 
 func replay() -> void:
-	if practice >= 0:
+	if surprise:
+		start_random()
+	elif practice >= 0:
 		start_practice(practice)
 	else:
 		start_run(randi())
 
 func show_menu() -> void:
+	Sfx.play("back")
 	_switch(MAIN)
 
 func show_credits() -> void:
 	_switch(CREDITS)
 
 func show_options() -> void:
+	Sfx.play("click")
 	_switch(OPTIONS)
 
 func show_select() -> void:
+	Sfx.play("click")
 	_switch(SELECT)
 
 func show_pause() -> void:
+	Sfx.play("click")
 	get_tree().paused = true
 	get_tree().root.add_child.call_deferred((load(PAUSE) as PackedScene).instantiate())
 
@@ -75,6 +98,7 @@ func show_interlude() -> void:
 	inter.finished.connect(start_pending_level)
 
 func start_pending_level() -> void:
+	Sfx.play("door")
 	var data := pending_data
 	pending_data = null
 	_start_level(data)
@@ -89,6 +113,9 @@ func _start_level(data: LevelData) -> void:
 func next_level() -> void:
 	if practice >= 0:
 		TowerManager.next_practice()
+		if surprise:
+			practice = _draw()
+			TowerManager.picks[0].style_id = practice
 		show_interlude()
 		return
 	GameManager.on_floor_cleared()
@@ -96,4 +123,5 @@ func next_level() -> void:
 		_switch(STAIRS)
 	else:
 		GameManager.end_run()
+		Sfx.play("fanfare")
 		_switch(ENDING)

@@ -89,6 +89,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_t <= 0.0 and stock > 0:
 		fire_t = RATE
 		stock -= 1
+		Sfx.play("pluck")
 		balls.append({"pos": Vector2(L + 10, TOP + 14), "vel": Vector2(lerpf(60, 850, power) * rng.randf_range(0.98, 1.02), 0), "power": power})
 	for i in 4:
 		for b in balls:
@@ -119,6 +120,7 @@ func _move(b: Dictionary, dt: float) -> void:
 			var into: float = b.vel.dot(n)
 			if into < 0.0:
 				if into < -60.0:
+					Sfx.play("tick", 1.0, -3.0)
 					pin_flash[p] = 0.15
 				b.vel -= n * into * (1.0 + BOUNCE)
 				b.vel.x += rng.randf_range(-6, 6)
@@ -128,6 +130,7 @@ func _move(b: Dictionary, dt: float) -> void:
 			GameManager.add_score(p.value / 5)
 			p.flash = 0.5
 			fx.popup(p.pos + Vector2(0, -14), "+%d" % p.value, Color("fff06a"), 24 if p.value > 10 else 16)
+			Sfx.play("gem" if p.value > 10 else "coin")
 			fx.burst(p.pos, Color("ffe27a") if p.value > 10 else Color("8affc0"), 14 if p.value > 10 else 7)
 			b.gone = true
 			marks.append({"power": b.power, "value": p.value})

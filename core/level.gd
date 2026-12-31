@@ -26,6 +26,7 @@ func start(level_data: LevelData) -> void:
 	for l: Label in [hud_label, help_label, center_label, life_label]:
 		UiTheme.apply(l)
 	help_label.text = GameInfo.controls(data.style_id)
+	_fit_help()
 	_refresh_hud()
 	GameManager.stats_changed.connect(_refresh_hud)
 	GameManager.life_gained.connect(_on_life_gained)
@@ -93,10 +94,12 @@ func _result(key: String) -> void:
 	state = State.RESULT
 	t = 0.0
 	_show_center(I18n.t(key), true)
+	Sfx.play("win" if won else "lose")
 
 func _on_life_gained() -> void:
 	life_t = 1.5
 	life_label.visible = true
+	Sfx.play("life")
 
 func _refresh_hud() -> void:
 	hud_label.text = "%s | %s" % [I18n.t("floor") % [data.floor, TowerManager.RUN_LENGTH], I18n.t("hud") % [GameManager.score, GameManager.lives, SaveSystem.best_score]]
@@ -110,3 +113,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		LevelLoader.show_pause()
 		get_viewport().set_input_as_handled()
+
+## Aide du bas : sur téléphone les boutons portent déjà leur nom, on coupe leur description si ça dépasse.
+func _fit_help() -> void:
+	var font := help_label.get_theme_font("font")
+	var width := func(size: int) -> float: return font.get_string_size(help_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	if TouchControls.active and width.call(10) > 940.0:
+		help_label.text = RegEx.create_from_string("(\\[[^\\]]+\\])[^\\[]*").sub(help_label.text, "$1  ", true)
+	var size := 10
+	while size > 7 and width.call(size) > 940.0:
+		size -= 1
+	help_label.add_theme_font_size_override("font_size", size)

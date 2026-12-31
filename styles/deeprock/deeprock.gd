@@ -136,9 +136,11 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_t <= 0.0:
 		fire_t = 0.15
 		var dir := aim(pos, face, bugs.map(func(b): return b.pos), 440.0, 0.5).rotated(rng.randf_range(-0.05, 0.05))
+		Sfx.play("gun")
 		shots.append({"pos": pos + dir * 12.0, "vel": dir * 700.0})
 	if Input.is_action_just_pressed("btn_b") and grenades > 0:
 		grenades -= 1
+		Sfx.play("throw")
 		bombs.append({"pos": pos, "vel": aim(pos, face, bugs.map(func(b): return b.pos), 300.0, 0.7) * 330.0, "t": 0.75})
 	for c in health.duplicate():
 		if center(c).distance_to(pos) < 34.0 and hp < 100.0:
@@ -171,6 +173,7 @@ func _dig(v: Vector2, delta: float) -> void:
 	var old := dig_t
 	dig_t += delta
 	if int(old * 8.0) != int(dig_t * 8.0):
+		Sfx.play("chop", 1.3, -5.0)
 		fx.burst(center(c) - v * 20.0, Color("a89070"), 4, 140.0, 4.0)
 	if dig_t > (0.5 if gems.has(c) else 0.3):
 		dig_t = 0.0
@@ -179,6 +182,7 @@ func _dig(v: Vector2, delta: float) -> void:
 func _break(c: Vector2i) -> void:
 	_carve(c)
 	flow_from = Vector2i(-1, -1)
+	Sfx.play("drop", 0.8)
 	fx.burst(center(c), Color("a89070"), 10, 180.0, 5.0)
 	if not gems.has(c):
 		return
@@ -234,6 +238,7 @@ func _hit(b: Dictionary, n: int) -> void:
 	if b.hp <= 0 and b in bugs:
 		bugs.erase(b)
 		GameManager.add_score(5)
+		Sfx.play("slime")
 		fx.burst(b.pos, Color("8ee04a"), 16)
 
 func _update_bugs(delta: float) -> void:

@@ -49,6 +49,7 @@ func _flap() -> void:
 	started = true
 	vy = -FLAP
 	flap_t = 0.18
+	Sfx.play("flap")
 	fx.puff(Vector2(X - 18, y + 14), Color(1, 1, 1, 0.6), 3)
 
 func _unhandled_input(event: InputEvent) -> void:

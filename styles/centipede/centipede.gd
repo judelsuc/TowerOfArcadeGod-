@@ -92,6 +92,7 @@ func _physics_process(delta: float) -> void:
 	_move_player(delta)
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and bullets.size() < 3:
 		fire_cd = 0.15
+		Sfx.play("laser", 1.2)
 		bullets.append(pos + Vector2(0, -20))
 	_step_bullets(delta)
 	for cp in cents:
@@ -153,6 +154,7 @@ func _bullet_hits(b: Vector2) -> bool:
 	var c := cell_of(b)
 	if shrooms.has(c):
 		shrooms[c] -= 1
+		Sfx.play("tap")
 		fx.burst(center(c), Color("ff8a7a"), 4, 90, 3)
 		if shrooms[c] <= 0:
 			shrooms.erase(c)
@@ -250,6 +252,7 @@ func _check_hit() -> void:
 		level_lost.emit()
 
 func _boom(p: Vector2, c: Color) -> void:
+	Sfx.play("boom", 1.4, -4.0)
 	fx.burst(p, c, 14, 190, 5, 200)
 	fx.ring(p, c.lightened(0.5), 26)
 

@@ -1,6 +1,7 @@
 extends StyleBase
 
 const INFO := {
+	"touch": {KEY_SPACE: ["tirer", "shoot"]},
 	"title": "Puzzle Bobble",
 	"fr": "Souris : viser, relâcher le clic : tirer (ou flèches et Espace)",
 	"en": "Mouse: aim, release the click: shoot (or arrows and Space)",
@@ -127,6 +128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _shoot() -> void:
 	if flying:
 		return
+	Sfx.play("throw")
 	flying = true
 	wait_t = 0.0
 	ball = SHOOTER
@@ -239,6 +241,7 @@ func _has(color: int) -> bool:
 
 func _remove(cells: Array, fall: bool) -> void:
 	for p in cells:
+		Sfx.play("pluck")
 		fx.burst(cell_pos(p), Color(COLORS[grid[p.y][p.x]]), 6, 170.0)
 		falling.append({"pos": cell_pos(p), "vel": Vector2(randf_range(-60, 60), -80), "color": grid[p.y][p.x], "t": 0.0, "fall": fall})
 		grid[p.y][p.x] = EMPTY

@@ -1,6 +1,7 @@
 extends StyleBase
 
 const INFO := {
+	"sides": true,
 	"title": "Flipper",
 	"fr": "Gauche/droite : flippers   Espace (maintenir, relâcher) : lancer",
 	"en": "Left/right: flippers   Space (hold, release): launch",
@@ -114,6 +115,7 @@ func _physics_process(delta: float) -> void:
 		elif Input.is_action_pressed("ui_accept"):
 			plunger = minf(1.0, plunger + delta * 1.1)
 		elif plunger > 0.0:
+			Sfx.play("throw")
 			vel = Vector2(0, -lerpf(500, 1000, plunger))
 			in_lane = false
 			if not saved:
@@ -138,18 +140,22 @@ func _physics_process(delta: float) -> void:
 
 func _turn(f: Dictionary, dt: float) -> void:
 	var up := Input.is_action_pressed("ui_left" if f.side == 1 else "ui_right")
+	if up and f.angle == REST:
+		Sfx.play("switch", 0.7, 3.0)
 	var next := move_toward(f.angle, UP if up else REST, FLIP_SPEED * dt)
 	f.speed = (next - f.angle) / dt
 	f.angle = next
 
 func _lost() -> void:
 	if saver > 0.0:
+		Sfx.play("ok")
 		saved = true
 		saver = 0.0
 		msg = "BILLE RENDUE" if SaveSystem.lang == "fr" else "BALL SAVED"
 		msg_t = 1.5
 		_new_ball()
 		return
+	Sfx.play("down")
 	balls -= 1
 	saved = false
 	if balls <= 0:
@@ -172,6 +178,7 @@ func _move(dt: float) -> void:
 			var n: Vector2 = (s.b - s.a).orthogonal().normalized()
 			vel += (n if n.y < 0 else -n) * 330
 			s.flash = 0.15
+			Sfx.play("pluck")
 			fx.burst(ball, Color("ff8ae0"), 6, 200, 4)
 			_score(20)
 	for b in bumpers:
@@ -182,6 +189,7 @@ func _move(dt: float) -> void:
 			vel = vel.bounce(n) if vel.dot(n) < 0 else vel
 			vel = n * maxf(vel.dot(n), 380) + n.orthogonal() * vel.dot(n.orthogonal())
 			b.flash = 0.15
+			Sfx.play("zap", 1.4)
 			fx.ring(b.pos, Color("fff2a0"), 46)
 			fx.burst(ball, Color("ffd84a"), 7, 240, 4)
 			fx.popup(b.pos + Vector2(0, -20), "+%d" % (50 * bonus), Color("ffe66b"), 14)
@@ -194,11 +202,13 @@ func _move(dt: float) -> void:
 	for t in targets:
 		if not t.lit and ball.distance_to(t.pos) < 20:
 			t.lit = true
+			Sfx.play("select")
 			fx.ring(t.pos, Color("ffee55"), 34)
 			_score(100)
 			if targets.all(func(x): return x.lit):
 				for x in targets:
 					x.lit = false
+				Sfx.play("life")
 				bonus = mini(bonus + 1, 5)
 				msg = "BONUS x%d" % bonus
 				msg_t = 1.5

@@ -112,13 +112,16 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("btn_b"):
 		if mana >= 12.0:
 			mana -= 12.0
+			Sfx.play("magic")
 			bolts.append({"pos": pos, "vel": aim(pos, face, _targets(), 460.0) * 420.0, "foe": false})
 		else:
+			Sfx.play("error")
 			fx.popup(pos - Vector2(0, 30), "Plus de mana" if SaveSystem.lang == "fr" else "No mana", Color("6fa8ff"))
 	if Input.is_action_just_pressed("btn_c") and potions > 0 and hp < hp_max:
 		potions -= 1
 		hp = minf(hp_max, hp + 50.0)
 		fx.popup(pos - Vector2(0, 30), "+50", Color("ff6b81"))
+		Sfx.play("power")
 		fx.ring(pos, Color("ff6b81"), 40.0)
 	_take_items()
 	_update_bolts(delta)
@@ -142,6 +145,7 @@ func _targets() -> Array:
 	return out
 
 func _swing() -> void:
+	Sfx.play("swish")
 	swing_t = SWING
 	face = aim(pos, face, _targets(), 90.0, 1.3)
 	for m in monsters.duplicate():
@@ -158,6 +162,7 @@ func _hit(m: Dictionary, n: float) -> void:
 	m.hp -= n
 	m.hit = 0.12
 	m.awake = true
+	Sfx.play("hit")
 	fx.burst(m.pos, Color("c01f2e"), 6, 150.0)
 	shove(m, pos, 22.0, 14.0)
 	if m.hp > 0.0 or not m in monsters:
@@ -173,6 +178,7 @@ func _hit(m: Dictionary, n: float) -> void:
 		hp = minf(hp_max, hp + 30.0)
 		mana_max += 5.0
 		dmg += 0.6
+		Sfx.play("life")
 		fx.ring(pos, Color("ffe66b"), 80.0)
 		fx.popup(pos - Vector2(0, 34), "Niveau %d !" % level if SaveSystem.lang == "fr" else "Level %d!" % level, Color("ffe66b"), 18)
 	var luck := rng.randf()
@@ -287,6 +293,7 @@ func _update_boss(delta: float) -> void:
 		var n := 9 if boss.ring % 2 else 3
 		for i in n:
 			var a: float = TAU * i / n + boss.ring if n == 9 else boss.pos.angle_to_point(pos) + (i - 1) * 0.35
+			Sfx.play("zap", 0.6)
 			bolts.append({"pos": boss.pos, "vel": Vector2.from_angle(a) * 170.0, "foe": true})
 
 func _tiny(t: Vector2i, p: Vector2, size := 48.0, flip := false, tint := Color.WHITE) -> void:

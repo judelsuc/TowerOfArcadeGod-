@@ -169,6 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pick(p: Vector2) -> void:
 	drag = {}
 	if Rect2(_slot(0), Vector2(CW, CH)).has_point(p):
+		Sfx.play("card")
 		draw_card(table)
 		return
 	if Rect2(_slot(1), Vector2(CW, CH)).has_point(p) and not table.waste.is_empty():
@@ -179,6 +180,7 @@ func _pick(p: Vector2) -> void:
 			if drag.is_empty() and Rect2(card_pos(c, i), Vector2(CW, CH)).has_point(p):
 				drag = {"from": c, "n": col.size() - i, "origin": card_pos(c, i)}
 	if not drag.is_empty():
+		Sfx.play("card")
 		drag.merge({"start": p, "at": p, "moved": false})
 
 func _held() -> Array:
@@ -199,6 +201,7 @@ func _release(p: Vector2) -> void:
 		var mid: Vector2 = drag.origin + p - drag.start + Vector2(CW, CH) / 2
 		moves = moves.filter(func(m): return (mid.y < Y_COL + 10 and mid.x > _slot(3).x - 30) if m is String else (mid.y > Y_COL - 20 and absf(mid.x - card_pos(m, 0).x - CW / 2) < STEP * 0.6))
 	if moves.is_empty():
+		Sfx.play("error")
 		bad_t = 0.25
 		drag = {}
 		return
@@ -207,6 +210,7 @@ func _release(p: Vector2) -> void:
 		fx.burst(_slot(3 + card / 13) + Vector2(CW, CH) / 2, Color("ffe66b"), 16)
 		fx.popup(_slot(3 + card / 13) + Vector2(CW / 2, CH), "+15")
 	flash[card] = 0.4
+	Sfx.play("card_place")
 	apply_move(table, [drag.from, drag.n, moves[0]])
 	drag = {}
 	if raised(table) >= target:

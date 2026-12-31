@@ -211,6 +211,7 @@ func _ride(delta: float) -> void:
 		vy = minf(up * 1.35, -40.0)
 		if s0 < -0.3:
 			vy = minf(vy, -330.0)
+			Sfx.play("jump")
 			fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.6), 4)
 		py = py0
 		return
@@ -228,6 +229,7 @@ func _ride(delta: float) -> void:
 func _jump(carry := 0.0) -> void:
 	state = "air"
 	vy = -OLLIE + carry * 0.6
+	Sfx.play("jump")
 	fx.puff(_scr(Vector2(px - 20, py)), Color(1, 1, 1, 0.7), 4)
 
 func _air(delta: float) -> void:
@@ -243,6 +245,7 @@ func _air(delta: float) -> void:
 			_add(TRICKS[trick][0], TRICKS[trick][1])
 			trick = ""
 	elif not finished and Input.is_action_just_pressed("btn_b"):
+		Sfx.play("swish")
 		trick_t = 0.0
 		if Input.is_action_pressed("ui_up"):
 			trick = "back"
@@ -289,6 +292,7 @@ func _air(delta: float) -> void:
 
 func _land() -> void:
 	state = "ride"
+	Sfx.play("bump", 1.0, -3.0)
 	fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.7), 5)
 	if combo_pts > 0:
 		var total := combo_pts * combo.size()
@@ -296,6 +300,7 @@ func _land() -> void:
 		GameManager.add_score(total)
 		fx.popup(_scr(Vector2(px, py - 130)), "+%d" % total, Color("ffe066") if combo.size() < 3 else Color("ff5a8a"), 22 if combo.size() < 3 else 28)
 		if combo.size() >= 3:
+			Sfx.play("gem")
 			fx.ring(_scr(Vector2(px, py - 40)), Color("ffe066"), 70.0)
 	combo.clear()
 	combo_pts = 0
@@ -317,6 +322,7 @@ func _grind(delta: float) -> void:
 	bal_v = clampf(bal_v, -1.6, 1.6)
 	bal += bal_v * delta
 	if int(time * 60.0) % 2 == 0:
+		Sfx.play("skid")
 		fx.burst(_scr(Vector2(px - 24, py)), Color("ffd52e"), 2, 150.0, 3.0)
 	if absf(bal) > 1.0:
 		_bail()

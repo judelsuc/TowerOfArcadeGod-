@@ -94,6 +94,7 @@ func _physics_process(delta: float) -> void:
 	var dir := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
 	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
 		repeat_t = 0.22
+		Sfx.play("tick")
 		_side(dir)
 	elif dir != 0:
 		repeat_t -= delta
@@ -122,6 +123,7 @@ func _side(dir: int) -> void:
 
 func _land() -> void:
 	grid[cur_y][cur_x] = cur
+	Sfx.play("card_place")
 	fx.puff(_at(cur_x, cur_y) + Vector2(CELL / 2, CELL), Color(1, 0.95, 0.8, 0.6))
 	_resolve()
 
@@ -133,6 +135,7 @@ func _resolve() -> void:
 		else:
 			_spawn()
 		return
+	Sfx.play("gem")
 	clear_t = 0.7
 	last_words = []
 	for e in found:

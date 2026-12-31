@@ -104,6 +104,7 @@ func tick(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.17
 		for a in ([-0.24, 0.0, 0.24] if spread else [0.0]):
+			Sfx.play("gun")
 			bullets.append({"pos": muzzle(), "vel": aim.rotated(a) * SHOT, "dead": false})
 	_spawn(delta)
 	_update_enemies(delta)
@@ -165,6 +166,7 @@ func _update_enemies(delta: float) -> void:
 
 func _shoot(from: Vector2) -> void:
 	var d := (feet + Vector2(0, -26) - from).normalized()
+	Sfx.play("gun", 0.75)
 	ebullets.append({"pos": from + d * 26.0, "vel": d * 230.0, "dead": false})
 	fx.burst(from + d * 26.0, Color("ffb060"), 5, 90.0, 3.0, 0.0)
 
@@ -243,6 +245,7 @@ func _update_pods(delta: float) -> void:
 				spread = true
 				hp = mini(hp_max, hp + 1)
 				GameManager.add_score(30)
+				Sfx.play("power")
 				fx.ring(p.pos, Color("ff88aa"), 60.0)
 				fx.popup(p.pos + Vector2(-40, -20), "SPREAD!")
 		elif p.pos.x < cam.x + PW:

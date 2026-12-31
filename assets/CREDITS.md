@@ -15,6 +15,10 @@ Toutes de **Kevin MacLeod / Incompetech**, licence **CC-BY 4.0** — https://inc
 - `wood.mp3` = Monkeys Spinning Monkeys · `fight.mp3` = Video Dungeon Boss
 - `day.mp3` = Tech Live · `candy.mp3` = Cipher · `casino.mp3` = 8-bit Dungeon Boss
 
+## Bruitages
+- **Kenney** — CC0 — www.kenney.nl, via OpenGameArt ; liste dans `assets/sounds/SOURCE.md`
+- `gun`, `hit`, `kick`, `swish`, `splash`, `flap`, `skid` : fabriqués par `tools/sounds.py`
+
 ## Polices
 - **Press Start 2P** — licence SIL Open Font License 1.1 — https://fonts.google.com/specimen/Press+Start+2P (fichier : `assets/fonts/PressStart2P-Regular.ttf`)
 

@@ -96,6 +96,7 @@ func _physics_process(delta: float) -> void:
 		_sleep()
 		return
 	if Input.is_action_just_pressed("btn_c"):
+		Sfx.play("tick")
 		seed_idx = (seed_idx + 1) % CROPS.size()
 	if Input.is_action_just_pressed("ui_accept") and busy <= 0.0:
 		_act(cell_at(man))
@@ -163,6 +164,7 @@ func _act(i: int) -> void:
 		tool = 87
 		c.tilled = true
 		c.wet = rain
+		Sfx.play("chop")
 		fx.burst(p, Color("c07a4a"), 8, 130, 4)
 	elif ripe(c):
 		tool = 84
@@ -180,21 +182,25 @@ func _act(i: int) -> void:
 		var crop: Dictionary = CROPS[seed_idx]
 		if gold < crop.cost:
 			busy = 0.0
+			Sfx.play("error")
 			fx.popup(p - Vector2(0, 24), "TROP CHER" if SaveSystem.lang == "fr" else "TOO EXPENSIVE", Color("ff8a7a"), 14)
 			return
 		tool = crop.bag
 		gold -= crop.cost
 		c.crop = seed_idx
 		c.growth = 0
+		Sfx.play("pluck")
 		fx.popup(p - Vector2(0, 24), "-%d" % crop.cost, Color("ffb09a"), 14)
 	elif not c.wet:
 		tool = 73
 		c.wet = true
+		Sfx.play("splash", 1.2, -4.0)
 		fx.burst(p, Color("7fd0ff"), 10, 130, 4)
 	else:
 		busy = 0.0
 
 func _sleep() -> void:
+	Sfx.play("down")
 	fade = 1.2
 	goal = Vector2.INF
 	walking = false
@@ -215,6 +221,7 @@ func _new_day() -> void:
 		for c in cells:
 			c.wet = c.tilled
 	for h in hens:
+		Sfx.play("pluck")
 		eggs.append(h.pos + Vector2(rng.randf_range(-20, 20), 14))
 	man = DOOR
 

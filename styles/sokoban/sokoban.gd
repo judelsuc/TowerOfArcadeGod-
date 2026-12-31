@@ -213,6 +213,7 @@ func _physics_process(delta: float) -> void:
 func _undo() -> void:
 	if history.is_empty():
 		return
+	Sfx.play("back")
 	var h: Array = history.pop_back()
 	player_cell = h[0]
 	boxes = h[1]
@@ -230,11 +231,14 @@ func _try_move(d: Vector2i) -> void:
 		boxes.erase(to)
 		boxes[to + d] = true
 		box_anim[to + d] = _center(to)
+		Sfx.play("cloth")
 		fx.puff(_center(to) + Vector2(0, cell * 0.4), Color(0.9, 0.85, 0.7, 0.5), 3)
 		if targets.has(to + d):
+			Sfx.play("ok")
 			fx.ring(_center(to + d), Color("7dffa0"), cell * 0.9)
 			fx.burst(_center(to + d), Color("7dffa0"), 14, 180.0, 4.0, 0.0)
 	player_cell = to
+	Sfx.play("step")
 	moves += 1
 	if _all_on_targets():
 		finished = true

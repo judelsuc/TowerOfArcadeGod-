@@ -129,6 +129,7 @@ func _physics_process(delta: float) -> void:
 		if speed - front.v > VMAX * 0.42:
 			hit = true
 		speed = front.v * 0.6
+		Sfx.play("metal")
 		fx.burst(Vector2(PW / 2 + signf(car_x(front) - x) * 40.0, 430), Color("ffd060"), 16)
 		front.z += 200.0
 	if hit and crash_t <= 0.0:
@@ -164,6 +165,7 @@ func _check_fork() -> void:
 		stage += 1
 		time_left += stage_time
 		GameManager.add_score(200)
+		Sfx.play("life")
 		_say("CHECKPOINT  +%d s" % int(stage_time))
 
 func _say(s: String) -> void:

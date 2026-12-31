@@ -5,6 +5,7 @@ extends StyleBase
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
+	"sides": true,
 	"title": "Big Top Juggler",
 	"fr": "← → ou Clic à gauche / à droite : relancer avec cette main quand l'objet y tombe",
 	"en": "← → or Click left / right: throw with that hand as the object lands in it",
@@ -103,7 +104,7 @@ func _press(side: int) -> void:
 	catches += 1
 	combo += 1
 	_throw(near.kind, 1 - side)
-	Snd.play(self, "good", 0.8 + near.kind * 0.18)
+	Snd.play(self, "pluck", 0.8 + near.kind * 0.18)
 	fx.burst(hand(side), Color(COLS[near.kind]), 8, 180.0, 4.0)
 	if off < 0.06:
 		fx.ring(hand(side), Color("ffe66b"), 52.0)

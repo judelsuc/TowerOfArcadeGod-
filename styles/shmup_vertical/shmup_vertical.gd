@@ -83,11 +83,13 @@ func _physics_process(delta: float) -> void:
 	var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down").normalized()
 	ship = (ship + dir * 280.0 * delta).clamp(Vector2(30, 90), Vector2(PW - 30, PH - 35))
 	if Input.is_action_just_pressed("btn_b") and loops > 0 and loop_t <= 0.0:
+		Sfx.play("teleport")
 		loops -= 1
 		loop_t = LOOP_TIME
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and loop_t <= 0.0:
 		fire_cd = 0.17
 		for i in guns:
+			Sfx.play("laser")
 			bullets.append(ship + Vector2((i - (guns - 1) / 2.0) * 14.0, -22))
 	spawn_t -= delta
 	if spawn_t <= 0.0:
@@ -142,6 +144,7 @@ func _update_foes(delta: float) -> void:
 			e.cd = 1.7 if e.kind == 3 else 9.0
 			var to := (ship - np).normalized()
 			for i in (3 if e.kind == 3 else 1):
+				Sfx.play("zap")
 				shots.append({"p": np, "v": to.rotated((i - 1) * 0.3 if e.kind == 3 else 0.0) * 210.0})
 		if np.distance_to(ship) < (46.0 if e.kind == 3 else 30.0) and loop_t <= 0.0 and invuln <= 0.0:
 			e.hp = 0
@@ -180,6 +183,7 @@ func _keep_pow(p: Dictionary) -> bool:
 	else:
 		loops += 1
 	GameManager.add_score(20)
+	Sfx.play("power")
 	fx.ring(ship, Color("ffe04a"), 70)
 	fx.popup(ship, "POW !", Color("ffe04a"), 20)
 	return false
@@ -207,6 +211,7 @@ func _hurt() -> void:
 
 func _boom(p: Vector2, k := 1.0) -> void:
 	booms.append({"p": p, "t": 0.0, "k": k})
+	Sfx.play("boom", 1.4 - 0.2 * k, -3.0)
 	fx.burst(p, Color("ffb52e"), int(9 * k), 200, 5, 0)
 	fx.shake(2.0 * k)
 

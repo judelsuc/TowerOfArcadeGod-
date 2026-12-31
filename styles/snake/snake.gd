@@ -85,6 +85,7 @@ func _step() -> void:
 	if not queue.is_empty():
 		var nd: Vector2i = queue.pop_front()
 		if nd != -dir:
+			Sfx.play("tick")
 			dir = nd
 	var head: Vector2i = body[0] + dir
 	if head.x < 0 or head.x >= COLS or head.y < 0 or head.y >= ROWS or body.has(head):

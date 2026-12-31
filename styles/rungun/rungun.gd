@@ -135,6 +135,7 @@ func tick(delta: float) -> void:
 			hp = mini(hp + 1, hp_max)
 			GameManager.add_score(10)
 			fx.popup(b.pos, loc("+3 GRENADES", "+3 GRENADES"))
+			Sfx.play("power")
 			fx.ring(b.pos, Color("8affa0"), 40.0)
 	if not finished and gate_open and feet.y < -LEN + 25:
 		end(true, 300 + int(time_left))
@@ -152,10 +153,12 @@ func _shoot(delta: float) -> void:
 			if to.length() < 420 and absf(aim.angle_to(to)) < best:
 				best = absf(aim.angle_to(to))
 				dir = to.normalized()
+		Sfx.play("gun")
 		bullets.append({"pos": from + dir * 18.0, "vel": dir * 560.0, "t": 0.85, "dead": false})
 	if Input.is_action_just_pressed("btn_b") and grenades > 0:
 		grenades -= 1
 		strike(man, "punch", 0.25)
+		Sfx.play("throw")
 		bombs.append({"from": feet, "to": feet + aim * 185.0, "t": 0.0})
 	for b in bullets:
 		b.pos += b.vel * delta
@@ -184,6 +187,7 @@ func _kill(e: Dictionary) -> void:
 	e.dead = true
 	e.t = 0.0
 	GameManager.add_score(8)
+	Sfx.play("hit")
 	fx.burst(e.pos + Vector2(0, -26), Color("ffb060"), 12, 200.0)
 
 func _hit_tank(t: Dictionary, n: int) -> void:
@@ -208,6 +212,7 @@ func _explode(at: Vector2) -> void:
 	for i in range(rocks.size() - 1, -1, -1):
 		var o: Dictionary = rocks[i]
 		if o.kind != "fort" and o.kind != "rock" and o.r.get_center().distance_to(at) < 80:
+			Sfx.play("chop")
 			fx.burst(o.r.get_center(), Color("b8864a"), 12)
 			rocks.remove_at(i)
 
@@ -260,6 +265,7 @@ func _update_foes(delta: float) -> void:
 		if e.aim > 0.0:
 			e.aim -= delta
 			if e.aim <= 0.0:
+				Sfx.play("gun", 0.75)
 				ebullets.append({"pos": e.pos + Vector2(0, -24), "vel": to.normalized() * 175.0, "dead": false})
 				e.cd = rng.randf_range(1.7, 2.8)
 			continue
@@ -305,6 +311,7 @@ func _update_tanks(delta: float) -> void:
 		if t.cd <= 0.0:
 			t.cd = 2.4
 			for a in [-0.22, 0.22]:
+				Sfx.play("gun", 0.6)
 				ebullets.append({"pos": t.pos + Vector2(0, 20), "vel": (feet - t.pos).normalized().rotated(a) * 165.0, "dead": false})
 
 func paint() -> void:

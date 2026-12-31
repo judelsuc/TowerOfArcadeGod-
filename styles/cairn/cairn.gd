@@ -106,6 +106,7 @@ func tick(delta: float) -> void:
 	if move_t > 0.0:
 		move_t -= delta
 		if move_t <= 0.0 and h.kind != "ledge":
+			Sfx.play("cloth")
 			fx.puff(h.pos, Color(1, 1, 1, 0.45), 3)
 	elif target >= 0:
 		old = cur
@@ -126,6 +127,7 @@ func tick(delta: float) -> void:
 			_drop()
 			return
 	if Input.is_action_just_pressed("ui_accept") and pitons > 0 and move_t <= 0.0 and not placed.has(cur) and h.kind != "loose":
+		Sfx.play("metal")
 		pitons -= 1
 		placed.append(cur)
 		stamina = minf(100.0, stamina + 45.0)

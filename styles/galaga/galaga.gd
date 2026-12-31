@@ -117,9 +117,11 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and bullets.size() < (6 if dual else 3):
 		fire_cd = 0.24
 		if dual:
+			Sfx.play("laser")
 			bullets.append(Vector2(x - 20, SHIP_Y - 18))
 			bullets.append(Vector2(x + 20, SHIP_Y - 18))
 		else:
+			Sfx.play("laser")
 			bullets.append(Vector2(x, SHIP_Y - 18))
 	_update_foes(delta)
 	_update_shots(delta)
@@ -184,6 +186,7 @@ func _dive(e: Dictionary, delta: float) -> void:
 	e.cd -= delta
 	if e.cd <= 0.0 and e.beam <= 0.0 and e.p.y > 120 and e.p.y < 380:
 		e.cd = 0.9
+		Sfx.play("zap")
 		shots.append({"p": e.p, "v": Vector2(clampf(x - e.p.x, -130, 130) * 0.5, 270)})
 	if e.p.y > PH + 30:
 		e.p.y = -30
@@ -209,6 +212,7 @@ func _update_shots(delta: float) -> void:
 						dual = true
 						GameManager.add_score(30)
 						pop.popup(Vector2(x, SHIP_Y - 40), "DOUBLE !" if SaveSystem.lang == "fr" else "DUAL!", Color("66ddff"), 20)
+						Sfx.play("power")
 						pop.ring(Vector2(x, SHIP_Y), Color("66ddff"), 90)
 				break
 	bullets = bullets.filter(func(b): return b.y > -20)
@@ -235,6 +239,7 @@ func _hurt() -> void:
 		level_lost.emit()
 
 func _boom(p: Vector2) -> void:
+	Sfx.play("boom", 1.3)
 	pop.ring(p, Color("fff2c0"), 34)
 	pop.shake(2.5)
 	for i in 22:

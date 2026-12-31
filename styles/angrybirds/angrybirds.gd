@@ -143,6 +143,7 @@ func _launch() -> void:
 	bird.body_entered.connect(_on_bird_hit)
 	bird_v = bird.linear_velocity
 	bird_t = 0.0
+	Sfx.play("swish", 0.7, 6.0)
 	shots -= 1
 	trail.clear()
 
@@ -212,6 +213,7 @@ func _damage(list: Array, delta: float) -> void:
 				GameManager.add_score(50)
 				fx.popup(b.position - Vector2(20, 24), "+50", Color("aaff66"), 18)
 				fx.puff(b.position, Color(1, 1, 1, 0.8), 12)
+				Sfx.play("chop")
 				fx.burst(b.position, Color("f0a0ec"), 12)
 				fx.shake(5.0)
 			else:

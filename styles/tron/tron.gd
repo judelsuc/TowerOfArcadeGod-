@@ -73,6 +73,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for k in KEYS:
 		if Input.is_action_just_pressed(k):
+			Sfx.play("tick")
 			turns.append(KEYS[k])
 			if turns.size() > 2:
 				turns.pop_front()
@@ -149,6 +150,7 @@ func _advance(b: Dictionary, delta: float) -> bool:
 func _crash(b: Dictionary) -> void:
 	b.alive = false
 	var p := _pos(b)
+	Sfx.play("boom")
 	fx.burst(p, COLORS[b.id], 40, 320.0, 4.0, 0.0)
 	fx.burst(p, Color.WHITE, 14, 200.0, 3.0, 0.0)
 	fx.ring(p, COLORS[b.id], 90.0)

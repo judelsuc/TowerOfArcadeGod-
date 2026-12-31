@@ -15,16 +15,30 @@ horizontal_alignment = 1
 
 [node name="LangLabel" type="Label" parent="."]
 offset_left = 280.0
-offset_top = 230.0
+offset_top = 200.0
 offset_right = 680.0
-offset_bottom = 260.0
+offset_bottom = 230.0
 horizontal_alignment = 1
 
 [node name="MusicLabel" type="Label" parent="."]
 offset_left = 280.0
-offset_top = 290.0
+offset_top = 250.0
 offset_right = 680.0
-offset_bottom = 320.0
+offset_bottom = 280.0
+horizontal_alignment = 1
+
+[node name="SoundLabel" type="Label" parent="."]
+offset_left = 280.0
+offset_top = 300.0
+offset_right = 680.0
+offset_bottom = 330.0
+horizontal_alignment = 1
+
+[node name="VibrateLabel" type="Label" parent="."]
+offset_left = 280.0
+offset_top = 350.0
+offset_right = 680.0
+offset_bottom = 380.0
 horizontal_alignment = 1
 
 [node name="BackLabel" type="Label" parent="."]

@@ -119,6 +119,7 @@ func tick(delta: float) -> void:
 			gold = 6.0
 			GameManager.add_score(30)
 			fx.popup(star.pos, "+30")
+			Sfx.play("power")
 			fx.burst(star.pos, Color("ffe36b"), 24, 260.0)
 			fx.shake(4.0)
 

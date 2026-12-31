@@ -78,10 +78,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _press(k: String) -> void:
 	pressed_key = k
 	pressed_t = 0.12
+	Sfx.play("tap")
 	if k == "<":
 		cur = cur.left(-1)
 	elif k == ">":
 		if cur.length() < COLS:
+			Sfx.play("error")
 			msg = "5 lettres !" if SaveSystem.lang == "fr" else "5 letters!"
 			msg_t = 1.5
 		else:
@@ -104,6 +106,7 @@ static func marks_of(guess: String, word: String) -> Array:
 	return marks
 
 func _submit() -> void:
+	Sfx.play("card")
 	guesses.append({"word": cur, "marks": marks_of(cur, answer)})
 	cur = ""
 	reveal_t = COLS * FLIP

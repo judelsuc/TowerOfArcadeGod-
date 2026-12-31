@@ -81,6 +81,7 @@ func _launch() -> bool:
 		if b.stuck:
 			b.stuck = false
 			b.vel = Vector2(rng.randf_range(-0.5, 0.5), -1).normalized()
+			Sfx.play("throw")
 			fx.ring(b.pos, Color.WHITE, 26)
 			return true
 	return false
@@ -153,6 +154,7 @@ func _fire() -> void:
 	if laser_t > 0.0 and laser_cd <= 0.0:
 		laser_cd = 0.22
 		for k in [-1, 1]:
+			Sfx.play("laser", 1.2)
 			lasers.append({"pos": Vector2(paddle_x + k * (paddle_w / 2 - 12), PADDLE_Y - 8)})
 
 func _move_ball(b: Dictionary, dt: float) -> void:
@@ -164,9 +166,11 @@ func _move_ball(b: Dictionary, dt: float) -> void:
 		return
 	b.pos += b.vel * speed * (0.65 if slow_t > 0.0 else 1.0) * dt
 	if b.pos.x < L + R or b.pos.x > RIGHT - R:
+		Sfx.play("tap", 1.0, -4.0)
 		b.pos.x = clampf(b.pos.x, L + R, RIGHT - R)
 		b.vel.x = absf(b.vel.x) * (1 if b.pos.x < 480 else -1)
 	if b.pos.y < TOP + R:
+		Sfx.play("tap", 1.0, -4.0)
 		b.pos.y = TOP + R
 		b.vel.y = absf(b.vel.y)
 	if b.vel.y > 0 and b.pos.y > PADDLE_Y - R and b.pos.y < PADDLE_Y + 14 and absf(b.pos.x - paddle_x) < paddle_w / 2 + R:
@@ -174,6 +178,7 @@ func _move_ball(b: Dictionary, dt: float) -> void:
 		var rel := clampf((b.pos.x - paddle_x) / (paddle_w / 2), -1, 1)
 		b.vel = Vector2.UP.rotated(rel * PI / 3)
 		b.pos.y = PADDLE_Y - R
+		Sfx.play("pluck")
 		fx.puff(b.pos + Vector2(0, R), Color(1, 1, 1, 0.5), 3)
 	for br in bricks:
 		if br.hp <= 0:
@@ -197,6 +202,7 @@ func _hit_brick(br: Dictionary) -> void:
 	br.flash = 0.12
 	var mid: Vector2 = br.rect.get_center()
 	if br.hp > 0:
+		Sfx.play("metal")
 		fx.burst(mid, Color.WHITE, 4, 120, 3)
 		return
 	fx.burst(mid, Color(COLORS[br.color]), 12, 230, 6)
@@ -214,6 +220,7 @@ func _move_powers(delta: float) -> void:
 	powerups = powerups.filter(func(p): return p.pos.y < 560)
 
 func _apply_power(t: String) -> void:
+	Sfx.play("power")
 	fx.ring(Vector2(paddle_x, PADDLE_Y), Color(POWERS[t][1]), 70)
 	var fr := SaveSystem.lang == "fr"
 	fx.popup(Vector2(paddle_x, PADDLE_Y - 30), {

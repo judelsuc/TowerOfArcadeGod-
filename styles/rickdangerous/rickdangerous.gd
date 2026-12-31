@@ -136,9 +136,11 @@ func tick(delta: float) -> void:
 		ammo -= 1
 		shot_cd = 0.35
 		strike(man, "punch", 0.2)
+		Sfx.play("gun")
 		bullets.append({"pos": feet + Vector2(face * 20, -26), "dir": face, "dead": false})
 	if Input.is_action_just_pressed("btn_c") and dynamite > 0 and on_ground and not climbing:
 		dynamite -= 1
+		Sfx.play("tick")
 		bombs.append({"pos": feet + Vector2(face * 12, 0), "t": 1.4})
 	_traps(delta)
 	_foes(delta)
@@ -167,6 +169,7 @@ func _traps(delta: float) -> void:
 		if i.t > 0.0:
 			i.t -= delta
 			if i.t <= 0.0:
+				Sfx.play("swish")
 				darts.append({"pos": i.pos + Vector2(i.dir * 20, 0), "v": i.dir * 260.0, "dead": false})
 		elif i.cd <= 0.0 and absf(feet.y - i.y) < 80 and (feet.x - i.line) * i.dir < 0 and absf(feet.x - i.pos.x) < 215 and (feet.x - i.pos.x) * i.dir > 0:
 			i.t = 0.45
@@ -217,6 +220,7 @@ func _foes(delta: float) -> void:
 func _kill(n: Dictionary) -> void:
 	n.dead = true
 	n.t = 0.0
+	Sfx.play("hit")
 	fx.burst(n.pos + Vector2(0, -25), Color("7be07b"), 14)
 	fx.popup(n.pos + Vector2(-16, -55), "+40")
 	GameManager.add_score(40)

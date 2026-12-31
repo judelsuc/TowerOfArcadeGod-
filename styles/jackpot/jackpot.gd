@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 	match state:
 		S.WAIT:
 			if Input.is_action_just_pressed("ui_accept"):
+				Sfx.play("switch")
 				coins -= 1
 				lever = 1.0
 				state = S.SPIN
@@ -83,6 +84,7 @@ func _process(delta: float) -> void:
 				if Input.is_action_just_pressed("ui_accept"):
 					# Le rouleau se cale sur le symbole le plus proche de la ligne du milieu.
 					stop_at[stopped] = roundf(pos[stopped] + 0.1)
+					Sfx.play("metal", 1.2, -3.0)
 					fx.puff(Vector2(X0 + stopped * (W + 10) + W / 2, CY + H * 1.5), Color(1, 0.9, 0.6, 0.6))
 					stopped += 1
 			elif absf(pos[2] - stop_at[2]) < 0.01:
@@ -104,6 +106,7 @@ func _payout() -> void:
 	if gain > 0:
 		fx.popup(Vector2(480, CY + 10), "+%d" % gain, Color("fff06a"), 44)
 		fx.shake(gain / 12.0)
+		Sfx.play("fanfare" if gain >= 40 else "gem")
 		for l in won_lines:
 			for i in 3:
 				fx.burst(Vector2(X0 + i * (W + 10) + W / 2, CY - LINES[l][i] * H), Color("ffd23f"), 12, 320, 6)

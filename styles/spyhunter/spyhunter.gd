@@ -150,6 +150,7 @@ func _drive(delta: float) -> void:
 		speed -= 520.0 * delta
 		fx.puff(Vector2(px, py + 30), Color("d8b070", 0.6), 1)
 	speed = clampf(speed, 0.0, VMAX)
+	Sfx.engine(speed / VMAX)
 	var dir := Input.get_axis("ui_left", "ui_right")
 	lat = move_toward(lat, dir * 340.0 * clampf(speed / 200.0, 0.0, 1.0), 2200.0 * delta)
 	px = clampf(px + lat * delta, 20.0, PW - 20.0)
@@ -177,8 +178,10 @@ func _weapons() -> void:
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.13
 		for s in [-9.0, 9.0]:
+			Sfx.play("gun")
 			shots.append({"p": Vector2(px + s, py - 36), "v": -900.0})
 	if Input.is_action_just_pressed("btn_b") and oil > 0 and oil_cd <= 0.0:
+		Sfx.play("splash")
 		oil -= 1
 		oil_cd = 0.5
 		oils.append({"d": dist - 62.0, "x": px, "t": 0.0})
@@ -241,6 +244,7 @@ func _move_cars(delta: float) -> void:
 				c.x += clampf(px - me, -85.0 * delta, 85.0 * delta)
 				if c.cd <= 0.0 and at.y > 20.0 and at.y < py - 120.0:
 					c.cd = 1.35
+					Sfx.play("gun", 0.8)
 					shots.append({"p": at + Vector2(0, 58), "v": 330.0})
 		c.x += c.vx * delta
 		c.d += c.v * delta
@@ -293,6 +297,7 @@ func _touch_player(c: Dictionary, at: Vector2) -> void:
 			hp = mini(hp + 1, HP)
 			GameManager.add_score(50)
 			fx.popup(at + Vector2(0, -60), "+3 X  +1 PV" if SaveSystem.lang == "fr" else "+3 X  +1 HP", Color("7dff8a"), 16)
+			Sfx.play("power")
 			fx.ring(at, Color("7dff8a"), 80.0)
 		return
 	# choc de côté : les deux s'écartent, celui qui sort de la route est détruit
@@ -303,6 +308,7 @@ func _touch_player(c: Dictionary, at: Vector2) -> void:
 		c.vx = -s * (120.0 + maxf(0.0, ram) * 1.1)
 		lat = s * 150.0
 		px += s * 4.0
+		Sfx.play("metal")
 		fx.burst(Vector2((px + at.x) / 2, (py + at.y) / 2), Color("ffe28a"), 8, 160.0, 3.0)
 		if c.k == "switch" and inv <= 0.0 and c.stun <= 0.0 and ram < 60.0:
 			hurt(Vector2(px, py))
@@ -311,6 +317,7 @@ func _touch_player(c: Dictionary, at: Vector2) -> void:
 		var hard: bool = speed - c.v > 230.0
 		speed = c.v * 0.65
 		c.d += 14.0
+		Sfx.play("metal")
 		fx.burst(at + Vector2(0, 34), Color("ffe28a"), 8, 160.0, 3.0)
 		if hard:
 			hurt(Vector2(px, py))
@@ -368,6 +375,7 @@ func _move_heli(delta: float) -> void:
 		if heli.cd <= 0.0 and heli.t > 0.0 and heli.p.y > 60.0:
 			heli.cd = 1.5
 			# la cible au sol est visible avant l'impact
+			Sfx.play("down")
 			bombs.append({"p": heli.p, "x": px, "t": 0.0})
 		if heli.t <= 0.0 and heli.p.y < -120.0:
 			heli = {}

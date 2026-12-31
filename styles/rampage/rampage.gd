@@ -268,6 +268,7 @@ func _people(delta: float) -> void:
 	people = people.filter(func(p): return not p.get("eaten", false) and p.x > -20.0 and p.x < PW + 20.0)
 
 func _shoot(from: Vector2, speed: float) -> void:
+	Sfx.play("gun")
 	bullets.append({"pos": from, "vel": (feet - Vector2(0, 60) - from).normalized() * speed})
 
 func _shooters(delta: float) -> void:

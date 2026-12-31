@@ -103,6 +103,7 @@ func _physics_process(delta: float) -> void:
 	trail = trail.filter(func(q): return q.t > 0.0)
 	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and bullets.size() < 5:
 		fire_cd = 0.2
+		Sfx.play("laser")
 		bullets.append({"p": pos + Vector2.from_angle(ang) * 20.0, "v": Vector2.from_angle(ang) * 560.0 + vel * 0.5, "t": 0.95, "foe": false})
 	if Input.is_action_just_pressed("btn_c") and hyper_cd <= 0.0:
 		_hyperspace()
@@ -119,6 +120,7 @@ func _physics_process(delta: float) -> void:
 
 func _hyperspace() -> void:
 	hyper_cd = 2.0
+	Sfx.play("teleport")
 	fx.ring(pos, Color("66ffff"), 70.0)
 	# Réapparaît à l'endroit le plus dégagé parmi quelques-uns.
 	var best := -1.0
@@ -149,6 +151,7 @@ func _ufo(delta: float) -> void:
 	if ufo.cd <= 0.0:
 		ufo.cd = 1.7
 		var a := gap(ufo.p, pos).angle() + rng.randf_range(-0.3, 0.3)
+		Sfx.play("zap")
 		bullets.append({"p": ufo.p, "v": Vector2.from_angle(a) * 230.0, "t": 2.2, "foe": true})
 	if absf(ufo.p.x - 480) > 520:
 		ufo = {}
@@ -181,6 +184,7 @@ func _break(r: Dictionary) -> void:
 	var pts: int = [0, 4, 3, 2][r.size]
 	GameManager.add_score(pts)
 	fx.popup(r.p, "+%d" % pts)
+	Sfx.play("boom", 1.6 - 0.25 * r.size)
 	fx.shake(2.0 * r.size)
 	fx.ring(r.p, Color.from_hsv(r.hue, 0.6, 1.0), RADII[r.size] * 1.6)
 	for i in 5 + r.size * 3:

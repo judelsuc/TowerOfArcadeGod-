@@ -165,6 +165,7 @@ func _ride(delta: float) -> void:
 	pu += speed * delta
 	pv = clampf(pv + lat * delta, V_HOUSE + 40.0, V_ROAD - 8.0)
 	if Input.is_action_just_pressed("ui_accept") and cd <= 0.0:
+		Sfx.play("throw")
 		if papers > 0:
 			papers -= 1
 			cd = 0.22
@@ -254,6 +255,7 @@ func _move_papers(delta: float) -> void:
 					var w := 0 if x < 60.0 else 1
 					if not w in h.broken and (x > 6.0 and x < 60.0 or x > 110.0 and x < 164.0):
 						h.broken.append(w)
+						Sfx.play("glass")
 						fx.burst(iso(h.u + (33.0 if w == 0 else 137.0), V_HOUSE, 52), Color("bfeaff"), 16, 170.0, 5.0)
 						if h.sub:
 							GameManager.add_score(-50)
@@ -277,6 +279,7 @@ func _deliver(h: Dictionary, at: Vector2, pts: int) -> void:
 		return
 	delivered += 1
 	GameManager.add_score(pts)
+	Sfx.play("ok")
 	fx.ring(at, Color("7dff8a"), 50.0)
 	fx.burst(at, Color("7dff8a"), 12)
 	fx.popup(at + Vector2(0, -30), "+%d" % pts, Color("7dff8a"), 20)

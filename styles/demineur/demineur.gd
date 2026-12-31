@@ -142,6 +142,7 @@ func _process(delta: float) -> void:
 		return
 	round_time -= delta
 	if Input.is_action_just_pressed("ui_accept"):
+		Sfx.play("switch")
 		flag_mode = not flag_mode
 	if round_time <= 0.0:
 		finished = true
@@ -151,6 +152,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if finished or not (event is InputEventMouseButton) or not event.pressed:
 		return
 	if BUTTON.has_point(event.position):
+		Sfx.play("switch")
 		flag_mode = not flag_mode
 		return
 	var x := floori((event.position.x - OX) / CELL)
@@ -161,6 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if opened[i]:
 		_chord(i)
 	elif event.button_index == MOUSE_BUTTON_RIGHT or (flag_mode and started):
+		Sfx.play("tap")
 		flags[i] = not flags[i]
 		if flags[i]:
 			fx.ring(center(i), Color("ffd0d0"), 30)
@@ -198,6 +201,7 @@ func _open(first: int) -> void:
 		fx.burst(center(i), Color("79c23f"), 3, 130, 5)
 		if number[i] == 0:
 			todo.append_array(around(i))
+	Sfx.play("tap" if n_opened == 1 else "pluck")
 	GameManager.add_score(n_opened)
 	if n_opened > 1:
 		fx.popup(center(first), "+%d" % n_opened, Color.WHITE, 18)

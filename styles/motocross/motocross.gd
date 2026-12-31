@@ -137,6 +137,7 @@ func _physics_process(delta: float) -> void:
 	if hot > 0.0:
 		gas = minf(gas, 0.0)
 	_step(me, delta, gas, dir, TURBO if turbo else VMAX)
+	Sfx.engine(me.vx / VMAX, 1.3)
 	cam = cam.lerp(_cam_target(), 1.0 - exp(-8.0 * delta))
 	if me.x >= length:
 		finished = true
@@ -219,6 +220,7 @@ func _land(b: Dictionary) -> void:
 		fx.popup(at + Vector2(0, -90), "CHUTE !" if SaveSystem.lang == "fr" else "CRASH!", Color("ff6b4a"), 20)
 		man.angles = StickMan.FALL_A.duplicate()
 		return
+	Sfx.play("bump", 0.9, -3.0)
 	fx.puff(at + Vector2(-20, 0), Color(0.72, 0.5, 0.28, 0.6), 7)
 	if flips > 0:
 		GameManager.add_score(150 * flips)

@@ -145,6 +145,7 @@ func _update_player(delta: float) -> void:
 		if player.t >= 0.5 and not open.has(player.cell):
 			open[player.cell] = true
 			GameManager.add_score(1)
+			Sfx.play("chop", 1.4, -6.0)
 			fx.burst(pos_of(player), SOIL[mini(3, (player.cell.y - 1) / 3)], 5, 90.0, 3.5)
 		man.play("walk")
 	elif not Input.is_action_pressed("ui_accept"):
@@ -172,6 +173,7 @@ func _pump() -> void:
 	pump_t = PUMP_TIME
 	hose_t = PUMP_TIME
 	man.play("punch", false)
+	Sfx.play("pluck", 0.7)
 	if hose.is_empty() or not hose in enemies or hose.air <= 0.0:
 		hose = {}
 		var c := cell_at(player)
@@ -186,6 +188,7 @@ func _pump() -> void:
 			c += face
 	if hose.is_empty():
 		return
+	Sfx.play("power", 1.0)
 	hose.air = floorf(hose.air + 0.999) + 1.0
 	if hose.air >= 4.0:
 		_kill(hose, 100 + 25 * int(hose.cell.y / 3))
@@ -315,6 +318,7 @@ func _update_rocks(delta: float) -> void:
 				var below := Vector2i(r.cell.x, int(r.y) + 1)
 				if not open.has(below) or rock_at(below):
 					r.state = "broken"
+					Sfx.play("hit", 0.8)
 					fx.burst(p, Color("aab4bd"), 18, 200.0, 6.0)
 					fx.puff(p + Vector2(0, 14))
 					fx.shake(5.0)

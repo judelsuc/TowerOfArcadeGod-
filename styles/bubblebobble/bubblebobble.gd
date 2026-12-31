@@ -37,6 +37,7 @@ func tick(delta: float) -> void:
 	move(delta)
 	pose_man()
 	if Input.is_action_just_pressed("ui_accept") and blow_cd <= 0.0:
+		Sfx.play("pluck", 0.8)
 		blow_cd = 0.28
 		strike(man, "punch", 0.18)
 		bubbles.append({"pos": feet + Vector2(face * 22, -30), "d": face, "go": 0.42, "t": 0.0, "foe": null, "r": 12.0, "dead": false})
@@ -68,6 +69,7 @@ func _update_bubbles(delta: float) -> void:
 					b.go = 0.0
 					b.t = 0.0
 					e.dead = true
+					Sfx.play("magic")
 					fx.ring(b.pos, Color("bff4ff"), 34.0)
 		else:
 			# La bulle monte, puis dérive sous le plafond vers le centre.
@@ -97,6 +99,7 @@ func _update_bubbles(delta: float) -> void:
 		if b.go <= 0.0 and (b.foe == null or b.t > 0.35) and box().grow(b.r * 0.7).has_point(b.pos):
 			if b.foe == null and vel.y > 0.0 and b.pos.y > feet.y - 12 and Input.is_action_pressed("jump"):
 				vel.y = -JUMP * 0.95
+				Sfx.play("jump", 1.3)
 				fx.ring(b.pos, Color("bff4ff"), 26.0)
 				continue
 			b.dead = true

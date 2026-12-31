@@ -97,6 +97,7 @@ func hurt(from_x: float, n := 1) -> bool:
 	hp -= n
 	invuln = 1.4
 	fx.burst(feet + Vector2(0, -30), Color("ff4455"), 12)
+	Sfx.play("hurt")
 	fx.shake(7.0)
 	vel = Vector2(220.0 if feet.x >= from_x else -220.0, -260.0)
 	if hp <= 0:
@@ -198,6 +199,7 @@ func jump(action: String, speed: float, delta: float, alt := "") -> bool:
 		on_ground = false
 		vel.y = -speed
 		fx.puff(feet, Color(1, 1, 1, 0.4), 4)
+		Sfx.play("jump")
 		return true
 	return false
 

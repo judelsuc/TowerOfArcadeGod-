@@ -255,9 +255,11 @@ func _update_ghost(g: Dictionary, delta: float) -> void:
 		var pts := 25 * int(pow(2, ghost_combo))
 		GameManager.add_score(pts)
 		fx.popup(pos_of(g), str(pts), Color("7df9ff"))
+		Sfx.play("vanish")
 		fx.burst(pos_of(g), Color("5b7bff"), 18, 200.0, 4.0, 0.0)
 		return
 	tries -= 1
+	Sfx.play("hurt")
 	fx.burst(pos_of(player), Color("ffd400"), 26, 200.0, 5.0, 0.0)
 	fx.shake(7.0)
 	if tries == 0:
@@ -328,10 +330,12 @@ func target(index: int, c: Vector2i, pc: Vector2i, face: Vector2i, first: Vector
 func _eat() -> void:
 	var pc: Vector2i = player.cell if player.p < 0.5 else _wrap(player.cell + player.dir)
 	if pellets.erase(pc):
+		Sfx.play("tap", 1.0 if pellets.size() % 2 else 1.25, -4.0)
 		GameManager.add_score(5)
 	if power_pellets.erase(pc):
 		GameManager.add_score(25)
 		fright = FRIGHT_TIME
+		Sfx.play("power")
 		fx.ring(_center(pc), Color.WHITE, cell * 2.5)
 		ghost_combo = 0
 		for g in ghosts:

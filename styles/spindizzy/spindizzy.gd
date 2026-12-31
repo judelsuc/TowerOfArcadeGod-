@@ -180,6 +180,7 @@ func _play(delta: float) -> void:
 		fx.shake(3.0)
 		fx.burst(scr(me.p, me.z) + Vector2(0, -14), Color("ffd52e"), 6, 150.0)
 	if me.landed > 0.5:
+		Sfx.play("bump")
 		fx.puff(scr(me.p, me.z), Color(1, 1, 1, 0.6), 5)
 	if me.air and me.z < me.drop - 4.5:
 		dead = 1.0
@@ -201,6 +202,7 @@ func _play(delta: float) -> void:
 			time_left = minf(full, time_left + 2.0)
 			GameManager.add_score(100)
 			var at := scr(j.p, j.z) + Vector2(0, -20)
+			Sfx.play("gem")
 			fx.ring(at, Color("4af0e0"), 60.0)
 			fx.burst(at, Color("4af0e0"), 16)
 			fx.popup(at + Vector2(0, -20), "%d/%d" % [got, jewels.size()], Color("b5fff6"), 20)

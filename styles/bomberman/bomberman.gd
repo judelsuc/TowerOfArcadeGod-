@@ -124,6 +124,7 @@ func _update_player(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept") and bombs.size() < p_max_bombs:
 		var here := cell_at(player)
 		if passable(here):
+			Sfx.play("drop")
 			bombs.append({"cell": here, "timer": FUSE})
 	for k in KEYS:
 		if Input.is_action_just_pressed(k):

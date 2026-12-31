@@ -161,6 +161,7 @@ func _player(delta: float) -> void:
 	if star != null and me.p.distance_to(star) < 34.0:
 		power = true
 		GameManager.add_score(25)
+		Sfx.play("power")
 		fx.ring(star, Color("ffe04a"), 70)
 		fx.popup(star, "x2", Color("ffe04a"), 20)
 		star = null
@@ -168,6 +169,7 @@ func _player(delta: float) -> void:
 func _fire(e: Dictionary, mine: bool) -> void:
 	var d := Vector2(e.d)
 	var p: Vector2 = e.p + d * 22.0
+	Sfx.play("gun", 0.7)
 	shells.append({"p": p, "d": d, "mine": mine, "v": 400.0 if mine else 235.0})
 	bangs.append({"p": p + d * 8.0, "t": 0.0, "s": -1.0, "d": d})
 
@@ -267,6 +269,7 @@ func _shells(delta: float) -> void:
 		match at(c):
 			ACIER:
 				_end(s, true)
+				Sfx.play("metal")
 				fx.burst(s.p, Color("c8d8e0"), 5, 140, 3)
 			BOIS:
 				_end(s, true)
@@ -310,6 +313,7 @@ func _end(s: Dictionary, spark: bool) -> void:
 func _bang(p: Vector2, s: float) -> void:
 	bangs.append({"p": p, "t": 0.0, "s": s})
 	fx.puff(p, Color(0.3, 0.28, 0.26, 0.5), 7)
+	Sfx.play("boom", 1.4 - 0.25 * s)
 	fx.burst(p, Color("ff9a2e"), 12, 240, 5, 0)
 	fx.shake(5.0 * s)
 

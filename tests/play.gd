@@ -74,6 +74,7 @@ func _end(result: String) -> void:
 	done = true
 	bot.release_all()
 	print("RESULT %s %s %s %.1f score=%d used=%s" % [family, mode, result, frame / 60.0, GameManager.score, ",".join(bot.used.keys())])
+	print("SOUNDS " + " ".join(Sfx.counts.keys().map(func(k: String) -> String: return "%s:%d" % [k, Sfx.counts[k]])))
 	if shots != "":
 		await get_tree().create_timer(0.3).timeout
 		await _shot("end")

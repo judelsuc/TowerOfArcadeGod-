@@ -13,6 +13,7 @@ const INFO := {
 const DIR := "res://assets/sprites/dungeoncrawler/"
 const TOP := 60.0
 const STEP := 0.13
+const ZOOM := 2.0
 const KINDS := {
 	"rat": {"t": Vector2i(3, 10), "hp": 3, "atk": 2, "xp": 2, "fr": "Rat", "en": "Rat"},
 	"bat": {"t": Vector2i(0, 10), "hp": 3, "atk": 2, "xp": 3, "fr": "Chauve-souris", "en": "Bat"},
@@ -45,9 +46,15 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 1980
 	texture_filter = TEXTURE_FILTER_NEAREST
 	cs = 32.0
-	cam = Vector2(0, -TOP)
 	_build()
+	_follow(1.0)
 	_say("Trouve l'escalier" if SaveSystem.lang == "fr" else "Find the stairs")
+
+## Caméra au plus près du héros, sans sortir de la carte. t : part du chemin faite à chaque image.
+func _follow(t: float) -> void:
+	var view := Vector2(960, 540 - TOP) / ZOOM
+	var to: Vector2 = (_at(me) - me.lunge - view / 2.0).clamp(Vector2.ZERO, Vector2(w, h) * cs - view)
+	cam = cam.lerp(to, t)
 
 func _say(s: String) -> void:
 	log_line = s
@@ -153,12 +160,21 @@ func _physics_process(delta: float) -> void:
 		a.t = minf(1.0, a.t + delta / STEP)
 		a.hit -= delta
 		a.lunge = a.lunge.move_toward(Vector2.ZERO, delta * 110.0)
+	_follow(1.0 - exp(-10.0 * delta))
 	if finished or me.t < 1.0 or me.lunge != Vector2.ZERO:
 		return
-	if Input.is_action_just_pressed("btn_b") and potions > 0 and hp < hp_max:
+	if Input.is_action_just_pressed("btn_b") and (potions == 0 or hp == hp_max):
+		Sfx.play("error")
+		if potions == 0:
+			_say("Plus de potion" if SaveSystem.lang == "fr" else "No potion left")
+		else:
+			_say("Vie déjà pleine" if SaveSystem.lang == "fr" else "Health is full")
+		return
+	if Input.is_action_just_pressed("btn_b"):
 		potions -= 1
 		hp = mini(hp_max, hp + 12)
 		fx.popup(_at(me), "+12", Color("ff6b81"))
+		Sfx.play("power")
 		fx.ring(_at(me), Color("ff6b81"), 30.0)
 		_turn()
 		return
@@ -178,6 +194,7 @@ func _physics_process(delta: float) -> void:
 	elif not solid(to):
 		me.from = me.cell
 		me.cell = to
+		Sfx.play("step", 1.0, -2.0)
 		me.t = 0.0
 		_pick()
 		if not finished:
@@ -210,6 +227,7 @@ func _strike(m: Dictionary, d: Vector2i) -> void:
 	m.hp -= n
 	m.hit = 0.12
 	m.awake = true
+	Sfx.play("slice")
 	fx.burst(center(m.cell), Color("e8644a"), 8, 130.0, 3.0)
 	fx.popup(center(m.cell) - Vector2(0, 14), str(n), Color.WHITE)
 	if m.hp > 0:
@@ -225,6 +243,7 @@ func _strike(m: Dictionary, d: Vector2i) -> void:
 		hp_max += 4
 		hp = mini(hp_max, hp + 8)
 		atk += 1
+		Sfx.play("life")
 		fx.ring(_at(me), Color("ffe66b"), 50.0)
 		_say("Niveau %d ! Force +1" % level if SaveSystem.lang == "fr" else "Level %d! Strength +1" % level)
 	if m.kind == "mimic":
@@ -237,6 +256,7 @@ func _pick() -> void:
 		if i.cell != me.cell:
 			continue
 		items.erase(i)
+		Sfx.play("gem")
 		fx.burst(p, Color("ffe66b"), 10, 140.0, 3.0)
 		match i.kind:
 			"potion":
@@ -255,12 +275,14 @@ func _pick() -> void:
 		if depth == 2:
 			finished = true
 			GameManager.add_score(200)
+			Sfx.play("door")
 			fx.ring(p, Color("ffe66b"), 90.0)
 			level_won.emit()
 			return
 		depth = 2
 		fade = 1.0
 		_build()
+		_follow(1.0)
 		_say("Étage 2 : l'amulette est ici" if fr else "Floor 2: the amulet is here")
 
 func _turn() -> void:
@@ -319,10 +341,27 @@ func _tiny(t: Vector2i, p: Vector2, flip := false, tint := Color.WHITE) -> void:
 func _cave(t: Vector2i, p: Vector2, tint := Color.WHITE) -> void:
 	Kit.tile(self, DIR + "caves.png", Rect2(t * 17, Vector2(16, 16)), p, Vector2(32, 32), false, tint)
 
+## Carte réduite de ce qui a été vu.
+func _map() -> void:
+	const K := 5.0
+	var at := Vector2(960 - w * K - 12, 540 - h * K - 12)
+	draw_rect(Rect2(at - Vector2(5, 5), Vector2(w, h) * K + Vector2(10, 10)), Color(0.03, 0.02, 0.07, 0.75))
+	for c: Vector2i in seen:
+		if cell(c) == FLOOR:
+			draw_rect(Rect2(at + Vector2(c) * K, Vector2(K, K)), Color("8d7f63") if bright.has(c) else Color("574c40"))
+	for i in items:
+		if seen.has(i.cell):
+			draw_rect(Rect2(at + Vector2(i.cell) * K + Vector2(1, 1), Vector2(3, 3)), Color("7fe0a0"))
+	for m in monsters:
+		if bright.has(m.cell) and (m.kind != "mimic" or m.awake):
+			draw_rect(Rect2(at + Vector2(m.cell) * K, Vector2(K, K)), Color("ff4a4a"))
+	if seen.has(stairs):
+		draw_rect(Rect2(at + Vector2(stairs) * K - Vector2(1, 1), Vector2(K + 2, K + 2)), Color("ffd84a"))
+	draw_rect(Rect2(at + Vector2(me.cell) * K - Vector2(1, 1), Vector2(K + 2, K + 2)), Color.WHITE)
+
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 960, 540), Color("0c0a14"))
-	var o := world_origin()
-	draw_set_transform(o)
+	draw_set_transform((Vector2(0, TOP) + (fx.offset - cam) * ZOOM).round(), 0.0, Vector2(ZOOM, ZOOM))
 	var brown := depth == 1
 	for y in h:
 		for x in w:
@@ -380,6 +419,7 @@ func _draw() -> void:
 	draw_darkness([[_at(me), 260.0 + 6.0 * sin(anim_t * 7.0), 1.0]], Color(0.02, 0.01, 0.06, 0.72))
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
+	_map()
 	if fade > 0.0:
 		draw_rect(Rect2(0, TOP, 960, 480), Color(0, 0, 0, fade))
 	draw_rect(Rect2(0, 0, 960, TOP - 6), Color("1b1626"))

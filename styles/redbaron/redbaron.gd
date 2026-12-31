@@ -106,6 +106,7 @@ func _fly(pl: Dictionary, goal: float, rate: float, delta: float) -> void:
 			_smoke(pl.p, Color(0.22, 0.2, 0.22, 0.75), 22.0)
 
 func _player(delta: float) -> void:
+	Sfx.engine(0.35, 0.9)
 	var v := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if v.length() > 0.2:
 		_fly(me, v.angle(), 2.9, delta)
@@ -126,6 +127,7 @@ func _player(delta: float) -> void:
 
 func _fire(pl: Dictionary, mine: bool) -> void:
 	var d := Vector2.from_angle(pl.a + (0.0 if mine else rng.randf_range(-0.06, 0.06)))
+	Sfx.play("gun", 1.0 if mine else 0.8)
 	bullets.append({"p": pl.p + d * 26.0, "v": d * (pl.s * 0.8 + (460.0 if mine else 240.0)), "t": 0.75 if mine else 1.2, "mine": mine})
 
 func _spawn(delta: float) -> void:

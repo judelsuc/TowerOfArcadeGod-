@@ -193,6 +193,7 @@ func tick(delta: float) -> void:
 	on_ground = body.ground
 	touching = body.wall if body.wt > 0.0 else 0
 	if vel.y < -200 and was.vel.y > -200:
+		Sfx.play("jump", 0.9)
 		fx.puff(feet, Color("ff6a6a", 0.6), 5)
 	if absf(vel.x) > 20:
 		face = int(signf(vel.x))
@@ -205,6 +206,7 @@ func tick(delta: float) -> void:
 	if deadly(feet, t):
 		deaths += 1
 		dead_t = 0.55
+		Sfx.play("slime")
 		fx.burst(feet + Vector2(0, -20), Color("d81e2e"), 34, 340.0, 5.0)
 		fx.shake(7.0)
 		for i in 14:
@@ -214,6 +216,7 @@ func tick(delta: float) -> void:
 		GameManager.add_score(100)
 		anim(man, "win")
 		fx.popup(feet + Vector2(-14, -56), "+100")
+		Sfx.play("ok")
 		fx.burst(rooms[room].goal + Vector2(0, -30), Color("ff8ab0"), 18, 180.0)
 
 func paint() -> void:

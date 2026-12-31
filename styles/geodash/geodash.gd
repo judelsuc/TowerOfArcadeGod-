@@ -151,6 +151,8 @@ func tick(delta: float) -> void:
 		return
 	var was: bool = cube.ground
 	step_cube(cube, Input.is_action_pressed("ui_accept"), delta)
+	if was and not cube.ground and cube.vy < -300.0:
+		Sfx.play("jump", 1.2)
 	feet = cube.pos
 	if cube.ground:
 		rot = lerpf(rot, snappedf(rot, PI / 2), 1.0 - exp(-24.0 * delta))
@@ -166,9 +168,11 @@ func tick(delta: float) -> void:
 			o.on = false
 			GameManager.add_score(20)
 			fx.popup(o.pos, "+20")
+			Sfx.play("gem")
 			fx.burst(o.pos, Color("ffe36b"), 12, 180.0)
 	if save_at < flags.size() - 1 and feet.x > flags[save_at + 1].x:
 		save_at += 1
+		Sfx.play("ok")
 		fx.burst(flags[save_at] + Vector2(0, -50), Color("7dff9a"), 16)
 	if cube.dead:
 		hp -= 1

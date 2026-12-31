@@ -120,6 +120,7 @@ func _process(delta: float) -> void:
 				GameManager.add_score(200)
 				level_won.emit()
 			else:
+				Sfx.play("swish")
 				_new_crowd()
 		return
 	time_left -= delta
@@ -144,6 +145,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if best == charlie:
 		found += 1
 		found_t = 1.1
+		Sfx.play("gem")
 		fx.popup(event.position + Vector2(0, -40), "TROUVÉ !" if SaveSystem.lang == "fr" else "FOUND!", Color("fff06a"), 28)
 		for c in ["ff5577", "ffd84a", "66ddff", "8aff80"]:
 			fx.burst(people[charlie].pos + Vector2(0, -34), Color(c), 10, 300, 5)
@@ -152,6 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		time_left -= 5.0
 		bad_t = 0.6
 		bad_at = event.position
+		Sfx.play("error")
 		fx.popup(event.position + Vector2(0, -20), "-5 s", Color("ff4040"), 24)
 
 ## Rectangle arrondi avec contour, pour habits et cheveux.
