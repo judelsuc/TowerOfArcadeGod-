@@ -21,10 +21,10 @@ var cd := 0.0
 
 func setup(data: LevelData) -> void:
 	init_arena(data, 1990)
-	hp = 4
-	hp_max = 4
+	hp = 5
+	hp_max = 5
 	time_left = maxf(90.0, data.params.get("snb_time", 120.0) - 20.0)
-	var n := clampi(int(data.params.get("snb_target", 7)), 6, 9)
+	var n := clampi(int(data.params.get("snb_target", 7)) - 1, 5, 8)
 	for i in n:
 		foes.append(new_foe(perch(i), KINDS[rng.randi() % KINDS.size()]))
 		foes[-1].snow = 0.0
@@ -87,7 +87,7 @@ func tick(delta: float) -> void:
 			e.pos = r.pos
 			e.vel.y = r.vel.y
 			continue
-		walk_foe(e, 82.0, delta)
+		walk_foe(e, 72.0, delta)
 		if e.wait <= 0.0 and box().grow(-2).intersects(body(e)):
 			hurt(e.pos.x)
 	_update_balls(delta)
