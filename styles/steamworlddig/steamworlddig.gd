@@ -5,7 +5,7 @@ const INFO := {
 	"title": "SteamWorld Dig",
 	"fr": "←→ : marcher   ↑ : sauter, grimper aux murs   Espace + direction : piocher",
 	"en": "←→: walk   ↑: jump, climb walls   Space + direction: dig",
-	"goal_fr": "Vends du minerai à la boutique pour une pioche d'acier, perce la roche violette et trouve l'étoile.",
+	"goal_fr": "Vends du minerai pour une pioche d'acier, perce la roche violette et trouve l'étoile.",
 	"goal_en": "Sell ore at the shop for a steel pick, break the purple rock and find the star.",
 }
 
