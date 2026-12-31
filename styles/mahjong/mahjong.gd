@@ -11,6 +11,7 @@ const INFO := {
 const TW := 68.0
 const TH := 88.0
 const LIFT := 7.0
+const ART := "res://assets/sprites/mahjong/"
 ## Tuiles par rangée pour chaque étage, centrées.
 const LAYOUTS := [
 	[[8, 10, 10, 8], [6, 6], [2]],
@@ -43,6 +44,8 @@ var total := 0
 var gone: Array = []  # animation des paires retirées
 var bad_t := 0.0
 var msg_t := 0.0
+var fx := Fx.new()
+var clock := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -125,6 +128,8 @@ func tile_pos(t: Dictionary) -> Vector2:
 
 func _process(delta: float) -> void:
 	queue_redraw()
+	clock += delta
+	fx.update(delta)
 	bad_t = maxf(0.0, bad_t - delta)
 	msg_t = maxf(0.0, msg_t - delta)
 	hint_t = maxf(0.0, hint_t - delta)
@@ -161,6 +166,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _remove(a: int, b: int) -> void:
 	for i in [a, b]:
 		gone.append({"tile": tiles[i], "t": 0.0})
+		fx.burst(tile_pos(tiles[i]) + Vector2(TW, TH) / 2, Color("ffd76a"), 10, 260, 5)
+	fx.popup(tile_pos(tiles[b]) + Vector2(TW / 2, 10), "+10", Color("ffe66b"), 20)
 	tiles.remove_at(maxi(a, b))
 	tiles.remove_at(mini(a, b))
 	_refresh()
@@ -181,57 +188,102 @@ func _remove(a: int, b: int) -> void:
 		_assign(half)
 		_refresh()
 
+func _lantern(p: Vector2, s: float) -> void:
+	var sway := sin(clock * 1.2 + p.x) * 0.06
+	draw_set_transform(Vector2(p.x, 0), sway, Vector2.ONE)
+	draw_line(Vector2.ZERO, Vector2(0, p.y), Color("3a1a14"), 2)
+	Art.glow(self, Vector2(0, p.y + 24 * s), 70 * s, Color(1, 0.6, 0.2, 0.5))
+	draw_set_transform(Vector2(p.x, 0) + Vector2(-sin(sway), cos(sway)) * (p.y + 24 * s), sway, Vector2(1.25, 1) * s)
+	Art.ball(self, Vector2.ZERO, 26, Color("f0342c"))
+	for k in [-0.5, 0.0, 0.5]:
+		draw_line(Vector2(k * 22, -20), Vector2(k * 22, 20), Color("8a141066"), 1.5)
+	draw_rect(Rect2(-10, -29, 20, 6), Color("e8b030"))
+	draw_rect(Rect2(-10, 22, 20, 6), Color("e8b030"))
+	draw_line(Vector2(0, 28), Vector2(0, 46), Color("e8b030"), 3)
+	draw_set_transform(Vector2.ZERO)
+
 func _tile(p: Vector2, face: int, dark: bool, edge: Color, width := 1.5) -> void:
-	draw_rect(Rect2(p + Vector2(-5, 5), Vector2(TW, TH)), Color("2e7d4f") if not dark else Color("205538"))
-	draw_rect(Rect2(p, Vector2(TW, TH)), Color("faf4e0") if not dark else Color("b3ad9a"))
-	draw_rect(Rect2(p, Vector2(TW, TH)), edge, false, width)
+	var ivory := Color("fff8e6") if not dark else Color("b9b19c")
+	Art.panel(self, Rect2(p + Vector2(-6, 6), Vector2(TW, TH)), Color("1f8a5a") if not dark else Color("17563b"), Color("0d3a26"), 9, 1, 5)
+	Art.panel(self, Rect2(p + Vector2(-3, 3), Vector2(TW, TH)), Color("e2d6b4") if not dark else Color("8f8873"), Color("a89a74"), 9, 1, 0)
+	Art.panel(self, Rect2(p, Vector2(TW, TH)), ivory, edge, 9, int(maxf(1, width)), 0)
 	var mid := p + Vector2(TW / 2, TH / 2)
 	var font := UiTheme.font()
 	var fr := SaveSystem.lang == "fr"
 	if face < 27:
 		var n := face % 9 + 1
 		var col: Color = [Color("2255bb"), Color("1f8a3d"), Color("c02626")][face / 9]
-		draw_string(font, p + Vector2(4, 16), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+		draw_string(font, p + Vector2(7, 20), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 		if face / 9 == 2:
-			draw_string(font, mid + Vector2(-13, 18), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, col)
-			draw_line(mid + Vector2(-16, 24), mid + Vector2(16, 24), col, 4.0)
+			# Caractères : grand chiffre au-dessus d'un sceau rouge
+			draw_string(font, mid + Vector2(-13, 10), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("26304a"))
+			var o := mid + Vector2(0, 25)
+			for k in [[-14, -7, 14, -7], [-6, -11, -6, -4], [6, -11, 6, -4], [-10, -2, 10, -2], [-10, 4, 10, 4], [-10, -2, -10, 4], [10, -2, 10, 4], [0, -2, 0, 11], [-13, 11, 13, 11]]:
+				draw_line(o + Vector2(k[0], k[1]), o + Vector2(k[2], k[3]), col, 2.5)
 		else:
 			for q in PIPS[n - 1]:
 				var c: Vector2 = mid + Vector2(q.x * 19, q.y * 24 + 6)
 				if face / 9 == 0:
-					draw_circle(c, 8, col)
-					draw_circle(c, 3, Color("faf4e0"))
+					var big := 1.9 if n == 1 else 1.0
+					var hue: Color = [col, Color("c02626"), Color("1f8a3d")][int(absf(q.y) + absf(q.x)) % 3]
+					draw_circle(c, 9 * big, hue)
+					draw_circle(c, 6 * big, ivory)
+					draw_circle(c, 4 * big, hue)
+					draw_circle(c, 1.5 * big, ivory)
 				else:
-					draw_rect(Rect2(c - Vector2(3, 8), Vector2(6, 16)), col)
-					draw_rect(Rect2(c - Vector2(5, 1), Vector2(10, 3)), col.darkened(0.3))
+					var stem := Color("c02626") if q == Vector2.ZERO and n in [5, 9] else col
+					for k in 2:
+						Art.panel(self, Rect2(c + Vector2(-4, -11 + k * 11), Vector2(8, 11)), stem, stem.darkened(0.35), 4, 1, 0)
+					draw_line(c + Vector2(-1, -8), c + Vector2(-1, 8), Color(1, 1, 1, 0.45), 1.5)
 	elif face < 31:
 		var l: String = ["N", "E", "S", "O" if fr else "W"][face - 27]
-		draw_string(font, mid + Vector2(-17, 18), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("333344"))
+		draw_arc(mid + Vector2(0, 2), 26, 0, TAU, 32, Color("c9a24a"), 2.0, true)
+		for k in 4:
+			var d := Vector2.from_angle(k * PI / 2)
+			draw_colored_polygon(PackedVector2Array([mid + Vector2(0, 2) + d * 33, mid + Vector2(0, 2) + d * 26 + d.orthogonal() * 5, mid + Vector2(0, 2) + d * 26 - d.orthogonal() * 5]), Color("c9a24a"))
+		draw_string(font, mid + Vector2(-15, 18), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("26304a"))
 	else:
 		var col2: Color = [Color("d02020"), Color("16a34a"), Color("5b7fd0")][face - 31]
-		draw_rect(Rect2(mid - Vector2(17, 25), Vector2(34, 50)), col2, false, 4.0)
+		Art.panel(self, Rect2(mid - Vector2(20, 30), Vector2(40, 60)), Color(col2, 0.12), col2, 6, 4, 0)
 		if face < 33:
-			draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -18), mid + Vector2(12, 0), mid + Vector2(0, 18), mid + Vector2(-12, 0)]), col2)
+			for k in 4:
+				var d := Vector2.from_angle(k * PI / 2)
+				draw_colored_polygon(PackedVector2Array([mid, mid + d * 9 + d.orthogonal() * 7, mid + d * 19, mid + d * 9 - d.orthogonal() * 7]), col2)
+			draw_circle(mid, 4, ivory)
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	var font := UiTheme.font()
-	draw_rect(Rect2(0, 0, 960, 540), Color("123528"))
+	# Soir d'automne : soleil, nuages, érables, table laquée
+	Art.gradient(self, Rect2(0, 0, 960, 540), Color("f2784a"), Color("5a1c3c"))
+	Sprites.draw_centered(self, ART + "sun.png", Vector2(480, 150), Vector2(230, 230), Color(1, 0.9, 0.6, 0.9))
+	for i in 4:
+		Sprites.draw(self, ART + ["cloud1", "cloud3"][i % 2] + ".png", Rect2(fposmod(i * 290.0 + clock * 5, 1160) - 180, 40 + i * 37 % 90, 170, 70), Color(1, 0.8, 0.7, 0.5))
+	for q in [["treeLongOrange", 0, 90, 260], ["treeOrange", 850, 130, 280], ["treeLongOrange", 760, 190, 200], ["treeOrange", 100, 190, 220]]:
+		var t := Sprites.tex(ART + q[0] + ".png")
+		draw_texture_rect(t, Rect2(q[1], 420 - q[3], t.get_width() * q[3] / float(t.get_height()), q[3]), false, Color(0.75, 0.35, 0.4))
+	Art.panel(self, Rect2(22, 44, 916, 488), Color("4a1016e0"), Color("e0a83c"), 22, 5, 14)
+	Art.panel(self, Rect2(36, 58, 888, 460), Color("7a1f22c0"), Color("e0a83c80"), 14, 2, 0)
 	for i in order:
-		var edge := Color("6b6450")
+		var edge := Color("b3a57c")
 		var width := 1.5
 		if i == selected:
 			edge = Color("ff8800")
 			width = 5.0
+			Art.glow(self, tile_pos(tiles[i]) + Vector2(TW, TH) / 2, 74, Color(1, 0.7, 0.2, 0.9))
 		elif hint_t > 0.0 and hint.has(i) and int(hint_t * 6) % 2 == 0:
 			edge = Color("22bbff")
 			width = 5.0
-		_tile(tile_pos(tiles[i]), tiles[i].face, not is_free(i), edge, width)
+		_tile(tile_pos(tiles[i]) - Vector2(0, 5 if i == selected else 0), tiles[i].face, not is_free(i), edge, width)
 	for g in gone:
-		_tile(tile_pos(g.tile) - Vector2(0, g.t * 120), g.tile.face, false, Color("44ff88"), 4.0)
-	draw_string(font, Vector2(24, 34), "%s %d/%d" % ["PAIRES" if fr else "PAIRS", (total - tiles.size()) / 2, total / 2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	draw_string(font, Vector2(730, 34), "%s %d" % ["TEMPS" if fr else "TIME", ceili(maxf(0.0, time_left))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("ff7766") if time_left < 30 else Color.WHITE)
+		_tile(tile_pos(g.tile) - Vector2(0, g.t * 160), g.tile.face, false, Color("44ff88"), 4.0)
+	_lantern(Vector2(52, 62), 0.7)
+	_lantern(Vector2(908, 62), 0.7)
+	Art.panel(self, Rect2(16, 4, 260, 38), Color("4a1016e8"), Color("e0a83c"), 10, 2, 4)
+	UiTheme.text(self, Vector2(30, 31), "%s %d/%d" % ["PAIRES" if fr else "PAIRS", (total - tiles.size()) / 2, total / 2], 16)
+	Art.panel(self, Rect2(752, 4, 192, 38), Color("4a1016e8"), Color("e0a83c"), 10, 2, 4)
+	UiTheme.text(self, Vector2(930, 31), "%s %d" % ["TEMPS" if fr else "TIME", ceili(maxf(0.0, time_left))], 16, Color("ff9a80") if time_left < 30 else Color.WHITE, 1)
 	if msg_t > 0.0:
-		draw_string(font, Vector2(0, 34), "PLUS DE COUP : MÉLANGE" if fr else "NO MOVE: SHUFFLED", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color("ffdd55"))
+		UiTheme.text(self, Vector2(510, 30), "PLUS DE COUP : MÉLANGE" if fr else "NO MOVE: SHUFFLED", 14, Color("ffee66"), 0)
 	elif bad_t > 0.0:
-		draw_string(font, Vector2(0, 34), "TUILE BLOQUÉE" if fr else "TILE IS BLOCKED", HORIZONTAL_ALIGNMENT_CENTER, 960, 14, Color("ff7766"))
+		UiTheme.text(self, Vector2(510, 30), "TUILE BLOQUÉE" if fr else "TILE IS BLOCKED", 14, Color("fff0a0"), 0)
+	fx.draw(self)
