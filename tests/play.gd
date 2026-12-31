@@ -23,6 +23,8 @@ func _ready() -> void:
 	rng.seed = int(a[2])
 	seed(int(a[2]))
 	Input.use_accumulated_input = false
+	# Sans écran, la fenêtre fait 64 px de large et les clics tomberaient hors du jeu.
+	get_window().size = Vector2i(960, 580)
 	process_physics_priority = -1000
 	TowerManager.new_practice(StyleRegistry.FAMILIES.find(family))
 	TowerManager.picks[0].seed = int(a[2])
