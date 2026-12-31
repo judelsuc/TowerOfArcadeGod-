@@ -26,7 +26,9 @@ const PUMP_REACH := 3
 const PUMP_TIME := 0.3
 const FIRE_WARN := 0.9
 const FIRE_TIME := 0.5
-const SOIL := [Color("d9983a"), Color("c0752b"), Color("a0521f"), Color("7c3a1a")]
+const SOIL := [Color("ffd9a0"), Color("f2b07c"), Color("cf8a6a"), Color("a56a63")]
+const Kit := preload("res://styles/kit.gd")
+const ART := "res://assets/sprites/digdug/"
 
 var rng := RandomNumberGenerator.new()
 var finished := false
@@ -41,7 +43,7 @@ var hose: Dictionary = {}  # monstre accroché par la pompe
 var hose_t := 0.0  # temps d'affichage de la pompe
 var pump_t := 0.0
 var total := 0
-var popups: Array = []
+var fx := Fx.new()
 var anim_t := 0.0
 var man := StickMan.new()
 
@@ -96,9 +98,7 @@ func cell_at(a: Dictionary) -> Vector2i:
 
 func _physics_process(delta: float) -> void:
 	anim_t += delta
-	for p in popups:
-		p.t -= delta
-	popups = popups.filter(func(p): return p.t > 0.0)
+	fx.update(delta)
 	man.update(delta)
 	queue_redraw()
 	if finished:
@@ -142,6 +142,7 @@ func _update_player(delta: float) -> void:
 		if player.t >= 0.5 and not open.has(player.cell):
 			open[player.cell] = true
 			GameManager.add_score(1)
+			fx.burst(pos_of(player), SOIL[mini(3, (player.cell.y - 1) / 3)], 5, 90.0, 3.5)
 		man.play("walk")
 	elif not Input.is_action_pressed("ui_accept"):
 		man.play("idle")
@@ -190,7 +191,8 @@ func _pump() -> void:
 func _kill(e: Dictionary, pts: int) -> void:
 	enemies.erase(e)
 	GameManager.add_score(pts)
-	popups.append({"pos": pos_of(e), "text": str(pts), "t": 1.0})
+	fx.boom(pos_of(e), 0.8)
+	fx.popup(pos_of(e), str(pts))
 
 func _update_enemy(e: Dictionary, delta: float) -> void:
 	if e.air > 0.0:
@@ -310,6 +312,9 @@ func _update_rocks(delta: float) -> void:
 				var below := Vector2i(r.cell.x, int(r.y) + 1)
 				if not open.has(below) or rock_at(below):
 					r.state = "broken"
+					fx.burst(p, Color("aab4bd"), 18, 200.0, 6.0)
+					fx.puff(p + Vector2(0, 14))
+					fx.shake(5.0)
 					r.t = 0.0
 			"broken":
 				r.t += delta
@@ -325,42 +330,59 @@ func _end(victory: bool) -> void:
 		level_won.emit()
 	else:
 		man.play("ko")
+		fx.shake(8.0)
+		fx.burst(pos_of(player), Color("ff5a5a"), 20)
 		level_lost.emit()
 
-func _draw_man(feet: Vector2, h: float, color: Color) -> void:
-	draw_set_transform(feet, 0.0, Vector2.ONE * h / 94.0)
-	man.pos = Vector2(0, -44)
-	man.draw_on(self, color, 15.0)
-	draw_set_transform(Vector2.ZERO)
+func _img(name: String, center: Vector2, size: float, flip := false, tint := Color.WHITE) -> void:
+	Kit.sprite(self, ART + name + ".png", center, Vector2(size, size), flip, tint)
+
+## Galerie : cases arrondies reliées entre elles, agrandies de grow.
+func _cave(c: Vector2i, grow: float, color: Color) -> void:
+	var p := _center(c)
+	var r := CELL * 0.46 + grow
+	draw_circle(p, r, color)
+	for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		if open.has(c + d) and c.y + d.y > 0:
+			var side := Vector2(d.y, d.x) * r
+			draw_rect(Rect2(p - side, side * 2.0 + Vector2(d) * CELL), color)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("7c3a1a"))
-	draw_rect(Rect2(0, 0, 960, OY + CELL), Color("2a4d9c"))
-	for y in range(1, ROWS):
-		draw_rect(Rect2(0, OY + y * CELL, 960, CELL + 4), SOIL[mini(3, (y - 1) / 3)])
-		for x in range(0, 960, 24):
-			draw_circle(Vector2(x + (y * 37) % 24, OY + y * CELL + 10 + (x * 7 + y * 13) % 22), 2.0, Color(0, 0, 0, 0.18))
-	for c: Vector2i in open:
-		if c.y == 0:
-			continue
-		var p := _center(c)
-		draw_circle(p, CELL * 0.46, Color("140a06"))
-		for d in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
-			if open.has(c + d):
-				var half: Vector2 = Vector2(d) * CELL * 0.25
-				draw_rect(Rect2(p + half - Vector2(CELL * (0.25 if d.x else 0.46), CELL * (0.25 if d.y else 0.46)), Vector2(CELL * (0.5 if d.x else 0.92), CELL * (0.5 if d.y else 0.92))), Color("140a06"))
+	draw_set_transform(fx.offset)
+	draw_texture_rect(Sprites.tex(ART + "background_clouds.png"), Rect2(-10, -150, 980, 220), false)
+	for x in range(-1, 25):
+		for y in range(1, ROWS + 1):
+			_img("terrain_dirt_block_center", Vector2(OX + (x + 0.5) * CELL, OY + (y + 0.5) * CELL), CELL + 1, (x + y) % 2 == 0, SOIL[mini(3, (y - 1) / 3)])
+	# Cailloux décoratifs dans la terre.
+	for i in 26:
+		var c := Vector2i((i * 7 + 3) % COLS, 1 + (i * 5) % (ROWS - 1))
+		if not open.has(c) and not rock_at(c):
+			_img("rock", _center(c) + Vector2(i % 5 * 4 - 8, i % 3 * 5 - 4), 13 + i % 4 * 3, i % 2 == 0, Color(0.72, 0.6, 0.55))
+	for c in open:
+		if c.y > 0:
+			_cave(c, 4.0, Color(0.16, 0.07, 0.04, 0.9))
+	for c in open:
+		if c.y > 0:
+			_cave(c, 0.0, Color("1d1016"))
+			if c.y == 1:
+				draw_rect(Rect2(_center(c) - Vector2(CELL * 0.46, CELL * 0.52), Vector2(CELL * 0.92, CELL * 0.52)), Color("1d1016"))
 	if player.t < 1.0 and not open.has(player.cell):
-		draw_circle(pos_of(player), CELL * 0.46, Color("140a06"))
+		draw_circle(pos_of(player), CELL * 0.46, Color("1d1016"))
+	# Herbe : coupée là où un puits débouche.
+	var turf := Sprites.tex(ART + "terrain_grass_block_top.png")
+	for x in range(-1, 25):
+		if not open.has(Vector2i(x, 1)):
+			draw_texture_rect_region(turf, Rect2(OX + x * CELL, OY + CELL - 3, CELL + 1, CELL * 0.42), Rect2(0, 0, 64, 27))
+	for d in [[1, "bush"], [5, "grass"], [8, "mushroom_red"], [15, "grass"], [18, "bush"], [21, "mushroom_red"]]:
+		if not open.has(Vector2i(d[0], 1)):
+			_img(d[1], _center(Vector2i(d[0], 0)) + Vector2(0, 4), 38)
+	Kit.glow(self, pos_of(player), 130.0, Color(1.0, 0.85, 0.55, 0.28))
 	for r in rocks:
 		var p := Vector2(OX + (r.cell.x + 0.5) * CELL, OY + (r.y + 0.5) * CELL)
 		if r.state == "shake":
 			p.x += sin(r.t * 50.0) * 3.0
-		if r.state == "broken":
-			for i in 5:
-				draw_circle(p + Vector2(-14 + i * 7, 12 - (i % 2) * 6), 5, Color("9aa0a6"))
-			continue
-		draw_circle(p, CELL * 0.45, Color("6d747b"))
-		draw_circle(p + Vector2(-4, -5), CELL * 0.3, Color("aab2ba"))
+		if r.state != "broken":
+			_img("rock", p, CELL * 1.12, r.cell.x % 2 == 0)
 	for e in enemies:
 		_draw_enemy(e)
 	var pp := pos_of(player)
@@ -368,36 +390,32 @@ func _draw() -> void:
 		var tip := pp + Vector2(face) * CELL * (PUMP_REACH - 0.3)
 		if hose:
 			tip = pos_of(hose)
-		draw_line(pp, tip, Color("f0f0ff"), 3.0)
-		draw_circle(tip, 5, Color("f0f0ff"))
-	_draw_man(pp + Vector2(0, CELL * 0.44), CELL * 0.92, Color.WHITE)
-	var font := UiTheme.font()
-	for p in popups:
-		draw_string(font, p.pos + Vector2(-16, -14 - (1.0 - p.t) * 20.0), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe066"))
-	draw_string(font, Vector2(12, 26), "%s %d/%d" % ["Monstres" if SaveSystem.lang == "fr" else "Monsters", enemies.size(), total], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		draw_line(pp, tip, Color("20242e"), 7.0)
+		draw_line(pp, tip, Color("7fd8ff"), 3.0)
+		draw_circle(tip, 6, Color("20242e"))
+		draw_circle(tip, 4, Color.WHITE)
+	Kit.hero(self, man, pp + Vector2(0, CELL * 0.48), CELL * 1.0, Color.WHITE, Color("2e7bff"), 8.0, fx.offset)
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
+	_img("slime_fire_rest", Vector2(24, 20), 34)
+	UiTheme.text(self, Vector2(46, 28), "%d/%d" % [enemies.size(), total], 14)
 
 func _draw_enemy(e: Dictionary) -> void:
 	var p := pos_of(e)
+	var name := "slime_fire" if e.kind == "pooka" else "slime_spike"
 	if e.ghost:
-		for sx in [-7, 7]:
-			draw_circle(p + Vector2(sx, 0), 6, Color.WHITE)
-			draw_circle(p + Vector2(sx, 0) + Vector2(e.dir) * 2.0, 3, Color("cc2222"))
+		_img(name + "_rest", p, CELL, e.face > 0, Color(0.7, 0.8, 1.0, 0.45))
 		return
-	var r: float = CELL * (0.36 + 0.09 * e.air)
 	var warn: bool = e.get("warn", 0.0) > 0.0
-	if e.kind == "pooka":
-		draw_circle(p, r, Color("e8372c"))
-		for sx in [-0.4, 0.4]:
-			draw_circle(p + Vector2(sx * r, -r * 0.2), r * 0.38, Color("ffd23f"))
-			draw_circle(p + Vector2(sx * r + e.face * 2, -r * 0.2), r * 0.18, Color("201010"))
-	else:
-		var col := Color("ffb02e") if warn and fposmod(anim_t, 0.2) < 0.1 else Color("3fbf4a")
-		draw_circle(p, r, col)
-		draw_colored_polygon([p + Vector2(-e.face * r * 0.6, -r * 0.6), p + Vector2(-e.face * r * 1.4, 0), p + Vector2(-e.face * r * 0.6, r * 0.7)], col.darkened(0.25))
-		draw_rect(Rect2(p + Vector2(0 if e.face > 0 else -r * 1.2, 0), Vector2(r * 1.2, r * 0.45)), col)
-		draw_circle(p + Vector2(e.face * r * 0.35, -r * 0.35), r * 0.3, Color.WHITE)
-		draw_circle(p + Vector2(e.face * r * 0.45, -r * 0.35), r * 0.15, Color("201010"))
+	var size: float = CELL * (1.0 + 0.28 * e.air)
+	if e.air > 0.0:
+		size += sin(anim_t * 20.0) * 1.5
+	var img := name + ("_rest" if e.air > 0.0 else ("_walk_a" if fposmod(anim_t * 6.0, 2.0) < 1.0 else "_walk_b"))
+	var tint := Color(1.6, 0.9, 0.5) if warn and fposmod(anim_t, 0.2) < 0.1 else Color.WHITE
+	_img(img, p - Vector2(0, 2), size, e.face > 0, tint)
 	if e.fire > 0.0:
 		for c in fire_cells(e):
-			draw_circle(_center(c), CELL * 0.42, Color("ff7b00"))
-			draw_circle(_center(c), CELL * 0.24, Color("ffe066"))
+			var q := _center(c)
+			Kit.glow(self, q, CELL, Color(1.0, 0.5, 0.1, 0.7))
+			Sprites.draw_rotated(self, ART + "fireball.png", q, anim_t * 20.0 + c.x, CELL * 0.95 / 64.0)
+		draw_set_transform(fx.offset)
