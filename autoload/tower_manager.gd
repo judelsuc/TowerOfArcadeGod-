@@ -14,8 +14,17 @@ func new_run(seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed
 	var styles := GameInfo.repaired_ids()
+	# On épuise tous les jeux, mélangés, avant d'en revoir un.
+	var bag: Array = []
 	for i in RUN_LENGTH:
-		var style_id: int = styles[rng.randi_range(0, styles.size() - 1)]
+		if bag.is_empty():
+			bag = styles.duplicate()
+			for j in range(bag.size() - 1, 0, -1):
+				var k := rng.randi_range(0, j)
+				var tmp = bag[j]
+				bag[j] = bag[k]
+				bag[k] = tmp
+		var style_id: int = bag.pop_back()
 		var level_seed: int = rng.randi_range(0, SEEDS_PER_STYLE - 1)
 		picks.append({"style_id": style_id, "seed": level_seed, "floor": i + 1})
 	current_index = 0

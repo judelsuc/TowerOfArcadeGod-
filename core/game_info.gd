@@ -22,3 +22,13 @@ static func repaired(style_id: int) -> bool:
 
 static func repaired_ids() -> Array:
 	return range(StyleRegistry.FAMILIES.size()).filter(repaired)
+
+## Gardées en mémoire : une texture libérée avant l'affichage s'afficherait en blanc.
+static var _pictures := {}
+
+## Image du jeu (tools/vignettes.sh), ou null.
+static func picture(style_id: int) -> Texture2D:
+	var path := "res://assets/vignettes/%s.jpg" % StyleRegistry.family_of(style_id)
+	if not _pictures.has(path):
+		_pictures[path] = load(path) if ResourceLoader.exists(path) else null
+	return _pictures[path]

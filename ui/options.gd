@@ -12,6 +12,10 @@ func _ready() -> void:
 	back_label.text = I18n.t("back")
 	_refresh()
 
+func _draw() -> void:
+	Art.gradient(self, Rect2(0, 0, 960, 580), Color("231a4d"), Color("0c0a20"))
+	Art.panel(self, Rect2(230, 90, 500, 390), Color(0.05, 0.04, 0.16, 0.9), Color("8f98ff"), 14, 3, 16)
+
 func _refresh() -> void:
 	lang_label.text = "%s :  < %s >" % [I18n.t("language"), SaveSystem.lang.to_upper()]
 	music_label.text = "%s :  < %s >" % [I18n.t("music"), I18n.t("on") if SaveSystem.music_on else I18n.t("off")]

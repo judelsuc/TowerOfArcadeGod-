@@ -60,8 +60,12 @@ func run() -> void:
 	await shot("menu")
 	await tap("CHOISIR UN JEU")
 	check("écran de choix", TouchControls._screen_name() == "select")
-	# Snake : colonne 3, ligne 17.
-	var p := Vector2(14 + 3 * 237 + 60, 62 + 17 * 18.4)
+	# Snake est sur la dernière page : la flèche de gauche y mène.
+	touch(0, Vector2(22, 282), true)
+	await wait(3)
+	touch(0, Vector2(22, 282), false)
+	await wait()
+	var p: Vector2 = load("res://ui/select.gd").tile(StyleRegistry.FAMILIES.find("snake")).get_center()
 	touch(0, p, true)
 	await wait(3)
 	touch(0, p, false)

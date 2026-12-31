@@ -22,13 +22,16 @@ same pack, tinted gold.
 
 ## Sprites (`assets/sprites/`)
 
-| Fichier | Auteur | Source | Licence |
-|---------|--------|--------|---------|
-| `centipede/head_*.png`, `centipede/body_*.png` | FiveBrosStopMosYt ([LPC] Centipede) | https://opengameart.org/content/lpc-centipede | CC-BY-SA 3.0/4.0 |
-| `centipede/mushroom.png` | Guyome41 | https://opengameart.org/content/mushroom-champignon | CC0 |
+Every folder has a `SOURCE.md` naming its packs and pages.
 
-Les sprites du centipède sont découpés depuis la planche LPC (tête gauche/droite,
-segments de corps avec deux frames de pattes alternées pour l'animation de marche).
+| Files | Author | Source | License |
+|---|---|---|---|
+| almost all games | Kenney (www.kenney.nl) | about 30 packs, https://opengameart.org/users/kenney | CC0 |
+| `pacman/` | nicubunu | https://opengameart.org/content/ghosts | CC0 |
+| `bomber_*.png` | Bart | https://opengameart.org/content/bomber-planet-16x16-pixel-art-assets | CC0 |
+| `explosion.png` | OpenGameArt | https://opengameart.org/content/explosion-tilesets | CC0 |
+| SVG drawings, nebulas, planets | made for this project | | MIT, as the code |
 
-| `shmup/*.png` | Kenney (Space Shooter Redux) | https://opengameart.org/content/space-shooter-redux | CC0 |
-| `breakout/brick_*.png`, `breakout/ball.png` | imaginelabs (Breakout Tile Set Free) | https://opengameart.org/content/breakout-brick-breaker-tile-set-free | CC0 |
+`assets/vignettes/` holds screenshots of the games themselves (`tools/vignettes.sh`).
+
+Music and fonts: see `assets/CREDITS.md`.

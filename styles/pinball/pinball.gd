@@ -53,7 +53,7 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 1717
 	palette = data.params.get("palette", {})
 	bg.visible = false
-	target = 2500 + rng.randi_range(0, 3) * 500
+	target = 1800 + rng.randi_range(0, 3) * 400
 	_wall([Vector2(L, 420), Vector2(L, 100), Vector2(L + 30, 50), Vector2(L + 90, 22), Vector2(RIGHT - 80, 22), Vector2(RIGHT - 28, 46), Vector2(RIGHT, 100), Vector2(RIGHT, 540)], 0.45)
 	_wall([Vector2(LANE, 540), Vector2(LANE, 130)], 0.45)
 	# Couloirs qui ramènent la bille vers les flippers
@@ -117,7 +117,7 @@ func _physics_process(delta: float) -> void:
 			vel = Vector2(0, -lerpf(500, 1000, plunger))
 			in_lane = false
 			if not saved:
-				saver = 8.0
+				saver = 13.0
 			plunger = 0.0
 		for f in flippers:
 			_turn(f, delta)

@@ -1,0 +1,2 @@
+# Sources des images
+- terrain_dirt_block_center.png, terrain_grass_block_top.png, rock.png, bush.png, grass.png, mushroom_red.png, fireball.png, slime_fire_walk_a.png, slime_fire_walk_b.png, slime_fire_rest.png, slime_spike_walk_a.png, slime_spike_walk_b.png, slime_spike_rest.png, background_clouds.png : pack « new-platformer-pack » de Kenney (www.kenney.nl), CC0, https://opengameart.org/content/new-platformer-pack

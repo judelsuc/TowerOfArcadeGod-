@@ -49,7 +49,7 @@ func run() -> void:
 	await press(KEY_ESCAPE)
 	await expect("main")
 	await press(KEY_E)
-	await press(KEY_DOWN)
+	await press(KEY_RIGHT)
 	await expect("select")
 	await press(KEY_ENTER)
 	check("jeu choisi en entraînement", LevelLoader.practice == 1)

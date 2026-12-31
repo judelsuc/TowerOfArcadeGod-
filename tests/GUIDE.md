@@ -24,7 +24,7 @@ Un jeu = `styles/<dossier>/<dossier>.gd` (le nom de famille et le chemin sont da
 3. On voit ce qui se passe : personnage posé sur le sol, objectif visible, dangers visibles, rien de caché.
 4. Difficulté humaine : un joueur moyen gagne en quelques essais, en 20 s à 2 min.
 5. Tous les niveaux sont gagnables : la génération ne crée ni trou infranchissable ni objectif inaccessible.
-6. `tests/run.py <famille>` est OK. Le robot joue pour de vrai : il lit l'état mais n'écrit jamais dans le jeu,
+6. `tests/run.py <famille>` est OK, et le robot gagne aussi sur une dizaine d'autres graines (cinq graines ne prouvent rien). Le robot joue pour de vrai : il lit l'état mais n'écrit jamais dans le jeu,
    et utilise toutes les touches utiles annoncées.
 7. Les images de `tests/run.py --shots <famille>` ont été regardées.
 

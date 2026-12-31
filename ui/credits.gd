@@ -20,3 +20,6 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_accept"):
 		LevelLoader.show_menu()
+
+func _draw() -> void:
+	Art.gradient(self, Rect2(0, 0, 960, 580), Color("231a4d"), Color("0c0a20"))

@@ -1,322 +1,545 @@
 extends StyleBase
+## Session de skate au bord de la mer : on roule, on enchaîne les figures, on encaisse en retombant sur ses roues.
 
-var man := StickMan.new()
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
-
-var px := 80.0
-var py := 460.0
-var vx := 0.0
-var vy := 0.0
-var prev_py := 460.0
-var state := "ride"
-var board_rot := 0.0
-var tricks_used := 0
-var trick_text := ""
-var trick_timer := 0.0
-var grind_bal := 0.0
-var grind_score_acc := 0.0
-var round_time := 70.0
-var walk_t := 0.0
-var won := false
-
-var segments: Array = []
-var rails: Array = []
-var course_end := 3000.0
-var particles: Array = []
+const INFO := {
+	"title": "Skate",
+	"fr": "Flèches : pousser, freiner, s'équilibrer   Espace : ollie   X en l'air : figure",
+	"en": "Arrows: push, brake, balance   Space: ollie   X in the air: trick",
+	"goal_fr": "Atteins le score demandé : enchaîne figures et barres sans tomber.",
+	"goal_en": "Reach the target score: chain tricks and grinds without bailing.",
+}
 
 const PW := 960.0
 const PH := 540.0
-const GROUND_BASE := 470.0
-const G := 1500.0
-const ACCEL := 750.0
-const MAX_VX := 430.0
-const JUMP_V := 640.0
-const TRICK_NAMES := ["OLLIE!", "KICKFLIP!", "HEELFLIP!", "360 SPIN!", "GRAB!"]
+const ART := "res://assets/sprites/skate/"
+const G := 1350.0
+const OLLIE := 540.0
+const BASE := 440.0
+const ME := 300.0
+## nom, points, durée
+const TRICKS := {
+	"flip": ["KICKFLIP", 100, 0.40], "shove": ["360 SHOVE-IT", 140, 0.46], "heel": ["HEELFLIP", 120, 0.40], "back": ["BACKFLIP", 300, 0.62], "grab": ["GRAB", 90, 0.36],
+}
+
+var rng := RandomNumberGenerator.new()
+var finished := false
+var fx := Fx.new()
+var time := 0.0
+var time_left := 70.0
+var target := 3000
+var points := 0
+var px := 100.0
+var py := BASE
+var vx := 260.0
+var vy := 0.0
+var ang := 0.0
+var state := "ride"
+var fall := 0.0
+var inv := 0.0
+var trick := ""
+var trick_t := 0.0
+var grind := {}
+var bal := 0.0
+var bal_v := 0.0
+var grind_acc := 0.0
+var combo: Array = []
+var combo_pts := 0
+var push_t := 0.0
+var cam := Vector2.ZERO
+var pts := PackedVector2Array()
+var kinds: Array = []
+var rails: Array = []
+var obs: Array = []
+var stairs: Array = []
+var decor: Array = []
+var spot := 0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	rng.seed = data.seed + 9091
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("skate_time", 70.0)
-	var n_features: int = data.params.get("skate_features", 8)
-	_generate_course(n_features)
-	px = 80.0
-	py = ground_y(px)
-	man.pos = Vector2(px, py - 46)
-	man.facing = 1
+	time_left = float(data.params.get("skate_time", 70.0))
+	var n := int(data.params.get("skate_features", 8))
+	target = int(round(time_left * (36.0 + n * 1.5) / 100.0)) * 100
+	pts.append(Vector2(-900, BASE))
+	_go(1500.0, 0.0, "flat")
+	var y := BASE
+	var last := -1
+	while pts[-1].x < time_left * 440.0 + 2500.0:
+		_go(rng.randf_range(250, 380), 0.0, "flat")
+		var k := rng.randi_range(0, 7)
+		if k == last:
+			k = (k + 3) % 8
+		last = k
+		y = pts[-1].y
+		if k == 4 and y > BASE + 60.0:
+			k = 7
+		var x := pts[-1].x
+		match k:
+			0: # tremplin
+				_go(140, -66, "wood")
+				_go(2, 66, "wood")
+				_go(330, 0, "flat")
+			1: # table avec barre
+				_go(130, -56, "wood")
+				rails.append({"a": Vector2(pts[-1].x + 40, y - 56 - 34), "b": Vector2(pts[-1].x + 230, y - 56 - 34), "k": "rail"})
+				_go(270, 0, "wood")
+				_go(150, 56, "wood")
+			2: # barre au sol
+				rails.append({"a": Vector2(x + 60, y - 44), "b": Vector2(x + 340, y - 44), "k": "rail"})
+				_go(400, 0, "flat")
+			3: # cuvette
+				for i in 12:
+					var h := (1.0 - cos((i + 1) / 12.0 * TAU)) * 38.0 - (1.0 - cos(i / 12.0 * TAU)) * 38.0
+					_go(36, h, "bowl")
+			4: # escalier et sa rampe
+				stairs.append({"x": x, "y": y})
+				rails.append({"a": Vector2(x - 24, y - 44), "b": Vector2(x + 184, y + 72 - 44), "k": "hand"})
+				_go(160, 72, "stairs")
+				_go(200, 0, "flat")
+			5: # bancs
+				rails.append({"a": Vector2(x + 50, y - 46), "b": Vector2(x + 220, y - 46), "k": "bench"})
+				if rng.randf() < 0.6:
+					rails.append({"a": Vector2(x + 430, y - 46), "b": Vector2(x + 600, y - 46), "k": "bench"})
+				_go(640, 0, "flat")
+			6: # muret
+				rails.append({"a": Vector2(x + 40, y - 42), "b": Vector2(x + 270, y - 42), "k": "ledge"})
+				_go(320, 0, "flat")
+			7:
+				if y > BASE:
+					_go(230, BASE - y, "flat")
+				else:
+					_go(150, 0, "flat")
+		if rng.randf() < 0.3 + n * 0.035:
+			_go(230, 0, "flat")
+			obs.append({"k": ["cone", "bin", "barrier"][rng.randi_range(0, 2)], "x": pts[-1].x, "y": pts[-1].y, "hit": 0.0})
+			_go(170, 0, "flat")
+	var bx := -900.0
+	while bx < pts[-1].x * 0.5:
+		decor.append({"k": ["shop_a", "shop_b", "shop_c", "shop_d"][rng.randi_range(0, 3)], "x": bx})
+		bx += rng.randf_range(215, 330)
 
-func _generate_course(n: int) -> void:
-	segments.clear()
-	rails.clear()
-	var x := 0.0
-	var y := GROUND_BASE
-	segments.append({"x0": 0.0, "x1": 320.0, "y0": y, "y1": y, "kind": "flat"})
-	x = 320.0
-	for i in n:
-		var roll := rng.randf()
-		if roll < 0.3:
-			var w := 130.0 + rng.randf() * 110.0
-			var h := 70.0 + rng.randf() * 90.0
-			var up := rng.randf() < 0.5
-			var y2 = clamp(y + (h if up else -h), 300.0, GROUND_BASE)
-			segments.append({"x0": x, "x1": x + w, "y0": y, "y1": y2, "kind": "ramp"})
-			x += w
-			y = y2
-		elif roll < 0.45:
-			var gw := 70.0 + rng.randf() * 90.0
-			segments.append({"x0": x, "x1": x + gw, "y0": y, "y1": y, "kind": "gap"})
-			x += gw
-		elif roll < 0.65:
-			var hw := 150.0 + rng.randf() * 100.0
-			var depth := 60.0 + rng.randf() * 50.0
-			var yb = clamp(y + depth, 320.0, GROUND_BASE)
-			var qw := 90.0 + rng.randf() * 60.0
-			segments.append({"x0": x, "x1": x + qw, "y0": y, "y1": yb, "kind": "ramp"})
-			segments.append({"x0": x + qw, "x1": x + qw + (hw - 2 * qw), "y0": yb, "y1": yb, "kind": "flat"})
-			segments.append({"x0": x + qw + (hw - 2 * qw), "x1": x + hw, "y0": yb, "y1": y, "kind": "ramp"})
-			x += hw
-		elif roll < 0.82:
-			var rw := 100.0 + rng.randf() * 110.0
-			segments.append({"x0": x, "x1": x + rw, "y0": y, "y1": y, "kind": "flat"})
-			rails.append({"x0": x + 12.0, "x1": x + rw - 12.0, "y": y - 46.0})
-			x += rw
+func _go(w: float, h: float, kind: String) -> void:
+	pts.append(pts[-1] + Vector2(w, h))
+	kinds.append(kind)
+
+func _seg(x: float) -> int:
+	var lo := 0
+	var hi := pts.size() - 2
+	while lo < hi:
+		var m := (lo + hi + 1) / 2
+		if pts[m].x <= x:
+			lo = m
 		else:
-			var fw := 90.0 + rng.randf() * 130.0
-			segments.append({"x0": x, "x1": x + fw, "y0": y, "y1": y, "kind": "flat"})
-			x += fw
-	segments.append({"x0": x, "x1": x + 360.0, "y0": y, "y1": y, "kind": "flat"})
-	course_end = x + 300.0
+			hi = m - 1
+	return lo
 
-func ground_y(x: float) -> float:
-	for s in segments:
-		if x >= s.x0 and x < s.x1:
-			if s.kind == "gap":
-				return -1.0
-			var t = (x - s.x0) / max(1.0, s.x1 - s.x0)
-			return lerp(s.y0, s.y1, t)
-	return GROUND_BASE
+func gy(x: float) -> float:
+	var i := _seg(x)
+	return lerpf(pts[i].y, pts[i + 1].y, clampf((x - pts[i].x) / (pts[i + 1].x - pts[i].x), 0.0, 1.0))
 
-func slope_at(x: float) -> float:
-	for s in segments:
-		if x >= s.x0 and x < s.x1 and s.kind != "gap":
-			return (s.y1 - s.y0) / max(1.0, s.x1 - s.x0)
-	return 0.0
+func slope(x: float) -> float:
+	var i := _seg(x)
+	var d := pts[i + 1] - pts[i]
+	return 0.0 if d.x < 10.0 else d.y / d.x
+
+func rail_y(r: Dictionary, x: float) -> float:
+	return lerpf(r.a.y, r.b.y, (x - r.a.x) / (r.b.x - r.a.x))
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		man.update(delta)
-		_update_particles(delta)
-		queue_redraw()
-		return
-	round_time -= delta
-	trick_timer = max(0.0, trick_timer - delta)
-	if round_time <= 0.0:
-		_end(false)
-		return
-	prev_py = py
+	time += delta
+	fx.update(delta)
+	queue_redraw()
+	for o in obs:
+		if o.hit > 0.0:
+			o.hit += delta
+	if not finished:
+		time_left -= delta
+	inv = maxf(0.0, inv - delta)
+	push_t = maxf(0.0, push_t - delta)
 	match state:
 		"ride":
-			_handle_ride(delta)
+			_ride(delta)
 		"air":
-			_handle_air(delta)
+			_air(delta)
 		"grind":
-			_handle_grind(delta)
-	if px >= course_end:
-		_end(true)
+			_grind(delta)
+		"fall":
+			fall -= delta
+			vx = move_toward(vx, 0.0, 420.0 * delta)
+			px += vx * delta
+			vy += G * delta
+			py = minf(py + vy * delta, gy(px))
+			if fall <= 0.0 and not finished:
+				state = "ride"
+				inv = 1.6
+				vx = 160.0
+				ang = 0.0
+	var want := Vector2(px - ME + clampf(vx - 260.0, -60.0, 160.0) * 0.4, lerpf(gy(px), py, 0.35) - 420.0)
+	cam = cam.lerp(want, 1.0 - exp(-7.0 * delta)) if time > 0.1 else want
+	if finished:
 		return
-	if py > PH + 90.0:
-		_end(false)
-		return
-	man.pos = Vector2(px, py - 46)
-	man.facing = 1 if vx >= 0 else -1
-	if state == "ride":
-		walk_t += delta * (6.0 + abs(vx) * 0.02)
-		man.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
-	elif state == "grind":
-		man.set_pose(StickMan.IDLE)
-	else:
-		man.set_pose(StickMan.KICK)
-	man.update(delta)
-	if state == "air" and tricks_used > 0:
-		board_rot += 7.0 * delta
-	else:
-		board_rot = lerp_angle(board_rot, 0.0, 1.0 - exp(-6.0 * delta))
-	_update_particles(delta)
-	queue_redraw()
-
-func _handle_ride(delta: float) -> void:
-	var gy := ground_y(px)
-	if gy < 0.0:
-		state = "air"
-		vy = -min(560.0, 130.0 + abs(vx) * 1.05)
-		tricks_used = 0
-		py = prev_py
-		return
-	py = gy
-	var slope := slope_at(px)
-	vx += slope * 950.0 * delta
-	if Input.is_action_pressed("ui_right"):
-		vx += ACCEL * delta
-	elif Input.is_action_pressed("ui_left"):
-		vx -= ACCEL * delta
-	else:
-		vx -= vx * 0.5 * delta
-	vx = clamp(vx, -MAX_VX, MAX_VX)
-	px += vx * delta
-	if Input.is_action_just_pressed("jump") and state == "ride":
-		state = "air"
-		vy = -JUMP_V
-		tricks_used = 0
-		GameManager.add_score(10)
-		trick_text = "OLLIE!"
-		trick_timer = 0.7
-
-func _handle_air(delta: float) -> void:
-	vy += G * delta
-	px += vx * delta
-	py += vy * delta
-	if Input.is_action_just_pressed("ui_accept") and tricks_used < 4:
-		tricks_used += 1
-		var tname: String = TRICK_NAMES[tricks_used % TRICK_NAMES.size()]
-		trick_text = tname
-		trick_timer = 0.7
-		GameManager.add_score(40 * tricks_used)
-		if tricks_used % 2 == 0:
-			board_rot += PI
-		_spawn_trick_particles()
-	for r in rails:
-		if vy > 0.0 and prev_py <= r.y and py >= r.y and px >= r.x0 and px <= r.x1 and abs(vx) > 110.0:
-			state = "grind"
-			py = r.y
-			vy = 0.0
-			grind_bal = 0.0
-			trick_text = "GRIND!"
-			trick_timer = 0.7
-			GameManager.add_score(30)
-			return
-	var gy := ground_y(px)
-	if gy >= 0.0 and py >= gy:
-		state = "ride"
-		py = gy
-		vy = 0.0
-		tricks_used = 0
-		man.tilt = 0.0
-
-func _handle_grind(delta: float) -> void:
-	px += vx * delta
-	vx -= vx * 0.12 * delta
-	grind_bal += delta * (0.55 + abs(vx) / 260.0)
-	if Input.is_action_pressed("ui_left"):
-		grind_bal -= 2.4 * delta
-	elif Input.is_action_pressed("ui_right"):
-		grind_bal += 2.4 * delta
-	grind_score_acc += 30.0 * delta
-	if int(grind_score_acc) >= 10:
-		GameManager.add_score(10)
-		grind_score_acc -= 10.0
-	var on_rail := false
-	for r in rails:
-		if px >= r.x0 - 4.0 and px <= r.x1 + 4.0:
-			py = r.y
-			on_rail = true
-			break
-	if not on_rail:
-		state = "air"
-		vy = 60.0
-		grind_bal = 0.0
-		return
-	if abs(grind_bal) > 1.0:
-		state = "air"
-		vy = 120.0
-		vx += grind_bal * 160.0
-		grind_bal = 0.0
-		trick_text = "BAIL!"
-		trick_timer = 0.7
-
-func _spawn_trick_particles() -> void:
-	for i in 6:
-		particles.append({"pos": Vector2(px, py - 10), "vel": Vector2(rng.randf_range(-120, 120), rng.randf_range(-200, -40)), "life": rng.randf_range(0.3, 0.6)})
-
-func _update_particles(delta: float) -> void:
-	for p in particles:
-		p.vel.y += G * 0.6 * delta
-		p.pos += p.vel * delta
-		p.life -= delta
-	particles = particles.filter(func(p): return p.life > 0.0)
-
-func _end(victory: bool) -> void:
-	finished = true
-	won = victory
-	if victory:
-		GameManager.add_score(500 + int(round_time) * 10)
+	if points >= target:
+		finished = true
+		GameManager.add_score(500 + int(time_left) * 10)
+		for i in 7:
+			fx.burst(Vector2(120 + i * 120, 140), Color.from_hsv(i / 7.0, 0.7, 1.0), 14)
 		level_won.emit()
-	else:
+	elif time_left <= 0.0:
+		time_left = 0.0
+		finished = true
 		level_lost.emit()
 
-func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var ramp_col := Color(ghosts_arr[2]) if ghosts_arr.size() > 2 else Color("8899ff")
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	var cam = clamp(px - 300.0, 0.0, course_end - PW + 400.0)
-	for s in segments:
-		var x0 = s.x0 - cam
-		var x1 = s.x1 - cam
-		if x1 < -50 or x0 > PW + 50:
-			continue
-		if s.kind == "gap":
-			draw_rect(Rect2(x0, s.y0, x1 - x0, PH - s.y0), Color(0.02, 0.02, 0.04))
-			draw_line(Vector2(x0, s.y0), Vector2(x1, s.y0), Color("ff3355"), 3.0)
+func _ride(delta: float) -> void:
+	var dir := 0.0 if finished else Input.get_axis("ui_left", "ui_right")
+	var want := 270.0 + (130.0 * dir if dir > 0.0 else 130.0 * dir)
+	if finished:
+		want = 0.0
+	if dir > 0.0 and push_t <= 0.0 and vx < 390.0:
+		push_t = 0.55
+	vx = move_toward(vx, want, 240.0 * delta)
+	var s0 := slope(px)
+	vx = clampf(vx + s0 * 330.0 * delta, 60.0, 470.0)
+	var py0 := py
+	px += vx * delta
+	var g := gy(px)
+	var up := s0 * vx
+	ang = lerp_angle(ang, atan(slope(px)), 1.0 - exp(-16.0 * delta))
+	if g > py0 + up * delta + 7.0:
+		state = "air"
+		vy = minf(up * 1.35, -40.0)
+		if s0 < -0.3:
+			vy = minf(vy, -330.0)
+			fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.6), 4)
+		py = py0
+		return
+	py = g
+	if not finished and Input.is_action_just_pressed("ui_accept"):
+		_jump(minf(up, 0.0))
+		return
+	if inv <= 0.0:
+		for o in obs:
+			if o.hit == 0.0 and absf(o.x - px) < (44.0 if o.k == "barrier" else 24.0):
+				o.hit = 0.01
+				_bail()
+				return
+
+func _jump(carry := 0.0) -> void:
+	state = "air"
+	vy = -OLLIE + carry * 0.6
+	fx.puff(_scr(Vector2(px - 20, py)), Color(1, 1, 1, 0.7), 4)
+
+func _air(delta: float) -> void:
+	var y0 := py
+	var x0 := px
+	vy += G * (0.82 if vy < 0.0 and Input.is_action_pressed("ui_accept") else 1.0) * delta
+	px += vx * delta
+	py += vy * delta
+	ang = lerp_angle(ang, 0.0, 1.0 - exp(-5.0 * delta))
+	if trick != "":
+		trick_t += delta
+		if trick_t >= TRICKS[trick][2]:
+			_add(TRICKS[trick][0], TRICKS[trick][1])
+			trick = ""
+	elif not finished and Input.is_action_just_pressed("btn_b"):
+		trick_t = 0.0
+		if Input.is_action_pressed("ui_up"):
+			trick = "back"
+		elif Input.is_action_pressed("ui_down"):
+			trick = "grab"
+		elif Input.is_action_pressed("ui_left"):
+			trick = "shove"
+		elif Input.is_action_pressed("ui_right"):
+			trick = "heel"
 		else:
-			var col := ramp_col if s.kind == "ramp" else Color(0.22, 0.24, 0.3)
-			draw_colored_polygon(PackedVector2Array([Vector2(x0, s.y0), Vector2(x1, s.y1), Vector2(x1, PH), Vector2(x0, PH)]), col)
-			draw_line(Vector2(x0, s.y0), Vector2(x1, s.y1), wall_col, 4.0)
+			trick = "flip"
+	if vy > 0.0:
+		for r in rails:
+			if px >= r.a.x - 6.0 and px <= r.b.x - 10.0 and y0 <= rail_y(r, x0) + 5.0 and py >= rail_y(r, px) - 3.0:
+				if trick != "" and trick_t < TRICKS[trick][2] * 0.62:
+					_bail()
+					return
+				if trick != "":
+					_add(TRICKS[trick][0], TRICKS[trick][1])
+					trick = ""
+				state = "grind"
+				grind = r
+				bal = 0.0
+				bal_v = 0.35 if rng.randf() < 0.5 else -0.35
+				grind_acc = 0.0
+				vx = maxf(vx, 250.0)
+				_add("GRIND" if r.k in ["rail", "hand"] else "SLIDE", 60)
+				return
+	for o in obs:
+		if o.hit == 0.0 and inv <= 0.0 and absf(o.x - px) < (38.0 if o.k == "barrier" else 18.0) and py > o.y - 34.0:
+			o.hit = 0.01
+			_bail()
+			return
+	var g := gy(px)
+	if py >= g and vy > slope(px) * vx - 60.0:
+		py = g
+		if trick != "" and trick_t < TRICKS[trick][2] * 0.72:
+			_bail()
+			return
+		if trick != "":
+			_add(TRICKS[trick][0], TRICKS[trick][1])
+			trick = ""
+		_land()
+
+func _land() -> void:
+	state = "ride"
+	fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.7), 5)
+	if combo_pts > 0:
+		var total := combo_pts * combo.size()
+		points += total
+		GameManager.add_score(total)
+		fx.popup(_scr(Vector2(px, py - 130)), "+%d" % total, Color("ffe066") if combo.size() < 3 else Color("ff5a8a"), 22 if combo.size() < 3 else 28)
+		if combo.size() >= 3:
+			fx.ring(_scr(Vector2(px, py - 40)), Color("ffe066"), 70.0)
+	combo.clear()
+	combo_pts = 0
+
+func _add(n: String, p: int) -> void:
+	combo.append(n)
+	combo_pts += p
+	fx.popup(_scr(Vector2(px + 20, py - 110)), n, Color.WHITE, 14)
+
+func _grind(delta: float) -> void:
+	px += vx * delta
+	py = rail_y(grind, px)
+	ang = lerp_angle(ang, (grind.b - grind.a).angle(), 1.0 - exp(-20.0 * delta))
+	grind_acc += 260.0 * delta
+	combo_pts += int(grind_acc)
+	grind_acc -= int(grind_acc)
+	bal_v += (bal * 5.0 + sin(time * 2.7) * 0.6) * delta
+	bal_v += Input.get_axis("ui_left", "ui_right") * 6.5 * delta
+	bal_v = clampf(bal_v, -1.6, 1.6)
+	bal += bal_v * delta
+	if int(time * 60.0) % 2 == 0:
+		fx.burst(_scr(Vector2(px - 24, py)), Color("ffd52e"), 2, 150.0, 3.0)
+	if absf(bal) > 1.0:
+		_bail()
+	elif not finished and Input.is_action_just_pressed("ui_accept"):
+		_jump()
+	elif px > grind.b.x:
+		state = "air"
+		vy = -150.0
+
+func _bail() -> void:
+	state = "fall"
+	fall = 1.15
+	trick = ""
+	vy = minf(vy, -120.0) if vy < 0.0 else -160.0
+	vx = minf(vx, 230.0)
+	fx.shake(8.0)
+	fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.8), 8)
+	var lost := combo_pts > 0
+	combo.clear()
+	combo_pts = 0
+	fx.popup(_scr(Vector2(px, py - 110)), ("COMBO PERDU" if lost else "AÏE !") if SaveSystem.lang == "fr" else ("COMBO LOST" if lost else "OUCH!"), Color("ff5a4e"), 18)
+
+# ---------------------------------------------------------------- dessin
+
+func _scr(w: Vector2) -> Vector2:
+	return w - cam
+
+func _tex(n: String) -> Texture2D:
+	return Sprites.tex(ART + n + ".svg")
+
+## Image posée au sol, centrée en x, de hauteur h.
+func _stand(n: String, at: Vector2, h: float, rot := 0.0) -> void:
+	var t := _tex(n)
+	var w := h * t.get_width() / t.get_height()
+	draw_set_transform(at + fx.offset, rot)
+	draw_texture_rect(t, Rect2(-w / 2, -h, w, h), false)
+	draw_set_transform(fx.offset)
+
+func _draw() -> void:
+	draw_set_transform(fx.offset)
+	draw_polygon(PackedVector2Array([Vector2(-20, -20), Vector2(PW + 20, -20), Vector2(PW + 20, 330), Vector2(-20, 330)]), PackedColorArray([Color("35b6d6"), Color("35b6d6"), Color("d9f6ee"), Color("d9f6ee")]))
+	draw_circle(Vector2(770, 110), 62, Color(1, 1, 0.85, 0.25))
+	draw_circle(Vector2(770, 110), 44, Color("fff6c9"))
+	for i in 5:
+		var cx := fposmod(i * 260.0 - cam.x * 0.03 - time * 5.0, 1240.0) - 140.0
+		var cy := 70.0 + (i * 53) % 90
+		for q in [[0, 0, 26], [28, -10, 32], [58, 0, 24], [30, 8, 26]]:
+			draw_circle(Vector2(cx + q[0], cy + q[1]), q[2], Color(1, 1, 1, 0.85))
+	var oy := -cam.y
+	var cs := fposmod(cam.x * 0.06, 1024.0)
+	draw_texture_rect(_tex("city"), Rect2(-cs, 150 + oy * 0.2, 2048, 182), true)
+	draw_rect(Rect2(-20, 318 + oy * 0.2, PW + 40, 160), Color("2fa3c4"))
+	for i in 14:
+		draw_rect(Rect2(fposmod(i * 83.0 - cam.x * 0.08, PW + 80.0) - 40.0, 328 + (i * 37) % 40 + oy * 0.2, 34, 3), Color(1, 1, 1, 0.5))
+	for i in 3:
+		var bx := fposmod(i * 400.0 - cam.x * 0.1 + time * 20.0, PW + 200.0) - 100.0
+		draw_texture_rect(_tex("gull"), Rect2(bx, 120 + i * 34 + sin(time * 2.0 + i) * 8.0, 34, 18), false)
+	for d in decor:
+		var x: float = d.x - cam.x * 0.45
+		if x > -300.0 and x < PW + 60.0:
+			var t := _tex(d.k)
+			draw_texture_rect(t, Rect2(x, 412 + oy * 0.5 - t.get_height() / 1.2, t.get_width() / 1.2, t.get_height() / 1.2), false)
+	for i in 5:
+		var k := int(floorf((cam.x * 0.7) / 260.0)) + i
+		_stand("palm_a" if k % 2 == 0 else "palm_b", Vector2(k * 260.0 - cam.x * 0.7 + (k * 97) % 90, 440 + oy * 0.7), 270 if k % 2 == 0 else 220)
+	_draw_wall()
+	_draw_ground()
 	for r in rails:
-		var rx0 = r.x0 - cam
-		var rx1 = r.x1 - cam
-		if rx1 < -50 or rx0 > PW + 50:
-			continue
-		draw_line(Vector2(rx0, r.y), Vector2(rx1, r.y), Color("dddddd"), 5.0)
-		for rx in range(int(rx0) + 10, int(rx1), 40):
-			draw_line(Vector2(rx, r.y), Vector2(rx, r.y + 46), Color("999999"), 3.0)
-	var fx = course_end - cam
-	if fx < PW + 60:
-		draw_rect(Rect2(fx, ground_y(course_end) - 120, 8, 120), pellet_col)
-		for i in 6:
-			for j in 3:
-				draw_rect(Rect2(fx + 8 + j * 12, ground_y(course_end) - 120 + i * 20, 12, 20), Color.BLACK if (i + j) % 2 == 0 else Color.WHITE)
-	for p in particles:
-		draw_circle(Vector2(p.pos.x - cam, p.pos.y), 3, Color(pellet_col.r, pellet_col.g, pellet_col.b, clamp(p.life * 2, 0, 1)))
-	var gy := ground_y(px)
-	if gy < 0.0:
-		gy = PH - 10.0
-	draw_circle(Vector2(px - cam, gy + 6), 16, Color(0, 0, 0, 0.35))
-	var bx = px - cam
-	var by := py - 4.0
-	var board_pts := PackedVector2Array()
-	for i in 8:
-		var a := board_rot + i * TAU / 8.0
-		board_pts.append(Vector2(bx + cos(a) * 26, by + sin(a) * 5))
-	draw_colored_polygon(board_pts, player_col)
-	draw_circle(Vector2(bx, by) + Vector2(-14, 6).rotated(board_rot), 5, Color(0.1, 0.1, 0.1))
-	draw_circle(Vector2(bx, by) + Vector2(14, 6).rotated(board_rot), 5, Color(0.1, 0.1, 0.1))
-	var saved_pos := man.pos
-	man.pos = Vector2(px - cam, py - 46)
-	man.draw_on(self, player_col)
-	man.pos = saved_pos
-	if trick_timer > 0.0:
-		draw_string(ThemeDB.fallback_font, Vector2(bx - 50, by - 110), trick_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("66ffcc"))
-	draw_rect(Rect2(20, 20, 240, 14), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(20, 20, 240 * clamp(px / course_end, 0, 1), 14), player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 52), "Vitesse / Speed: %d" % int(abs(vx)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 140, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, PH - 16), "←/→ rouler · Haut/X: ollie · Entrée: figure · rail: équilibre" if SaveSystem.lang == "fr" else "←/→ ride · Haut/X: ollie · Enter: trick · rail: balance", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
+		if r.b.x > cam.x - 60.0 and r.a.x < cam.x + PW + 60.0:
+			_draw_rail(r)
+	for o in obs:
+		var at := _scr(Vector2(o.x, o.y))
+		if at.x > -80.0 and at.x < PW + 80.0:
+			var h: float = {"cone": 46.0, "bin": 58.0, "barrier": 50.0}[o.k]
+			if o.hit > 0.0:
+				at += Vector2(o.hit * 240.0, -sin(minf(o.hit * 3.0, PI)) * 90.0)
+			_stand(o.k, at + Vector2(0, 4), h, minf(o.hit * 5.0, 1.57))
+	_draw_me()
+	draw_set_transform(Vector2.ZERO)
+	fx.draw(self, Vector2.ZERO)
+	_draw_hud()
+
+func _draw_wall() -> void:
+	var w := 640.0
+	var x := -fposmod(cam.x * 0.85, w)
+	draw_texture_rect(_tex("wall"), Rect2(x, 306 - cam.y * 0.85, w * 3, 148), true)
+	draw_rect(Rect2(-20, 451 - cam.y * 0.85, PW + 40, 300), Color("b9c4c9"))
+
+func _draw_ground() -> void:
+	var i0 := _seg(cam.x - 40.0)
+	var line := PackedVector2Array()
+	for i in range(i0, pts.size() - 1):
+		var a := pts[i] - cam
+		var b := pts[i + 1] - cam
+		if a.x > PW + 40.0:
+			break
+		if b.x - a.x > 3.0:
+			var top := Color("dfe4e2")
+			var low := Color("8f9ba6")
+			if kinds[i] == "wood":
+				top = Color("f0b56a")
+				low = Color("a8703a")
+			elif kinds[i] == "bowl":
+				top = Color("bfe6ea")
+				low = Color("5f9fb0")
+			draw_polygon(PackedVector2Array([a, b, Vector2(b.x, PH + 40), Vector2(a.x, PH + 40)]), PackedColorArray([top, top, low, low]))
+		if line.is_empty():
+			line.append(a)
+		line.append(b)
+	# joints des dalles
+	var sx := floorf(cam.x / 120.0) * 120.0
+	while sx < cam.x + PW + 120.0:
+		if kinds[_seg(sx)] != "stairs":
+			var y := gy(sx) - cam.y
+			draw_line(Vector2(sx - cam.x, y + 6), Vector2(sx - cam.x - 26, PH + 30), Color(0, 0, 0, 0.13), 2.5)
+			var h := int(sx / 120.0) * 7919
+			draw_line(Vector2(sx - cam.x + 30 + h % 40, y + 34 + h % 23), Vector2(sx - cam.x + 58 + h % 40, y + 34 + h % 23), Color(1, 1, 1, 0.35), 3.0)
+		sx += 120.0
+	for s in stairs:
+		var at := _scr(Vector2(s.x, s.y))
+		if at.x > -200.0 and at.x < PW + 40.0:
+			for j in 6:
+				var q := at + Vector2(j * 160.0 / 6.0, j * 12.0)
+				draw_rect(Rect2(q, Vector2(160.0 / 6.0 + 1, 100)), Color("f2efe6").darkened(j * 0.03))
+				draw_rect(Rect2(q, Vector2(160.0 / 6.0 + 1, 4)), Color.WHITE)
+				draw_line(q + Vector2(160.0 / 6.0, 0), q + Vector2(160.0 / 6.0, 12), Color("8a8f9c"), 3.0)
+	draw_polyline(line, Color("1a1626"), 4.0, true)
+
+func _draw_rail(r: Dictionary) -> void:
+	var a := _scr(r.a)
+	var b := _scr(r.b)
+	match r.k:
+		"bench":
+			draw_texture_rect(_tex("bench"), Rect2(a.x - 4, a.y - 5, b.x - a.x + 8, 56), false)
+		"ledge":
+			draw_texture_rect(_tex("ledge"), Rect2(a.x - 4, a.y - 4, b.x - a.x + 8, 50), false)
+		_:
+			for k in 3:
+				var q := a.lerp(b, 0.08 + k * 0.42)
+				var g := gy(q.x + cam.x) - cam.y + 3.0
+				draw_line(q, Vector2(q.x, g), Color("1a1626"), 11.0)
+				draw_line(q, Vector2(q.x, g), Color("ffd52e"), 5.0)
+			draw_line(a - Vector2(4, 0), b + Vector2(4, 0), Color("1a1626"), 14.0)
+			draw_line(a, b, Color("ff5a8a"), 8.0)
+			draw_line(a + Vector2(0, -2), b + Vector2(0, -2), Color("ffc2d6"), 2.5)
+
+func _draw_me() -> void:
+	var at := _scr(Vector2(px, py))
+	var g := gy(px) - cam.y
+	draw_set_transform(Vector2(at.x, g + 2) + fx.offset, atan(slope(px)), Vector2(1, 0.25))
+	draw_circle(Vector2.ZERO, clampf(38.0 - (g - at.y) * 0.1, 14.0, 38.0), Color(0, 0, 0, 0.28))
+	draw_set_transform(fx.offset)
+	if inv > 0.0 and int(time * 14.0) % 2 == 0:
+		return
+	if state == "fall":
+		var k := clampf((1.15 - fall) * 2.2, 0.0, 1.0)
+		draw_set_transform(at + Vector2(60.0 * k + 20, -8 - 60.0 * sin(k * PI)) + fx.offset, k * 5.0)
+		draw_texture_rect(_tex("board"), Rect2(-34, -9, 68, 18), false)
+		draw_set_transform(at + Vector2(0, 16.0 * k) + fx.offset, 0.5 * k)
+		draw_texture_rect(_tex("fall"), Rect2(-66, -110, 114, 123), false)
+		for i in 3:
+			var a := time * 7.0 + i * TAU / 3.0
+			draw_texture_rect(_tex("star"), Rect2(Vector2(20 + cos(a) * 28.0 - 8, -92 + sin(a) * 9.0), Vector2(16, 16)), false)
+		draw_set_transform(fx.offset)
+		return
+	var pose := "ride"
+	var board_r := 0.0
+	var sq := Vector2.ONE
+	var under := false
+	var lift := 0.0
+	var body_r := ang
+	if state == "ride":
+		if push_t > 0.28:
+			pose = "push"
+		elif vx > 380.0:
+			pose = "crouch"
+	elif state == "grind":
+		pose = "crouch"
+		body_r += bal * 0.6
+	else:
+		pose = "air" if vy < 120.0 else "crouch"
+		if trick != "":
+			var k: float = clampf(trick_t / TRICKS[trick][2], 0.0, 1.0)
+			pose = "air"
+			match trick:
+				"flip", "heel":
+					var c := cos(k * TAU * (1.0 if trick == "flip" else -1.0))
+					sq.y = maxf(0.25, absf(c)) if c > 0.0 else 1.0
+					under = c < 0.0
+					lift = 14.0 * sin(k * PI)
+				"shove":
+					sq.x = cos(k * TAU)
+					lift = 8.0 * sin(k * PI)
+				"back":
+					body_r = -k * TAU
+				"grab":
+					pose = "grab"
+	draw_set_transform(at + Vector2(0, -44) + fx.offset, body_r)
+	var bt := _tex("board_under" if under else "board")
+	draw_set_transform(at + Vector2(0, -44) + Vector2(0, 34 + lift).rotated(body_r) + fx.offset, body_r + board_r, sq)
+	draw_texture_rect(bt, Rect2(-38, -9 if not under else -13, 76, 20 if not under else 27), false)
+	draw_set_transform(at + Vector2(0, -44) + fx.offset, body_r)
+	draw_texture_rect(_tex(pose), Rect2(-57, -85 - lift * 0.5, 114, 123), false)
+	draw_set_transform(fx.offset)
 	if state == "grind":
-		var bcol := Color("66ff66") if abs(grind_bal) < 0.5 else Color("ffee66") if abs(grind_bal) < 0.85 else Color("ff5555")
-		draw_rect(Rect2(PW / 2 - 100, PH - 60, 200, 10), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(PW / 2 - 100 * grind_bal - 4, PH - 66, 8, 22), bcol)
+		var c := at + Vector2(0, -150)
+		draw_arc(c + Vector2(0, 46), 60, PI * 1.2, PI * 1.8, 24, Color("1a1626"), 13.0, true)
+		draw_arc(c + Vector2(0, 46), 60, PI * 1.2, PI * 1.8, 24, Color("ff5a4e"), 7.0, true)
+		draw_arc(c + Vector2(0, 46), 60, PI * 1.33, PI * 1.67, 24, Color("5fe08a"), 7.0, true)
+		var a := PI * 1.5 + bal * PI * 0.3
+		draw_circle(c + Vector2(0, 46) + Vector2.from_angle(a) * 60.0, 9, Color("1a1626"))
+		draw_circle(c + Vector2(0, 46) + Vector2.from_angle(a) * 60.0, 6, Color.WHITE)
+
+func _draw_hud() -> void:
+	var fr := SaveSystem.lang == "fr"
+	draw_rect(Rect2(0, 0, PW, 44), Color(0.1, 0.08, 0.15, 0.7))
+	draw_texture_rect(_tex("star"), Rect2(12, 7, 30, 30), false)
+	UiTheme.text(self, Vector2(50, 32), "%d / %d" % [points, target], 18, Color("ffe066"))
+	UiTheme.bar(self, Rect2(330, 16, 330, 14), clampf(points / float(target), 0.0, 1.0), Color("ff5a8a"))
+	UiTheme.text(self, Vector2(PW - 14, 32), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5a4e"), 1)
+	if combo_pts > 0:
+		var s := " + ".join(combo.slice(-3))
+		draw_rect(Rect2(0, 488, PW, 40), Color(0.1, 0.08, 0.15, 0.6))
+		UiTheme.text(self, Vector2(PW / 2, 516), "%s   %d x %d" % [s, combo_pts, combo.size()], 18, Color.WHITE, 0)
+	elif time < 5.0:
+		UiTheme.text(self, Vector2(PW / 2, 110), "ESPACE PUIS X EN L'AIR !" if fr else "SPACE THEN X IN THE AIR!", 20, Color.WHITE, 0)

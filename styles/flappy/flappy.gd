@@ -10,7 +10,8 @@ const INFO := {
 
 const PW := 960.0
 const PH := 540.0
-const FLOOR := 500.0
+const FLOOR := 492.0
+const ART := "res://assets/sprites/flappy/"
 const X := 240.0
 const RX := 20.0
 const RY := 11.0
@@ -23,8 +24,7 @@ const GAP_H := 158.0
 
 var rng := RandomNumberGenerator.new()
 var finished := false
-var man := StickMan.new()
-var man_col := Color("ffee00")
+var fx := Fx.new()
 var y := 240.0
 var vy := 0.0
 var pipes: Array = []
@@ -37,6 +37,7 @@ var scroll := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.seed = data.seed + 6363
 	target = data.params.get("fl_target", 10)
 	var gy := 230.0
@@ -48,6 +49,7 @@ func _flap() -> void:
 	started = true
 	vy = -FLAP
 	flap_t = 0.18
+	fx.puff(Vector2(X - 18, y + 14), Color(1, 1, 1, 0.6), 3)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if finished:
@@ -57,6 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	time += delta
+	fx.update(delta)
 	flap_t = maxf(0.0, flap_t - delta)
 	queue_redraw()
 	if not started:
@@ -79,13 +82,18 @@ func _physics_process(delta: float) -> void:
 			p.ok = true
 			score += 1
 			GameManager.add_score(20)
+			fx.popup(Vector2(X + 10, y - 40), "+1", Color("ffe66b"), 18)
 	if y >= FLOOR - RY or _hits_pipe():
 		finished = true
 		vy = -250.0
+		fx.burst(Vector2(X + 14, y), Color("fff2a8"), 18)
+		fx.shake(9.0)
 		level_lost.emit()
 	elif score >= target:
 		finished = true
 		GameManager.add_score(150)
+		for i in 5:
+			fx.burst(Vector2(X - 80 + i * 60, y - 30), Color.from_hsv(i * 0.2, 0.7, 1.0), 12)
 		level_won.emit()
 
 func _hits_pipe() -> bool:
@@ -94,52 +102,61 @@ func _hits_pipe() -> bool:
 			return true
 	return false
 
-func _pipe(r: Rect2, lip_y: float) -> void:
-	draw_rect(r, Color("4caf3a"))
-	draw_rect(Rect2(r.position.x + 8, r.position.y, 10, r.size.y), Color("8be070"))
-	draw_rect(Rect2(r.end.x - 12, r.position.y, 12, r.size.y), Color("2f7a26"))
-	draw_rect(r, Color("1c4a18"), false, 2.0)
-	var lip := Rect2(r.position.x - 6, lip_y, r.size.x + 12, 24)
-	draw_rect(lip, Color("5cc447"))
-	draw_rect(lip, Color("1c4a18"), false, 2.0)
+func _layer(img: String, top: float, h: float, factor: float, col: Color) -> void:
+	var t := Sprites.tex(ART + img)
+	var w := h * t.get_width() / t.get_height()
+	var ox := -fposmod(scroll * factor, w)
+	while ox < PW:
+		draw_texture_rect(t, Rect2(ox, top, w + 1.0, h), false, col)
+		ox += w
+
+func _item(img: String, x: float, bottom: float, h: float, mod := Color.WHITE) -> void:
+	var t := Sprites.tex(ART + img)
+	var w := h * t.get_width() / t.get_height()
+	draw_texture_rect(t, Rect2(x - w / 2, bottom - h, w, h), false, mod)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, PW, PH), Color("6ec5e9"))
+	for i in 24:
+		draw_rect(Rect2(0, i * 21.0, PW, 22), Color("4db4f0").lerp(Color("e2f8ff"), i / 23.0))
+	draw_circle(Vector2(800, 90), 70, Color(1, 1, 0.8, 0.2))
+	draw_circle(Vector2(800, 90), 46, Color("fff3b0"))
+	_layer("cloudlayerb2.png", 210, 260, 0.06, Color(1, 1, 1, 0.6))
+	for i in 4:
+		_item(["cloud1.png", "cloud3.png", "cloud5.png", "cloud1.png"][i], fposmod(i * 330.0 - scroll * 0.12, 1320.0) - 180.0, 130.0 + (i % 3) * 45.0, 70.0 + (i % 2) * 20.0)
+	_layer("cloudlayer1.png", 270, 230, 0.1, Color.WHITE)
+	_layer("hillslarge.png", 330, 190, 0.18, Color("8fd3a8"))
+	for i in 7:
+		_item(["house1.png", "tree.png", "treelong.png", "housealt1.png", "tree.png", "treelong.png", "tree.png"][i], fposmod(i * 190.0 - scroll * 0.3, 1330.0) - 150.0, 462.0, [86.0, 80.0, 104.0, 78.0, 96.0, 84.0, 70.0][i], Color(0.86, 0.96, 0.98))
+	_layer("hills.png", 420, 120, 0.3, Color("5cb85c"))
 	for i in 9:
-		var cx := fposmod(i * 150.0 - scroll * 0.25, PW + 200.0) - 100.0
-		draw_circle(Vector2(cx, 470 - (i % 3) * 14), 58, Color("a8e2f2"))
-	for i in 14:
-		var tx := fposmod(i * 85.0 - scroll * 0.5, PW + 120.0) - 60.0
-		draw_circle(Vector2(tx, 508), 34 + (i % 3) * 7, Color("7fcf73"))
+		_item("bush1.png", fposmod(i * 131.0 - scroll * 0.55, 1180.0) - 100.0, FLOOR + 4, 26.0 + (i % 3) * 9.0)
+	draw_set_transform(fx.offset)
 	for p in pipes:
 		if p.x > PW + 20 or p.x < -100:
 			continue
 		var top: float = p.y - GAP_H / 2
 		var bot: float = p.y + GAP_H / 2
-		_pipe(Rect2(p.x, -4, PIPE_W, top + 4), top - 24)
-		_pipe(Rect2(p.x, bot, PIPE_W, FLOOR - bot), bot)
-	draw_rect(Rect2(0, FLOOR, PW, PH - FLOOR), Color("ded895"))
-	draw_rect(Rect2(0, FLOOR, PW, 10), Color("73bf2e"))
-	for i in 34:
-		draw_rect(Rect2(fposmod(i * 30.0 - scroll, 1020.0) - 30.0, FLOOR, 15, 10), Color("9ce659"))
+		var body := Sprites.tex(ART + "pipe.svg")
+		draw_texture_rect(body, Rect2(p.x, -10, PIPE_W, top + 10), false)
+		draw_texture_rect(body, Rect2(p.x, bot, PIPE_W, FLOOR - bot), false)
+		var lip := Sprites.tex(ART + "lip.svg")
+		draw_texture_rect(lip, Rect2(p.x - 8, top - 30, PIPE_W + 16, 30), false)
+		draw_texture_rect(lip, Rect2(p.x - 8, bot, PIPE_W + 16, 30), false)
+	var g := Sprites.tex(ART + "ground.svg")
+	for i in 14:
+		draw_texture_rect(g, Rect2(i * 80.0 - fposmod(scroll, 80.0), FLOOR, 81, 54), false)
 	_draw_flyer()
-	var font := UiTheme.font()
-	var s := "%d/%d" % [score, target]
-	draw_string_outline(font, Vector2(0, 56), s, HORIZONTAL_ALIGNMENT_CENTER, PW, 28, 8, Color.BLACK)
-	draw_string(font, Vector2(0, 56), s, HORIZONTAL_ALIGNMENT_CENTER, PW, 28, Color.WHITE)
+	fx.draw(self)
+	var pop := 34 if score > 0 and flap_t > 0.0 else 32
+	UiTheme.text(self, Vector2(PW / 2, 62), "%d/%d" % [score, target], pop, Color.WHITE, 0)
 
 func _draw_flyer() -> void:
 	var rot := clampf(vy / 620.0, -0.45, 1.2)
-	var wing := -1.0 if flap_t > 0.0 else sin(time * 9.0) * 0.5
-	draw_set_transform(Vector2(X, y), rot)
-	draw_colored_polygon(PackedVector2Array([Vector2(12, -2), Vector2(-12, -2), Vector2(-18, 34 * wing)]), Color.WHITE)
-	draw_polyline(PackedVector2Array([Vector2(12, -2), Vector2(-18, 34 * wing), Vector2(-12, -2)]), Color("333333"), 1.5)
-	# bonhomme couché, bras en avant
-	man.pos = Vector2.ZERO
-	man.angles = [0.0, 0.0, 0.0, 0.7, -0.5, -0.7, 0.5, 2.9, 0.1, -2.9, -0.1]
-	draw_set_transform(Vector2(X, y) + Vector2(-1, 0).rotated(rot), rot + PI / 2, Vector2(0.52, 0.52))
-	man.draw_on(self, Color("222222"), 11.0)
-	man.draw_on(self, man_col, 5.0)
-	draw_circle(Vector2(0, -40), 12.0, Color("222222"))
-	draw_circle(Vector2(0, -40), 10.0, man_col)
+	var at := Vector2(X, y) + fx.offset
+	draw_set_transform(at, rot)
+	draw_texture_rect(Sprites.tex(ART + "hero.svg"), Rect2(-32, -13, 64, 28), false)
+	# aile accrochée au dos
+	var down := flap_t > 0.0
+	draw_set_transform(at + Vector2(6, -3 if not down else 3).rotated(rot), rot - 0.35 if down else rot + 0.35 + sin(time * 9.0) * 0.2, Vector2(1.0, -1.0 if down else 1.0))
+	draw_texture_rect(Sprites.tex(ART + "wing.svg"), Rect2(-40, -26, 43, 29), false)
 	draw_set_transform(Vector2.ZERO)
