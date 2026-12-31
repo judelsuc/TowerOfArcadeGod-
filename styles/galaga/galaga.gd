@@ -46,12 +46,23 @@ var bullets: Array = []
 var shots: Array = []
 var foes: Array = []
 var fx: Array = []
+var pop := Fx.new()  ## textes, ondes et secousse
+var glow := Node2D.new()
+var scroll := 0.0
+const DIR := "res://assets/sprites/galaga/"
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 7070
 	palette = data.params.get("palette", {})
 	hits = data.params.get("player_hits", 3)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	glow.show_behind_parent = false
+	glow.draw.connect(_draw_glow)
+	add_child(glow)
 	max_waves = mini(data.params.get("gg_waves", 3), 3)
 	_spawn_wave()
 
@@ -92,7 +103,10 @@ func _slot(e: Dictionary) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	_update_fx(delta)
+	pop.update(delta)
+	scroll += delta
 	queue_redraw()
+	glow.queue_redraw()
 	if finished:
 		return
 	t += delta
@@ -188,10 +202,14 @@ func _update_shots(delta: float) -> void:
 				e.hp -= 1
 				if e.hp <= 0:
 					_boom(e.p)
-					GameManager.add_score(6 if e.kind == "boss" else 3)
+					var pts: int = 6 if e.kind == "boss" else 3
+					GameManager.add_score(pts)
+					pop.popup(e.p, "+%d" % pts, Color("ffe04a"), 10)
 					if e.carry:
 						dual = true
 						GameManager.add_score(30)
+						pop.popup(Vector2(x, SHIP_Y - 40), "DOUBLE !" if SaveSystem.lang == "fr" else "DUAL!", Color("66ddff"), 20)
+						pop.ring(Vector2(x, SHIP_Y), Color("66ddff"), 90)
 				break
 	bullets = bullets.filter(func(b): return b.y > -20)
 	foes = foes.filter(func(e): return e.hp > 0)
@@ -207,6 +225,7 @@ func _hurt() -> void:
 		return
 	invuln = 2.0
 	_boom(Vector2(x, SHIP_Y))
+	pop.shake(12.0)
 	if dual:
 		dual = false
 		return
@@ -216,8 +235,11 @@ func _hurt() -> void:
 		level_lost.emit()
 
 func _boom(p: Vector2) -> void:
-	for i in 12:
-		fx.append({"p": p, "v": Vector2.from_angle(i * TAU / 12) * rng.randf_range(40, 200), "t": 0.45})
+	pop.ring(p, Color("fff2c0"), 34)
+	pop.shake(2.5)
+	for i in 22:
+		var life := rng.randf_range(0.25, 0.6)
+		fx.append({"p": p, "v": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30, 230), "t": life, "d": life})
 
 func _update_fx(delta: float) -> void:
 	for f in fx:
@@ -225,46 +247,91 @@ func _update_fx(delta: float) -> void:
 		f.t -= delta
 	fx = fx.filter(func(f): return f.t > 0.0)
 
-func _sprite(p: Vector2, art: String, cols: String, s := PX) -> void:
+## Dessin en gros pixels, avec contour sombre ; flap replie les ailes (colonnes extérieures descendues).
+func _sprite(p: Vector2, art: String, cols: String, s := PX, flap := 0) -> void:
+	p = (p / s).round() * s
 	var rows: Array = ART[art]
-	for r in rows.size():
-		var line: String = rows[r]
-		for c in 6:
-			if line[c] == ".":
-				continue
-			var col := Color(COLS[cols][int(line[c]) - 1])
-			var y := p.y + (r - 4.5) * s
-			draw_rect(Rect2(p.x + (c - 6) * s, y, s, s), col)
-			draw_rect(Rect2(p.x + (5 - c) * s, y, s, s), col)
+	for pass_ in 2:
+		for r in rows.size():
+			var line: String = rows[r]
+			for c in 6:
+				if line[c] == ".":
+					continue
+				var y := p.y + (r - 4.5 + (flap if c < 2 else 0)) * s
+				var a := Rect2(p.x + (c - 6) * s, y, s, s)
+				var b := Rect2(p.x + (5 - c) * s, y, s, s)
+				if pass_ == 0:
+					draw_rect(a.grow(s * 0.67), Color("0a0618"))
+					draw_rect(b.grow(s * 0.67), Color("0a0618"))
+				else:
+					var col := Color(COLS[cols][int(line[c]) - 1])
+					# Lumière venant du haut.
+					col = col.lightened(0.25) if r < 2 else (col.darkened(0.22) if r > 6 else col)
+					draw_rect(a, col)
+					draw_rect(b, col.darkened(0.08))
+
+func _tex(name: String, p: Vector2, k: float) -> void:
+	var tex := Sprites.tex(DIR + name + ".png")
+	draw_texture_rect(tex, Rect2((p / k).round() * k, tex.get_size() * k), false)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, PW, PH), Color("05050f"))
-	for i in 60:
-		var c := Color.from_hsv(fmod(i * 0.37, 1.0), 0.5, 1.0, 0.35 + 0.3 * sin(t * 3.0 + i))
-		draw_rect(Rect2(fposmod(i * 137.0, PW), fposmod(i * 211.0 + t * (30 + i % 3 * 25), PH), 2, 2), c)
+	# Trois plans qui défilent : nébuleuse (en miroir pour le raccord), planètes, étoiles.
+	var y0 := fposmod(scroll * 9.0, PH * 2)
+	var neb := Sprites.tex(DIR + "nebula.png")
+	for k in 3:
+		var y := roundf((y0 - PH * 2 + k * PH) / 3.0) * 3.0
+		draw_set_transform(Vector2(0, y + (PH if k % 2 else 0.0)), 0, Vector2(1, -1 if k % 2 else 1))
+		draw_texture_rect(neb, Rect2(0, 0, PW, PH), false, Color(0.68, 0.66, 0.78))
+	draw_set_transform(pop.offset)
+	_tex("planet", Vector2(640, fposmod(scroll * 14.0 + 260.0, 1100.0) - 300.0), 3.0)
+	_tex("moon", Vector2(150, fposmod(scroll * 20.0 + 420.0, 900.0) - 150.0), 3.0)
+	for i in 80:
+		var c := Color.from_hsv(fmod(i * 0.37, 1.0), 0.35, 1.0, 0.45 + 0.4 * sin(t * 3.0 + i))
+		var s := 3.0 if i % 4 else 6.0
+		var q := Vector2(fposmod(i * 137.0, PW), fposmod(i * 211.0 + scroll * (40 + i % 3 * 45), PH))
+		if s > 3.0:
+			draw_rect(Rect2(q - Vector2(3, 0), Vector2(9, 3)), c)
+			draw_rect(Rect2(q - Vector2(0, 3), Vector2(3, 9)), c)
+		else:
+			draw_rect(Rect2(q, Vector2(3, 3)), c)
+	var flap := 1 if fmod(scroll, 0.5) < 0.25 else 0
 	for e in foes:
-		if e.state == "dive" and e.beam > 0.0 and e.p.y >= 290.0:
-			for k in 9:
-				var y: float = e.p.y + 20 + k * 22
-				var w := 14.0 + k * 6.0
-				draw_rect(Rect2(e.p.x - w, y, w * 2, 12), Color(0.4, 0.7, 1.0, 0.25 + 0.35 * absf(sin(t * 9.0 - k))))
 		if e.carry:
 			_sprite(e.p + Vector2(0, -34), "ship", "captive")
-		_sprite(e.p, e.kind, "boss_hit" if e.kind == "boss" and e.hp == 1 else e.kind)
-	for b in bullets:
-		draw_rect(Rect2(b.x - 2, b.y - 9, 4, 16), Color("66ddff"))
-	for s in shots:
-		draw_rect(Rect2(s.p.x - 3, s.p.y - 7, 6, 14), Color("ff5555"))
-		draw_rect(Rect2(s.p.x - 1, s.p.y - 5, 3, 9), Color.WHITE)
+		_sprite(e.p, e.kind, "boss_hit" if e.kind == "boss" and e.hp == 1 else e.kind, PX, flap)
 	if hits > 0 and (invuln <= 0.0 or fmod(invuln, 0.2) < 0.12):
 		for off in ([-20.0, 20.0] if dual else [0.0]):
+			var h := 9.0 if fmod(scroll, 0.1) < 0.05 else 15.0
+			draw_rect(Rect2(x + off - 6, SHIP_Y + 14, 12, h * 0.6), Color("ff8a2e"))
+			draw_rect(Rect2(x + off - 3, SHIP_Y + 14, 6, h), Color("fff0a0"))
 			_sprite(Vector2(x + off, SHIP_Y), "ship", "ship")
 	for f in fx:
-		draw_circle(f.p, 8.0 * f.t + 1.0, Color(1.0, 0.5 + f.t, 0.2, f.t * 2.0))
+		var k: float = f.t / f.d
+		var s := 9.0 if k > 0.6 else (6.0 if k > 0.3 else 3.0)
+		var col := Color("fff6c8") if k > 0.75 else (Color("ffb52e") if k > 0.45 else (Color("e8452e") if k > 0.2 else Color("6a3a5a")))
+		draw_rect(Rect2((f.p / 3.0).round() * 3.0 - Vector2(s, s) / 2, Vector2(s, s)), col)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(0, 0, PW, 42), Color(0.02, 0.01, 0.06, 0.6))
 	for i in hits:
-		_sprite(Vector2(22 + i * 30, 20), "ship", "ship", 2.0)
-	var font := UiTheme.font()
+		_sprite(Vector2(24 + i * 34, 21), "ship", "ship", 2.0)
 	var label := "VAGUE %d/%d" if SaveSystem.lang == "fr" else "WAVE %d/%d"
-	draw_string(font, Vector2(PW - 210, 26), label % [wave, max_waves], HORIZONTAL_ALIGNMENT_RIGHT, 195, 12, Color.WHITE)
+	UiTheme.text(self, Vector2(PW - 16, 28), label % [wave, max_waves], 14, Color.WHITE, 1)
+	UiTheme.text(self, Vector2(480, 28), ("ENNEMIS %d" if SaveSystem.lang == "fr" else "ENEMIES %d") % foes.size(), 14, Color("ff9ad0"), 0)
 	if wave_t < 1.6:
-		draw_string(font, Vector2(0, 400), label % [wave, max_waves], HORIZONTAL_ALIGNMENT_CENTER, PW, 20, Color("66ddff"))
+		UiTheme.text(self, Vector2(480, 380), label % [wave, max_waves], 30, Color(0.4, 0.87, 1.0, minf(1.0, (1.6 - wave_t) * 2.0)), 0)
+	pop.draw(self)
+
+func _draw_glow() -> void:
+	for e in foes:
+		if e.state == "dive" and e.beam > 0.0 and e.p.y >= 290.0:
+			for k in 11:
+				var w := 15.0 + k * 6.0
+				var a := 0.18 + 0.4 * absf(sin(t * 9.0 - k * 0.8))
+				glow.draw_rect(Rect2(e.p.x - w, e.p.y + 21 + k * 18, w * 2, 15), Color(0.3, 0.65, 1.0, a))
+				glow.draw_rect(Rect2(e.p.x - w * 0.5, e.p.y + 21 + k * 18, w, 15), Color(0.6, 0.5, 1.0, a * 0.7))
+	for b in bullets:
+		glow.draw_rect(Rect2(b.x - 6, b.y - 15, 12, 30), Color(0.1, 0.4, 0.9, 0.45))
+		glow.draw_rect(Rect2(b.x - 3, b.y - 12, 6, 21), Color("8ff0ff"))
+	for s in shots:
+		glow.draw_rect(Rect2(s.p.x - 7.5, s.p.y - 10.5, 15, 21), Color(0.9, 0.2, 0.2, 0.5))
+		glow.draw_rect(Rect2(s.p.x - 3, s.p.y - 7.5, 6, 15), Color("ffd0b0"))
