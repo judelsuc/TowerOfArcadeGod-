@@ -2,6 +2,9 @@ extends StyleBase
 ## Kick Off : cinq contre cinq vu de haut. On dirige le joueur le plus proche du ballon, qui roule devant lui.
 
 const Figure := preload("res://styles/fighting/fighter.gd")
+const Deco := preload("res://styles/fighting/deco.gd")
+const Snd := preload("res://styles/fighting/snd.gd")
+const ART := "res://assets/sprites/kickoff/%s.png"
 const INFO := {
 	"title": "Kick Off",
 	"fr": "Flèches : courir et viser  Espace : tirer  Maj : passe",
@@ -40,6 +43,11 @@ var banner := ""
 var last_goal := 0
 var ai_think := 0.0
 var ai_aim := 0.0
+var fx := Fx.new()
+var clock := 0.0
+var cheer := 0.0
+var spin := 0.0
+var trail: Array = []
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -76,6 +84,13 @@ func _kickoff(team: int) -> void:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	clock += delta
+	cheer = maxf(0.0, cheer - delta)
+	fx.update(delta)
+	spin += (ball_v.length() if owner_i < 0 else 130.0) * delta * 0.06
+	trail.append(ball)
+	if trail.size() > 9:
+		trail.pop_front()
 	if finished:
 		return
 	if pause_t > 0.0:
@@ -178,6 +193,8 @@ func _mate(m: Dictionary) -> int:
 func _kick(k: int, v: Vector2) -> void:
 	owner_i = -1
 	ball_v = v
+	fx.puff(ball, Color(0.85, 1, 0.8, 0.5), 4)
+	Snd.play(self, "hit", 1.5 if v.length() > PASS + 80.0 else 2.0)
 	men[k].cd = 0.35
 	men[k].fig.current_anim = ""
 	men[k].fig.play("kick", false)
@@ -255,6 +272,8 @@ func _ball(delta: float) -> void:
 				m.cd = 0.5
 				continue
 			men[owner_i].cd = 0.7
+			fx.puff(ball, Color(0.75, 0.6, 0.4, 0.6), 6)
+			Snd.play(self, "swish", 0.7)
 		owner_i = k
 		m.cd = 0.0
 		ai_think = rng.randf_range(0.5, 0.9)
@@ -283,6 +302,11 @@ func _edges() -> void:
 func _goal(team: int) -> void:
 	goals[team] += 1
 	last_goal = team
+	cheer = 2.5
+	fx.shake(12.0)
+	Snd.play(self, "coin" if team == 0 else "hurt")
+	for i in 5:
+		fx.burst(ball + Vector2(0, (i - 2) * 26), Color.from_hsv(i * 0.2, 0.7, 1.0), 12, 300.0, 5.0)
 	var fr := SaveSystem.lang == "fr"
 	if team == 0:
 		GameManager.add_score(80)
@@ -303,54 +327,120 @@ func _end(win: bool) -> void:
 		level_lost.emit()
 
 func _draw() -> void:
-	var line := Color(1, 1, 1, 0.75)
-	draw_rect(Rect2(0, 0, PW, PH), Color("1c4a1c"))
-	for i in 10:
-		draw_rect(Rect2(FIELD.position.x + i * 86, FIELD.position.y, 86, FIELD.size.y), Color("2f7d32") if i % 2 == 0 else Color("358a38"))
+	draw_set_transform(fx.offset)
+	_draw_pitch()
+	for g in 2:
+		_draw_goal(g)
+	for i in trail.size():
+		if ball_v.length() > 200.0 and owner_i < 0:
+			draw_circle(trail[i], 2.0 + i * 0.55, Color(1, 1, 1, 0.05 * i))
+	var me: Dictionary = men[sel]
+	draw_colored_polygon(Deco.oval(me.pos, Vector2(27, 27)), Color(1, 0.9, 0.3, 0.28))
+	draw_arc(me.pos, 27, clock * 3.0, clock * 3.0 + TAU * 0.82, 30, Color("ffe66b"), 4.0, true)
+	if owner_i == sel and me.pos.x > 480.0:
+		var d := _aim(me, Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down")).normalized())
+		for i in 5:
+			draw_circle(ball + d * (26 + i * 17), 4.5 - i * 0.6, Color(1, 0.95, 0.5, 0.75 - i * 0.1))
+	for m in men:
+		draw_colored_polygon(Deco.oval(m.pos + Vector2(4, 6), Vector2(19, 17)), Color(0, 0.12, 0, 0.3))
+	for m in men:
+		_draw_man(m)
+	var b := Sprites.tex(ART % "ball")
+	draw_circle(ball + Vector2(3, 5), BALL_R + 1, Color(0, 0.12, 0, 0.35))
+	draw_circle(ball, BALL_R + 3.5, Deco.INK)
+	draw_set_transform(ball + fx.offset, spin)
+	draw_texture_rect(b, Rect2(-BALL_R - 2, -BALL_R - 2, BALL_R * 2 + 4, BALL_R * 2 + 4), false)
+	draw_set_transform(Vector2.ZERO)
+	fx.draw(self)
+	_draw_hud()
+
+## Joueur vu de dessus : jambes et bras qui balancent, puis le corps.
+func _draw_man(m: Dictionary) -> void:
+	var team: String = (["blue", "red"] if m.i > 0 else ["green", "white"])[m.team]
+	var dark: bool = m.i == 4
+	var running: bool = m.fig.current_anim == "walk"
+	var kick: bool = m.fig.current_anim == "kick"
+	var sw := sin(clock * 15.0 + m.i * 1.7) if running else 0.0
+	var leg := team + ("_14" if dark else "_13")
+	var arm := team + ("_12" if dark else "_11")
+	_limb_at(leg, m, Vector2(-7 + sw * 9.0 + (12.0 if kick else 0.0), 7))
+	_limb_at(leg, m, Vector2(-7 - sw * 9.0, -7))
+	_limb_at(arm, m, Vector2(-4, 13), 0.9 - sw * 0.5)
+	_limb_at(arm, m, Vector2(-4, -13), -0.9 - sw * 0.5)
+	var t := Sprites.tex(ART % (team + "_" + str(4 if dark else [5, 1, 3, 2][m.i % 4])))
+	draw_set_transform(m.pos + fx.offset, m.face.angle(), Vector2(1.15, 1.15))
+	draw_texture(t, -t.get_size() / 2.0)
+	draw_set_transform(fx.offset)
+
+func _limb_at(n: String, m: Dictionary, at: Vector2, rot := 0.0) -> void:
+	var a: float = m.face.angle()
+	var t := Sprites.tex(ART % n)
+	draw_set_transform(m.pos + at.rotated(a) + fx.offset, a + rot, Vector2(1.15, 1.15))
+	draw_texture(t, Vector2(0, -t.get_height() / 2.0))
+
+func _draw_pitch() -> void:
+	draw_rect(Rect2(-20, -20, 1000, 580), Color("2a2f4a"))
+	# tribunes vues de dessus
+	for row in 5:
+		var y: float = [58.0, 526.0, 538.0, 46.0, 34.0][row]
+		for i in 65:
+			var h := (i * 7 + row * 5) % 11
+			var hop := absf(sin(clock * 11.0 + h)) * (4.0 if cheer > 0.0 else 0.6)
+			var p := Vector2(i * 15.0 + row * 5, y - hop)
+			draw_circle(p, 7.5, Color("3f8fe0") if (i / 9 + row) % 2 == 0 else Color("e0484a"))
+			draw_circle(p, 4.0, [Color("e8b890"), Color("7a4a30"), Color("3a2a24"), Color("d8a05a")][h % 4])
+	for y in [66.0, 510.0]:
+		Deco.box(self, Rect2(30, y - 4, 900, 10), Color("f4f0ff"), 2, Deco.INK, 2)
+		for i in 15:
+			draw_rect(Rect2(34 + i * 60, y - 1, 52, 4), Color.from_hsv(fmod(i * 0.17, 1.0), 0.7, 0.95))
+	var grass := FIELD.grow_individual(40, 0, 40, 0)
+	draw_rect(grass, Color("2fc068"))
+	for i in 12:
+		if i % 2 == 0:
+			draw_rect(Rect2(grass.position.x + i * 78.4, grass.position.y, 78.4, grass.size.y), Color("36d077"))
+	for i in 60:
+		var p := grass.position + Vector2(posmod(i * 173, 936), posmod(i * 97, 436))
+		draw_line(p, p + Vector2(3, -4), Color(0, 0.35, 0.12, 0.3), 1.5)
+	var line := Color(1, 1, 1, 0.9)
 	draw_rect(FIELD, line, false, 3.0)
 	draw_line(Vector2(PW / 2, FIELD.position.y), Vector2(PW / 2, FIELD.end.y), line, 3.0)
-	draw_circle(Vector2(PW / 2, MID_Y), 60, line, false, 3.0)
-	draw_rect(Rect2(FIELD.position.x, MID_Y - 130, 110, 260), line, false, 3.0)
-	draw_rect(Rect2(FIELD.end.x - 110, MID_Y - 130, 110, 260), line, false, 3.0)
-	var mine := Color(palette.get("player", "ffee00"))
-	var foe := Color("ff4455")
-	_draw_goal(Rect2(FIELD.position.x - 34, MID_Y - GOAL_H, 34, GOAL_H * 2), mine)
-	_draw_goal(Rect2(FIELD.end.x, MID_Y - GOAL_H, 34, GOAL_H * 2), foe)
-	var me: Dictionary = men[sel]
-	draw_circle(me.pos, 20, Color(1, 1, 1, 0.35))
-	draw_circle(me.pos, 20, Color.WHITE, false, 3.0)
-	var order := range(men.size())
-	order.sort_custom(func(a, b): return men[a].pos.y < men[b].pos.y)
-	var ball_done := false
-	for k in order:
-		if not ball_done and men[k].pos.y > ball.y:
-			_draw_ball()
-			ball_done = true
-		var m: Dictionary = men[k]
-		var col := mine if m.team == 0 else foe
-		m.fig.paint(self, col.darkened(0.35) if m.i == 0 else col)
-	if not ball_done:
-		_draw_ball()
-	draw_colored_polygon(PackedVector2Array([me.pos + Vector2(-9, -80), me.pos + Vector2(9, -80), me.pos + Vector2(0, -68)]), Color.WHITE)
-	var font := UiTheme.font()
+	draw_arc(Vector2(PW / 2, MID_Y), 70, 0, TAU, 50, line, 3.0, true)
+	draw_circle(Vector2(PW / 2, MID_Y), 5, line)
+	for s in [-1.0, 1.0]:
+		var x := FIELD.position.x if s < 0 else FIELD.end.x
+		draw_rect(Rect2(x if s < 0 else x - 120, MID_Y - 140, 120, 280), line, false, 3.0)
+		draw_rect(Rect2(x if s < 0 else x - 48, MID_Y - 96, 48, 192), line, false, 3.0)
+		draw_circle(Vector2(x - s * 84, MID_Y), 4, line)
+		draw_arc(Vector2(x - s * 84, MID_Y), 62, (PI if s > 0 else 0.0) - 0.95, (PI if s > 0 else 0.0) + 0.95, 20, line, 3.0, true)
+		for y in [FIELD.position.y, FIELD.end.y]:
+			draw_arc(Vector2(x, y), 14, 0, TAU, 16, Color(1, 1, 1, 0.0), 1.0)
+			draw_line(Vector2(x, y), Vector2(x + 4, y - 16), Color("e8eef6"), 3.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(x + 4, y - 17), Vector2(x + 18, y - 13 + sin(clock * 6.0) * 2.0), Vector2(x + 3, y - 8)]), Color("ffd23b"))
+
+func _draw_goal(g: int) -> void:
+	var r := Rect2(FIELD.position.x - 36, MID_Y - GOAL_H, 36, GOAL_H * 2) if g == 0 else Rect2(FIELD.end.x, MID_Y - GOAL_H, 36, GOAL_H * 2)
+	draw_rect(r, Color(0, 0.1, 0.05, 0.35))
+	for i in 13:
+		draw_line(r.position + Vector2(0, i * r.size.y / 12.0), r.position + Vector2(r.size.x, i * r.size.y / 12.0), Color(1, 1, 1, 0.55), 1.5)
+	for i in 4:
+		draw_line(r.position + Vector2(i * 12, 0), r.position + Vector2(i * 12, r.size.y), Color(1, 1, 1, 0.55), 1.5)
+	var x := r.end.x if g == 0 else r.position.x
+	var out := r.position.x if g == 0 else r.end.x
+	Deco.limb(self, [Vector2(out, r.position.y), Vector2(x, r.position.y)], Color.WHITE, 5.0)
+	Deco.limb(self, [Vector2(out, r.end.y), Vector2(x, r.end.y)], Color.WHITE, 5.0)
+	for y in [r.position.y, r.end.y]:
+		Deco.ball(self, Vector2(x, y), Vector2(5, 5), Color("ff5a4a") if g == 1 else Color("4fa8ff"), Deco.INK, 2.0)
+
+func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
-	draw_rect(Rect2(0, 0, PW, 52), Color(0, 0, 0, 0.6))
-	draw_string(font, Vector2(40, 40), ("TOI %d" if fr else "YOU %d") % goals[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, mine)
-	draw_string(font, Vector2(640, 40), ("EUX %d" if fr else "THEM %d") % goals[1], HORIZONTAL_ALIGNMENT_RIGHT, 280, 24, foe)
-	draw_string(font, Vector2(280, 24), "%d s" % ceili(maxf(0.0, time_left)), HORIZONTAL_ALIGNMENT_CENTER, 400, 14, Color.WHITE)
-	draw_string(font, Vector2(280, 44), ("premier à %d buts" if fr else "first to %d goals") % target, HORIZONTAL_ALIGNMENT_CENTER, 400, 12, Color.WHITE)
+	Deco.box(self, Rect2(300, 6, 360, 44), Color("1b1838", 0.95), 12, Color.WHITE, 3)
+	UiTheme.text(self, Vector2(322, 36), "TOI" if fr else "YOU", 16, Color("7ac0ff"))
+	UiTheme.text(self, Vector2(638, 36), "EUX" if fr else "THEM", 16, Color("ff8a8a"), 1)
+	UiTheme.text(self, Vector2(480, 40), "%d - %d" % [goals[0], goals[1]], 26, Color("ffe66b"), 0)
+	UiTheme.text(self, Vector2(30, 34), "%d s" % ceili(maxf(0.0, time_left)), 18)
+	UiTheme.text(self, Vector2(930, 32), ("%d buts pour gagner" if fr else "%d goals to win") % target, 12, Color.WHITE, 1)
 	if banner != "":
-		draw_string_outline(font, Vector2(0, 200), banner, HORIZONTAL_ALIGNMENT_CENTER, PW, 48, 14, Color.BLACK)
-		draw_string(font, Vector2(0, 200), banner, HORIZONTAL_ALIGNMENT_CENTER, PW, 48, mine if last_goal == 0 else foe)
-
-func _draw_goal(r: Rect2, col: Color) -> void:
-	draw_rect(r, Color(1, 1, 1, 0.15))
-	for y in range(0, int(r.size.y), 15):
-		draw_line(r.position + Vector2(0, y), r.position + Vector2(r.size.x, y), Color(1, 1, 1, 0.3), 1.0)
-	draw_rect(r, col, false, 5.0)
-
-func _draw_ball() -> void:
-	draw_circle(ball + Vector2(2, 3), BALL_R, Color(0, 0, 0, 0.4))
-	draw_circle(ball - Vector2(0, 3), BALL_R + 1, Color.BLACK)
-	draw_circle(ball - Vector2(0, 3), BALL_R, Color.WHITE)
-	draw_circle(ball - Vector2(0, 3), 2.5, Color.BLACK)
+		var k := 1.0 + 0.12 * absf(sin(clock * 9.0))
+		UiTheme.text(self, Vector2(480, 225), banner, int(54 * k), Color("ffe66b") if last_goal == 0 else Color("ff8a7a"), 0)
+	elif owner_i == sel and men[sel].pos.x > 640.0:
+		UiTheme.text(self, Vector2(480, 96), "Espace : tire !" if fr else "Space: shoot!", 14, Color("ffe66b"), 0)
