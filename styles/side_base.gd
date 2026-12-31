@@ -190,6 +190,13 @@ func strike(m: StickMan, n: String, t: float) -> void:
 	if m == man:
 		act_t = t
 
+## Pose fixe. StickMan.play() laisse dans `angles` un tableau constant : on le copie avant.
+func pose(m: StickMan, p: Array) -> void:
+	if m.ragdoll:
+		return
+	m.angles = m.angles.duplicate()
+	m.set_pose(p)
+
 func pose_man() -> void:
 	man.facing = face
 	if act_t > 0.0:
