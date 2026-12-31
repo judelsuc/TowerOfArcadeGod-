@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_pressed("ui_right"):
 		pvx = 200.0
 		facing = 1
-	if Input.is_action_just_pressed("ui_cancel") and on_ground:
+	if Input.is_action_just_pressed("jump") and on_ground:
 		pvy = -430.0
 		on_ground = false
 	if Input.is_action_just_pressed("ui_accept") and push_cd <= 0.0 and on_ground:
@@ -178,4 +178,4 @@ func _draw() -> void:
 	var txt: Color = Color(palette.get("pellet", "ffffff"))
 	draw_string(font, Vector2(16, 30), "Snow Bros  Vies %d  Ennemis %d/%d" % [lives, killed, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, txt)
 	draw_string(font, Vector2(16, 52), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PW - 360, PH - 12), "G/D bouger  Echap sauter  Entree pousser neige", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PW - 360, PH - 12), "G/D bouger  Haut/X sauter  Entree pousser neige", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)

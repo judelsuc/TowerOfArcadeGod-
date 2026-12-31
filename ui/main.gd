@@ -20,7 +20,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 380, 960, 160), Color(0.11, 0.16, 0.33, 0.55))
+	draw_rect(Rect2(0, 380, 960, 200), Color(0.11, 0.16, 0.33, 0.55))
 	for i in 50:
 		var sx := _hash(i + 1.0) * 960.0
 		var sy := _hash(i + 77.0) * 300.0
@@ -29,16 +29,16 @@ func _draw() -> void:
 	var wy_ground := cam + 560.0
 	var gy := 540.0 + cam - wy_ground + 540.0 - 540.0
 	var hill_y := 540.0 - fposmod(scroll * 0.25, PERIOD) * 0.0
-	draw_rect(Rect2(0, 500, 960, 40), Color("14301c"))
+	draw_rect(Rect2(0, 500, 960, 80), Color("14301c"))
 	for i in 24:
 		var hx := i * 44.0
 		var hh := 26.0 + 20.0 * sin(i * 1.7)
 		draw_colored_polygon([Vector2(hx, 540), Vector2(hx + 22, 540 - hh), Vector2(hx + 44, 540)], Color("1d4526"))
 	var tower_top_world := cam + 540.0
-	var tower_bot_world := cam
-	draw_rect(Rect2(TOWER_X, 0, TOWER_W, 540), Color("232338"))
-	draw_line(Vector2(TOWER_X, 0), Vector2(TOWER_X, 540), Color("4a4a70"), 2.0)
-	draw_line(Vector2(TOWER_X + TOWER_W, 0), Vector2(TOWER_X + TOWER_W, 540), Color("4a4a70"), 2.0)
+	var tower_bot_world := cam - 40.0
+	draw_rect(Rect2(TOWER_X, 0, TOWER_W, 580), Color("232338"))
+	draw_line(Vector2(TOWER_X, 0), Vector2(TOWER_X, 580), Color("4a4a70"), 2.0)
+	draw_line(Vector2(TOWER_X + TOWER_W, 0), Vector2(TOWER_X + TOWER_W, 580), Color("4a4a70"), 2.0)
 	var f0 := int(floor(tower_bot_world / FLOOR_H)) - 1
 	var f1 := int(ceil(tower_top_world / FLOOR_H)) + 1
 	for f in range(f0, f1 + 1):
@@ -59,12 +59,13 @@ func _draw() -> void:
 			var sag := 16.0 * sin(PI * (x % 240) / 240.0)
 			draw_circle(Vector2(x, sy + sag), 5.0, Color("dfe9ff"))
 			draw_circle(Vector2(x, sy + sag), 5.0, Color("ffffff"), false, 1.0)
+	draw_rect(Rect2(150, 40, 660, 330), Color(0.02, 0.02, 0.1, 0.8))
 	hero.draw_on(self, Color("ffee00"), 3.0)
 
 func _ready() -> void:
 	UiTheme.apply(label)
 	UiTheme.apply(ladder_label)
-	label.text = "THE TEMPLE OF ARCADE GODS\n\n%s\n%s\n%s\n\n%s" % [I18n.t("play"), I18n.t("quit"), I18n.t("options"), I18n.t("record") % SaveSystem.best_score]
+	label.text = "THE TEMPLE OF ARCADE GODS\n\n%s\n%s\n%s\n%s\n\n%s" % [I18n.t("play"), I18n.t("practice"), I18n.t("options"), I18n.t("quit"), I18n.t("record") % SaveSystem.best_score]
 	label.add_theme_color_override("font_color", Color("ffee00"))
 	ladder_label.add_theme_color_override("font_color", Color("00ffff"))
 	MusicManager.play_theme("day")
@@ -87,8 +88,10 @@ func _refresh_ladder() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_ENTER:
+		if event.is_action_pressed("ui_accept"):
 			LevelLoader.start_run(randi())
+		elif event.keycode == KEY_E:
+			LevelLoader.show_select()
 		elif event.keycode == KEY_O:
 			LevelLoader.show_options()
 		elif event.keycode == KEY_ESCAPE:

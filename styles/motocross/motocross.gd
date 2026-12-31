@@ -99,7 +99,7 @@ func _handle_ground(delta: float) -> void:
 		vx -= vx * 0.4 * delta
 	vx = clamp(vx, -50.0, MAX_VX)
 	px += vx * delta
-	if Input.is_action_just_pressed("ui_cancel"):
+	if Input.is_action_just_pressed("btn_b"):
 		airborne = true
 		vy = -JUMP_V
 		air_rot = 0.0
@@ -208,5 +208,5 @@ func _draw() -> void:
 	draw_rect(Rect2(20, 16, 240 * clamp(px / (world_len - 60), 0, 1), 12), player_col)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 46), "Vitesse / Speed: %d" % int(abs(vx)), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pellet_col)
 	draw_string(ThemeDB.fallback_font, Vector2(PW - 100, 28), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, pellet_col)
-	var hint := "→/↑ accélérer · ←/↓ freiner · Esc: saut · en l'air ←/→: backflip" if SaveSystem.lang == "fr" else "→/↑ throttle · ←/↓ brake · Esc: jump · in air ←/→: backflip"
+	var hint := "→/↑ accélérer · ←/↓ freiner · X: saut · en l'air ←/→: backflip" if SaveSystem.lang == "fr" else "→/↑ throttle · ←/↓ brake · X: jump · in air ←/→: backflip"
 	draw_string(ThemeDB.fallback_font, Vector2(20, PH - 14), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, pellet_col)

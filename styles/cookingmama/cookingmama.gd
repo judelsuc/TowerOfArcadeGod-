@@ -52,7 +52,7 @@ func _next_step() -> void:
 		"stir", "mix":
 			msg = "MELANGE ! (fleches)"
 		"fry":
-			msg = "FAIS SAUTER ! (Echap)"
+			msg = "FAIS SAUTER ! (X)"
 		"serve":
 			msg = "SERS ! (clic souris)"
 	msg_color = Color(palette.get("player", "ffee00"))
@@ -93,7 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		"stir", "mix":
 			good = event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down")
 		"fry":
-			good = event.is_action_pressed("ui_cancel")
+			good = event.is_action_pressed("btn_b")
 		"serve":
 			good = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 	if good and step_timer <= step_window:

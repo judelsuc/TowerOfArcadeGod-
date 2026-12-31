@@ -194,7 +194,7 @@ func _step_player(delta: float) -> void:
 			_step_actor(player, Vector2i(0, 1))
 	if Input.is_action_just_pressed("ui_accept"):
 		_dig(Vector2i(1, 1))
-	elif Input.is_action_just_pressed("ui_select"):
+	elif Input.is_action_just_pressed("btn_c"):
 		_dig(Vector2i(-1, 1))
 
 func _dig(d: Vector2i) -> void:

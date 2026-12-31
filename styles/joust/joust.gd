@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 		facing = 1
 	pv.x += ax * delta
 	pv.x = clampf(pv.x, -230.0, 230.0)
-	if Input.is_action_just_pressed("ui_cancel") and flap_cd <= 0.0:
+	if Input.is_action_just_pressed("jump") and flap_cd <= 0.0:
 		pv.y = -265.0
 		flap_cd = 0.18
 	pv.y += GRAV * delta
@@ -213,7 +213,7 @@ func _draw() -> void:
 	var txt: Color = Color(palette.get("pellet", "ffffff"))
 	draw_string(font, Vector2(16, 30), "Joust  Vies %d   Ennemis %d/%d" % [lives, killed, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, txt)
 	draw_string(font, Vector2(16, 52), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PW - 330, PH - 12), "G/D voler  Echap = battre des ailes  lance auto", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PW - 330, PH - 12), "G/D voler  Haut/X = battre des ailes  lance auto", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
 
 func draw_oval(center: Vector2, rx: float, ry: float, col: Color) -> void:
 	var pts := PackedVector2Array()

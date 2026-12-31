@@ -27,9 +27,6 @@ const CHALLENGES := [
 
 const VARIANTS := [
 	"Variante #%d — le dieu a corrompu cette épreuve. / Variant #%d — the god corrupted this trial.",
-	"Épreuve miroir. / Mirror trial.",
-	"Niveau béni : ennemis plus lents. / Blessed level: slower enemies.",
-	"Épreuve rapide : le temps presse. / Rush trial: time is short.",
 ]
 
 const GOD_SYL_A := ["Xar", "Zeph", "Glor", "Nyx", "Tor", "Vex", "Kor", "Aeth", "Dra", "On", "Bel", "Mor"]
@@ -75,7 +72,8 @@ static func get_lore(style_id: int) -> Array:
 
 static func random_variant(rng: RandomNumberGenerator) -> String:
 	var template: String = _pick(VARIANTS[rng.randi_range(0, VARIANTS.size() - 1)])
-	return template % rng.randi_range(1, 100)
+	var n := rng.randi_range(1, 100)
+	return template % n if template.contains("%d") else template
 
 static func random_challenge(rng: RandomNumberGenerator, god: String) -> String:
 	var template: String = _pick(CHALLENGES[rng.randi_range(0, CHALLENGES.size() - 1)])

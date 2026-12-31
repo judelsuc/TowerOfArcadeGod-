@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.16
 		bullets.append({"pos": Vector2(dist + SHIP_X + 18, sy), "vel": Vector2(480, 0)})
-	if Input.is_action_just_pressed("ui_cancel"):
+	if Input.is_action_just_pressed("btn_b"):
 		bombs.append({"pos": Vector2(dist + SHIP_X, sy + 10), "vel": Vector2(60, 40)})
 	var wx_ship := dist + SHIP_X
 	if sy > _floor_y(wx_ship) - 14.0 or sy < _ceil_y(wx_ship) + 14.0:
@@ -226,4 +226,4 @@ func _draw() -> void:
 	draw_string(font, Vector2(224, 48), "Carburant", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
 	draw_rect(Rect2(16, PH - 18, PW - 32, 6), Color("223322"))
 	draw_rect(Rect2(16, PH - 18, (PW - 32) * pct, 6), Color("66ff66"))
-	draw_string(font, Vector2(PW - 330, PH - 30), "H/B haut-bas  Entree tirer  Echap bombe", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PW - 330, PH - 30), "H/B haut-bas  Entree tirer  X bombe", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)

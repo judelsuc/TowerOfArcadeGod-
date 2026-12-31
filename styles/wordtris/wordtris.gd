@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 		cur_x -= 1
 	if Input.is_action_just_pressed("ui_right") and cur_x < COLS - 1 and grid[cur_y][cur_x + 1] == "" and (cur_y == ROWS - 1 or grid[cur_y + 1][cur_x + 1] != "" or _can_move_down()):
 		cur_x += 1
-	if Input.is_action_just_pressed("ui_cancel"):
+	if Input.is_action_just_pressed("btn_b"):
 		while _can_move_down():
 			cur_y += 1
 		_land()
@@ -226,4 +226,4 @@ func _draw() -> void:
 		draw_string(font, Vector2(PANEL_X, wy), "MOT: %s" % w, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffee00"))
 		wy += 22
 	draw_string(font, Vector2(PANEL_X, 500), "G/D = colonne  Bas = vite" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
-	draw_string(font, Vector2(PANEL_X, 520), "Echap = lacher  Mots >= 3 lettres, 4 directions" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PANEL_X, 520), "X = lacher  Mots >= 3 lettres, 4 directions" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)

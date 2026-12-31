@@ -36,6 +36,24 @@ res://
 
 Ouvrir le dossier du projet dans **Godot 4.x** (GDScript) et lancer la scène principale.
 
+## 🎮 Touches
+
+Flèches, Entrée ou Espace (action), Haut ou X (saut), Maj ou C (action secondaire), Échap (pause).
+Les touches exactes de chaque jeu sont affichées avant l'étage et dans la barre du bas.
+Le menu « Entraînement » (touche E) permet de jouer un seul jeu.
+
+## 🧪 Tester
+
+```
+tests/run.py snake tetris     # un robot joue chaque jeu avec de vraies touches
+tests/run.py --shots snake    # images dans tests/out/ (xvfb-run nécessaire)
+tests/run.py --all --table tests/STATUS.md
+godot --path . --headless --fixed-fps 60 res://tests/shell.tscn    # menus, pause, fin de partie
+```
+
+Un jeu est OK si le robot gagne sur 5 niveaux, si ne rien faire ne gagne jamais et ne perd pas
+avant 3 secondes, et s'il n'y a ni erreur de script ni gel, même avec des touches au hasard.
+
 ## 🤝 Contribuer
 
 Projet open source — issues et PRs bienvenues.

@@ -1,5 +1,13 @@
 extends StyleBase
 
+const INFO := {
+	"title": "Snake",
+	"fr": "Flèches : tourner",
+	"en": "Arrows: turn",
+	"goal_fr": "Mange assez de pommes sans toucher les murs ni ta queue.",
+	"goal_en": "Eat enough apples without hitting the walls or your tail.",
+}
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
@@ -31,7 +39,7 @@ func setup(data: LevelData) -> void:
 	queue.clear()
 	score = 0
 	acc = 0.0
-	speed = 7.0
+	speed = 6.0
 	_spawn_food()
 	finished = false
 
@@ -94,4 +102,4 @@ func _draw() -> void:
 		var c: Vector2i = body[i]
 		draw_rect(Rect2(OX + c.x * CELL + 2, OY + c.y * CELL + 2, CELL - 4, CELL - 4), Color("44dd55") if i > 0 else Color(palette.get("player", "ffee00")))
 	var font := UiTheme.font()
-	draw_string(font, Vector2(16, 30), "Score: %d/%d   Fleches = tourner" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
+	draw_string(font, Vector2(16, 30), "Score: %d/%d" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)

@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0.0:
 		fire_cd = 0.18
 		bullets.append({"pos": Vector2(sx + facing * 20, sy), "vel": Vector2(facing * 520, 0)})
-	if Input.is_action_just_pressed("ui_cancel") and hyper_cd <= 0.0:
+	if Input.is_action_just_pressed("btn_b") and hyper_cd <= 0.0:
 		hyper_cd = 5.0
 		sx = rng.randf_range(60, WORLD - 60)
 		sy = rng.randf_range(80, FLOOR - 60)
@@ -261,4 +261,4 @@ func _draw() -> void:
 	for h in humans:
 		draw_circle(Vector2(rx + h["x"] * scale, ry), 2.0, Color("aaffaa"))
 	draw_circle(Vector2(rx + sx * scale, ry), 3.0, Color("ffee00"))
-	draw_string(font, Vector2(PW - 300, PH - 12), "Fleches voler  Entree tirer  Echap hyperspace", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+	draw_string(font, Vector2(PW - 300, PH - 12), "Fleches voler  Entree tirer  X hyperspace", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)

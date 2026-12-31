@@ -19,6 +19,16 @@ func new_run(seed_value: int) -> void:
 		picks.append({"style_id": style_id, "seed": level_seed, "floor": i + 1})
 	current_index = 0
 
+## Entraînement : un seul jeu, un niveau différent à chaque victoire.
+func new_practice(style_id: int) -> void:
+	run_seed = 0
+	picks = [{"style_id": style_id, "seed": randi_range(0, SEEDS_PER_STYLE - 1), "floor": 1}]
+	current_index = 0
+
+func next_practice() -> void:
+	picks[0].seed = randi_range(0, SEEDS_PER_STYLE - 1)
+	picks[0].floor += 1
+
 func current_pick() -> Dictionary:
 	return picks[current_index]
 

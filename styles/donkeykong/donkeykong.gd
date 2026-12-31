@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 		var li := _level_at(p.x, p.y + 36)
 		if li >= 0:
 			p.y = _girder_y(li, p.x) - 36
-			if Input.is_action_just_pressed("ui_cancel"):
+			if Input.is_action_just_pressed("btn_b"):
 				p.y -= 46
 	man.pos = p
 	man.facing = 1 if x >= 0 else (-1 if x < 0 else man.facing)

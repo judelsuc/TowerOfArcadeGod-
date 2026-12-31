@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		cursor.y = posmod(cursor.y + 1, rows)
 	elif Input.is_action_just_pressed("ui_accept"):
 		_reveal(cursor)
-	elif Input.is_action_just_pressed("ui_select"):
+	elif Input.is_action_just_pressed("btn_c"):
 		if grid[cursor.y][cursor.x].t == T_HIDDEN:
 			grid[cursor.y][cursor.x].t = T_FLAG
 		elif grid[cursor.y][cursor.x].t == T_FLAG:

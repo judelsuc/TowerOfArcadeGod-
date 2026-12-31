@@ -101,11 +101,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		cursor.y = (cursor.y - 1 + ROWS) % ROWS
 	elif Input.is_action_just_pressed("ui_down"):
 		cursor.y = (cursor.y + 1) % ROWS
-	elif Input.is_action_just_pressed("ui_select"):
+	elif Input.is_action_just_pressed("btn_c"):
 		seed_idx = (seed_idx + 1) % CROPS.size()
 	elif Input.is_action_just_pressed("ui_accept"):
 		_action()
-	elif Input.is_action_just_pressed("ui_cancel"):
+	elif Input.is_action_just_pressed("btn_b"):
 		_sleep()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var c := int((event.position.x - OX) / TILE)
@@ -194,4 +194,4 @@ func _draw() -> void:
 	draw_string(font, Vector2(16, 30), "Jour %d/%d  Saison: %s   Or: %d/%d" % [day, max_days, SEASONS[season], gold, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
 	var crop: Dictionary = CROPS[seed_idx]
 	draw_string(font, Vector2(16, 56), "Graine (Shift): %s  coût %d  vente %d  jours %d  saisons OK: %s" % [crop.name, int(crop.price / 2), crop.price, crop.days, str(crop.seasons)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, pellet_col)
-	draw_string(font, Vector2(16, PH - 14), "Entree=planter/tomber/récolter Echap=dormir (nuit)  Case dorée = arrosoir auto (1 posée, clic case vide en haut à droite pour poser)", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, pellet_col)
+	draw_string(font, Vector2(16, PH - 14), "Entree=planter/tomber/récolter X=dormir (nuit)  Case dorée = arrosoir auto (1 posée, clic case vide en haut à droite pour poser)", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, pellet_col)

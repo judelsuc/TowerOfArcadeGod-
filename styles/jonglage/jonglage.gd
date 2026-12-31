@@ -72,7 +72,7 @@ func _respawn_ball(b: Dictionary) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if finished:
 		return
-	if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
 		_juggle()
 
 func _juggle() -> void:

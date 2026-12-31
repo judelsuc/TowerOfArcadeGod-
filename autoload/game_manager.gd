@@ -43,5 +43,7 @@ func lose_life() -> bool:
 
 func end_run() -> void:
 	run_active = false
+	if LevelLoader.practice >= 0:
+		return
 	SaveSystem.save_best(score)
 	SaveSystem.add_ladder_entry(score, TowerManager.floors_cleared(), TowerManager.run_seed)

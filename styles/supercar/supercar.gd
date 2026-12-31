@@ -211,7 +211,7 @@ func _handle_player(delta: float) -> void:
 		steer = 1.0
 	player.fire_cd = max(0.0, player.fire_cd - delta)
 	_steer_car(player, delta, throttle, steer)
-	if Input.is_action_just_pressed("ui_select") and player.boost > 20.0 and player.nitro_t <= 0.0:
+	if Input.is_action_just_pressed("btn_c") and player.boost > 20.0 and player.nitro_t <= 0.0:
 		player.nitro_t = 2.0
 		player.boost = max(0.0, player.boost - 20.0)
 	if Input.is_action_just_pressed("ui_accept") and player.fire_cd <= 0.0 and player.ammo > 0:

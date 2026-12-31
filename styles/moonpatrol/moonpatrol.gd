@@ -45,7 +45,7 @@ func _physics_process(delta: float) -> void:
 	var gy := ground_y(buggy.x)
 	if buggy.on_ground:
 		buggy.y = gy
-		if Input.is_action_just_pressed("ui_cancel"):
+		if Input.is_action_just_pressed("jump"):
 			buggy.vy = -JUMP_V
 			buggy.on_ground = false
 	else:

@@ -52,14 +52,14 @@ func _process(delta: float) -> void:
 	dist = cam_x
 	if sliding > 0:
 		sliding -= delta
-		if Input.is_action_just_pressed("ui_cancel"):
+		if Input.is_action_just_pressed("jump"):
 			vel_y = -JUMP * 0.9
 			on_ground = false
-	elif Input.is_action_just_pressed("ui_cancel"):
+	elif Input.is_action_just_pressed("jump"):
 		if on_ground:
 			vel_y = -JUMP
 			on_ground = false
-	elif Input.is_action_just_pressed("ui_select"):
+	elif Input.is_action_just_pressed("btn_c"):
 		sliding = 0.5
 	vel_y = min(vel_y + GRAV * delta, 1000.0)
 	p.y += vel_y * delta
@@ -108,4 +108,4 @@ func _draw() -> void:
 	var font := UiTheme.font()
 	draw_rect(Rect2(16, 16, 300, 10), Color("222244"))
 	draw_rect(Rect2(16, 16, 300 * min(1.0, dist / target_dist), 10), Color(palette.get("player", "ffee00")))
-	draw_string(font, Vector2(16, 44), "Distance: %d/%d   Vies: %d   Echap=sauter Shift=glisser" % [int(dist), int(target_dist), lives], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+	draw_string(font, Vector2(16, 44), "Distance: %d/%d   Vies: %d   Haut/X=sauter Shift=glisser" % [int(dist), int(target_dist), lives], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))

@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	for h in holds:
 		if p.pos.distance_to(h.pos) < h.r + 14:
 			climbing = true
-			if Input.is_action_just_pressed("ui_cancel") and p.stamina > 5:
+			if Input.is_action_just_pressed("btn_b") and p.stamina > 5:
 				p.vel.y = -JUMP_V
 				p.stamina -= 8.0
 			elif Input.is_action_pressed("ui_up"):

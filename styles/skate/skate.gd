@@ -165,7 +165,7 @@ func _handle_ride(delta: float) -> void:
 		vx -= vx * 0.5 * delta
 	vx = clamp(vx, -MAX_VX, MAX_VX)
 	px += vx * delta
-	if Input.is_action_just_pressed("ui_cancel") and state == "ride":
+	if Input.is_action_just_pressed("jump") and state == "ride":
 		state = "air"
 		vy = -JUMP_V
 		tricks_used = 0
@@ -315,7 +315,7 @@ func _draw() -> void:
 	draw_rect(Rect2(20, 20, 240 * clamp(px / course_end, 0, 1), 14), player_col)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 52), "Vitesse / Speed: %d" % int(abs(vx)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, pellet_col)
 	draw_string(ThemeDB.fallback_font, Vector2(PW - 140, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, PH - 16), "←/→ rouler · Esc: ollie · Entrée: figure · rail: équilibre" if SaveSystem.lang == "fr" else "←/→ ride · Esc: ollie · Enter: trick · rail: balance", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
+	draw_string(ThemeDB.fallback_font, Vector2(20, PH - 16), "←/→ rouler · Haut/X: ollie · Entrée: figure · rail: équilibre" if SaveSystem.lang == "fr" else "←/→ ride · Haut/X: ollie · Enter: trick · rail: balance", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
 	if state == "grind":
 		var bcol := Color("66ff66") if abs(grind_bal) < 0.5 else Color("ffee66") if abs(grind_bal) < 0.85 else Color("ff5555")
 		draw_rect(Rect2(PW / 2 - 100, PH - 60, 200, 10), Color(0, 0, 0, 0.6))

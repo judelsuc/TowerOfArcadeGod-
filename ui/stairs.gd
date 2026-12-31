@@ -25,16 +25,15 @@ func _process(delta: float) -> void:
 	stick.update(delta)
 	if not done and t >= DUR:
 		done = true
-		queue_free()
 		LevelLoader.show_interlude()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("0a0a20"))
+	draw_rect(Rect2(0, 0, 960, 580), Color("0a0a20"))
 	for i in STEPS + 1:
 		var x := 120.0 + i * 80.0
 		var y := 500.0 - i * 44.0
-		draw_rect(Rect2(x, y, 80, 540 - y), Color("2a2a4a"))
+		draw_rect(Rect2(x, y, 80, 580 - y), Color("2a2a4a"))
 		draw_line(Vector2(x, y), Vector2(x + 80, y), Color("8888cc"), 3.0)
 	for i in 30:
 		draw_circle(Vector2(fposmod(i * 137.0, 960), fposmod(i * 89.0, 200) + 20), 1.5, Color("445588"))

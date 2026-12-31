@@ -1,7 +1,7 @@
 class_name ParallaxBG
 extends Node2D
 
-const SCREEN := Vector2(960, 540)
+const SCREEN := Vector2(960, 580)
 const LAYER_SPEEDS := [0.0, 10.0, 22.0, 35.0]
 const THEME_BG := {
 	"space": "050510",
