@@ -68,7 +68,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"ts_hp": 100.0 + rng.randf() * 50.0,
 		"ts_time": 100.0 + rng.randf() * 40.0,
 		"bm_time": 100.0 + rng.randf() * 40.0,
-		"bm_enemies": 3 + rng.randi_range(0, 3),
+		"bm_enemies": 3 + rng.randi_range(0, 2),
 		"sv_time": 55.0 + rng.randf() * 30.0,
 		"sv_kills": 20 + rng.randi_range(0, 15),
 		"rb_time": 80.0 + rng.randf() * 40.0,

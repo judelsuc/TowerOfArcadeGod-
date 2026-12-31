@@ -1,292 +1,285 @@
 extends StyleBase
+## Bomberman : déplacement case par case, bombes à retardement en croix, sortie cachée sous une caisse.
+## Un acteur = {cell, from, t} : il va de from vers cell, t de 0 à 1.
 
-var man := StickMan.new()
+const INFO := {
+	"title": "Bomberman",
+	"stick4": true,
+	"fr": "Flèches : marcher   Espace : poser une bombe",
+	"en": "Arrows: walk   Space: drop a bomb",
+	"goal_fr": "Élimine tous les monstres, puis entre dans la sortie cachée sous une caisse.",
+	"goal_en": "Blow up every monster, then enter the exit hidden under a crate.",
+}
+
+const COLS := 15
+const ROWS := 11
+const CELL := 48.0
+const OX := 120.0
+const OY := 6.0
+const DIRS := [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
+const KEYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
+const PLAYER_SPEED := 4.6
+const ENEMY_SPEED := 1.9
+const FUSE := 2.4
+const BLAST_TIME := 0.45
+
+enum {FLOOR, WALL, BLOCK}
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
-
-var cols := 15
-var rows := 11
-var cell := 40.0
-var ox := 180.0
-var oy := 60.0
+var won := false
 var grid: Array = []
-var player := {"cell": Vector2i(1, 1), "px": Vector2.ZERO, "moving": false, "from": Vector2.ZERO, "to": Vector2.ZERO, "t": 0.0}
+var player := {}
+var face := Vector2i.DOWN
+var last_key := ""
 var bombs: Array = []
-var blasts: Array = []
-var powerups: Array = []
+var blasts := {}  # case -> temps restant
+var powerups := {}  # case -> "range" ou "bomb"
 var enemies: Array = []
+var corpses: Array = []
+var exit := Vector2i.ZERO
 var round_time := 120.0
 var p_range := 2
 var p_max_bombs := 1
-var walk_t := 0.0
-var tex_block: Texture2D
-var tex_tiles: Texture2D
-var tex_expl: Texture2D
-
-const MOVE_TIME := 0.12
-const T_FLOOR := 0
-const T_WALL := 1
-const T_BLOCK := 2
+var anim_t := 0.0
+var tex_tiles := load("res://assets/sprites/bomber_tiles.png")
+var tex_player := load("res://assets/sprites/bomber_player.png")
+var tex_enemy := load("res://assets/sprites/bomber_enemy.png")
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 999
 	palette = data.params.get("palette", {})
-	round_time = data.params.get("bm_time", 120.0)
-	var n_enemies: int = data.params.get("bm_enemies", 3)
-	tex_block = load("res://assets/sprites/bomber_block.png")
-	tex_tiles = load("res://assets/sprites/bomber_tiles.png")
-	tex_expl = load("res://assets/sprites/explosion.png")
-	_generate(n_enemies)
-	player.px = _center(player.cell)
-	man.pos = player.px + Vector2(0, 12)
-	man.facing = 1
+	round_time = data.params.get("bm_time", 120.0) + 60.0
+	_generate(data.params.get("bm_enemies", 3))
 
 func _generate(n: int) -> void:
-	grid.clear()
-	for r in rows:
+	var blocks: Array[Vector2i] = []
+	var far: Array[Vector2i] = []
+	for y in ROWS:
 		var row: Array = []
-		for c in cols:
-			if r == 0 or r == rows - 1 or c == 0 or c == cols - 1:
-				row.append(T_WALL)
-			elif r % 2 == 0 and c % 2 == 0:
-				row.append(T_WALL)
-			elif (r == 1 and c == 1) or (r == 1 and c == 2) or (r == 2 and c == 1):
-				row.append(T_FLOOR)
-			elif rng.randf() < 0.55:
-				row.append(T_BLOCK)
-			else:
-				row.append(T_FLOOR)
+		for x in COLS:
+			var c := Vector2i(x, y)
+			var t := FLOOR
+			if x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 1 or (x % 2 == 0 and y % 2 == 0):
+				t = WALL
+			elif x + y > 3 and rng.randf() < 0.42:
+				t = BLOCK
+				blocks.append(c)
+			if t != WALL and x + y >= 9:
+				far.append(c)
+			row.append(t)
 		grid.append(row)
-	enemies.clear()
 	for i in n:
-		var c := rng.randi_range(1, cols - 2)
-		var r := rng.randi_range(1, rows - 2)
-		if grid[r][c] == T_FLOOR and not (r <= 2 and c <= 2):
-			var e := {"cell": Vector2i(c, r), "px": _center(Vector2i(c, r)), "moving": false, "from": Vector2.ZERO, "to": Vector2.ZERO, "t": 0.0, "dir": Vector2i.ZERO, "think": 0.0, "man": StickMan.new()}
-			e.man.pos = e.px + Vector2(0, 12)
-			enemies.append(e)
+		var c: Vector2i = far.pop_at(rng.randi_range(0, far.size() - 1))
+		blocks.erase(c)
+		grid[c.y][c.x] = FLOOR
+		enemies.append({"cell": c, "from": c, "t": 1.0, "dir": DIRS[rng.randi_range(0, 3)], "hunter": i % 3 == 2})
+	exit = blocks.pop_at(rng.randi_range(0, blocks.size() - 1))
+	for kind in ["range", "bomb", "range", "bomb"]:
+		powerups[blocks.pop_at(rng.randi_range(0, blocks.size() - 1))] = kind
+	player = {"cell": Vector2i(1, 1), "from": Vector2i(1, 1), "t": 1.0}
 
 func _center(c: Vector2i) -> Vector2:
-	return Vector2(ox + c.x * cell + cell / 2, oy + c.y * cell + cell / 2)
+	return Vector2(OX, OY) + (Vector2(c) + Vector2(0.5, 0.5)) * CELL
 
-func _passable(c: Vector2i) -> bool:
-	if c.x < 0 or c.x >= cols or c.y < 0 or c.y >= rows:
-		return false
-	return grid[c.y][c.x] == T_FLOOR
+func pos_of(a: Dictionary) -> Vector2:
+	return _center(a.from).lerp(_center(a.cell), a.t)
+
+func passable(c: Vector2i) -> bool:
+	return grid[c.y][c.x] == FLOOR and not bombs.any(func(b): return b.cell == c)
 
 func _physics_process(delta: float) -> void:
+	anim_t += delta
+	queue_redraw()
 	if finished:
-		man.update(delta)
-		for e in enemies:
-			e.man.update(delta)
-		queue_redraw()
 		return
 	round_time -= delta
 	if round_time <= 0.0:
 		_end(false)
 		return
 	_update_player(delta)
-	_update_enemies(delta)
-	_update_bombs(delta)
-	_update_blasts(delta)
-	walk_t += delta * 10.0
-	if player.moving:
-		man.set_pose(StickMan.WALK_A if int(walk_t) % 2 == 0 else StickMan.WALK_B)
-	else:
-		man.set_pose(StickMan.IDLE)
-	man.pos = player.px + Vector2(0, 12)
-	man.update(delta)
 	for e in enemies:
-		e.man.pos = e.px + Vector2(0, 12)
-		e.man.update(delta)
-	if enemies.is_empty():
-		_end(true)
-		return
-	queue_redraw()
-
-func _step(a: Dictionary, dir: Vector2i) -> bool:
-	if a.moving:
-		return false
-	var nc = a.cell + dir
-	if not _passable(nc):
-		return false
-	if _bomb_at(nc) != null:
-		return false
-	a.moving = true
-	a.from = a.px
-	a.to = _center(nc)
-	a.t = 0.0
-	a.cell = nc
-	return true
-
-func _bomb_at(c: Vector2i) -> Variant:
-	for b in bombs:
-		if b.cell == c:
-			return b
-	return null
-
-func _update_player(delta: float) -> void:
-	if player.moving:
-		player.t += delta / MOVE_TIME
-		if player.t >= 1.0:
-			player.moving = false
-			player.px = player.to
-			_check_powerup(player.cell)
-		else:
-			player.px = player.from.lerp(player.to, player.t)
-		return
-	var dir := Vector2i.ZERO
-	if Input.is_action_pressed("ui_left"):
-		dir = Vector2i(-1, 0)
-	elif Input.is_action_pressed("ui_right"):
-		dir = Vector2i(1, 0)
-	elif Input.is_action_pressed("ui_up"):
-		dir = Vector2i(0, -1)
-	elif Input.is_action_pressed("ui_down"):
-		dir = Vector2i(0, 1)
-	if dir != Vector2i.ZERO:
-		man.facing = 1 if dir.x > 0 else (-1 if dir.x < 0 else man.facing)
-		_step(player, dir)
-	if Input.is_action_just_pressed("ui_accept"):
-		_drop_bomb()
-
-func _drop_bomb() -> void:
-	var active := 0
-	for b in bombs:
-		if b.cell == player.cell:
-			active += 1
-	if active >= p_max_bombs:
-		return
-	if _bomb_at(player.cell) != null:
-		return
-	bombs.append({"cell": player.cell, "timer": 2.0})
-
-func _check_powerup(c: Vector2i) -> void:
-	for p in powerups:
-		if p.cell == c and not p.taken:
-			p.taken = true
-			match p.type:
-				"range": p_range += 1
-				"bomb": p_max_bombs += 1
-			GameManager.add_score(50)
-
-func _update_enemies(delta: float) -> void:
-	for e in enemies:
-		if e.moving:
-			e.t += delta / MOVE_TIME
-			if e.t >= 1.0:
-				e.moving = false
-				e.px = e.to
-			else:
-				e.px = e.from.lerp(e.to, e.t)
-			continue
-		e.think -= delta
-		if e.think <= 0.0:
-			e.think = rng.randf_range(0.3, 0.7)
-			var opts: Array = []
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if _passable(e.cell + d) and _bomb_at(e.cell + d) == null:
-					opts.append(d)
-			if not opts.is_empty():
-				e.dir = opts[rng.randi_range(0, opts.size() - 1)]
-		if e.dir != Vector2i.ZERO:
-			_step(e, e.dir)
-		if e.cell == player.cell:
-			_end(false)
-			return
-
-func _update_bombs(delta: float) -> void:
+		_update_enemy(e, delta)
 	for b in bombs:
 		b.timer -= delta
-		if b.timer <= 0.0:
-			b.explode = true
-			_explode(b.cell)
-	bombs = bombs.filter(func(b): return not b.get("explode", false))
+	for b in bombs.duplicate():
+		if b.timer <= 0.0 and b in bombs:
+			_explode(b)
+	for c in blasts.keys():
+		blasts[c] -= delta
+		if blasts[c] <= 0.0:
+			blasts.erase(c)
+	_check_hits()
 
-func _explode(c: Vector2i) -> void:
-	blasts.append({"cell": c, "t": 0.4})
-	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	for d in dirs:
-		for i in range(1, p_range + 1):
-			var nc = c + d * i
-			if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows:
-				break
-			var t: int = grid[nc.y][nc.x]
-			if t == T_WALL:
-				break
-			blasts.append({"cell": nc, "t": 0.4})
-			if t == T_BLOCK:
-				grid[nc.y][nc.x] = T_FLOOR
-				if rng.randf() < 0.3:
-					powerups.append({"cell": nc, "type": ["range", "bomb"][rng.randi_range(0, 1)], "taken": false})
-				GameManager.add_score(10)
-				break
+func _update_player(delta: float) -> void:
+	if Input.is_action_just_pressed("ui_accept") and bombs.size() < p_max_bombs:
+		var here := cell_at(player)
+		if passable(here):
+			bombs.append({"cell": here, "timer": FUSE})
+	for k in KEYS:
+		if Input.is_action_just_pressed(k):
+			last_key = k
+	if last_key == "" or not Input.is_action_pressed(last_key):
+		last_key = ""
+		for k in KEYS:
+			if Input.is_action_pressed(k):
+				last_key = k
+	if player.t < 1.0:
+		# Demi-tour possible en cours de route.
+		if last_key != "" and KEYS[last_key] == player.from - player.cell and passable(player.from):
+			var c: Vector2i = player.cell
+			player.cell = player.from
+			player.from = c
+			player.t = 1.0 - player.t
+			face = KEYS[last_key]
+		player.t = minf(1.0, player.t + delta * PLAYER_SPEED)
+	if player.t >= 1.0:
+		player.from = player.cell
+		if last_key != "":
+			face = KEYS[last_key]
+			if passable(player.cell + face):
+				player.cell += face
+				player.t = 0.0
+	var at := cell_at(player)
+	if grid[at.y][at.x] == FLOOR and powerups.has(at):
+		if powerups[at] == "range":
+			p_range += 1
+		else:
+			p_max_bombs += 1
+		powerups.erase(at)
+		GameManager.add_score(50)
+	if at == exit and enemies.is_empty() and grid[at.y][at.x] == FLOOR:
+		_end(true)
 
-func _update_blasts(delta: float) -> void:
-	for b in blasts:
-		b.t -= delta
-	for b in blasts:
-		if player.cell == b.cell:
-			_end(false)
+func cell_at(a: Dictionary) -> Vector2i:
+	return a.cell if a.t >= 0.5 else a.from
+
+func _update_enemy(e: Dictionary, delta: float) -> void:
+	if e.t < 1.0:
+		e.t = minf(1.0, e.t + delta * ENEMY_SPEED)
+		if e.t < 1.0:
 			return
-		for e in enemies:
-			if e.cell == b.cell:
-				e.dead = true
-				GameManager.add_score(150)
-	enemies = enemies.filter(func(e): return not e.get("dead", false))
-	blasts = blasts.filter(func(b): return b.t > 0.0)
+	e.from = e.cell
+	var options: Array = DIRS.filter(func(d): return passable(e.cell + d))
+	if options.is_empty():
+		return
+	var to: Vector2i = player.cell - e.cell
+	if e.hunter and absi(to.x) + absi(to.y) <= 6 and rng.randf() < 0.7:
+		options.sort_custom(func(a, b): return (to - a).length_squared() < (to - b).length_squared())
+		e.dir = options[0]
+	elif not e.dir in options or (options.size() > 2 and rng.randf() < 0.35):
+		if options.size() > 1:
+			options.erase(-e.dir)
+		e.dir = options[rng.randi_range(0, options.size() - 1)]
+	e.cell += e.dir
+	e.t = 0.0
+
+func _explode(b: Dictionary) -> void:
+	bombs.erase(b)
+	for c in blast_cells(b.cell):
+		blasts[c] = BLAST_TIME
+		if grid[c.y][c.x] == BLOCK:
+			grid[c.y][c.x] = FLOOR
+			GameManager.add_score(5)
+		elif powerups.has(c):
+			powerups.erase(c)
+		for other in bombs.duplicate():
+			if other.cell == c and other in bombs:
+				_explode(other)
+
+## Cases touchées par une bombe : la flamme s'arrête au premier obstacle et le comprend si c'est une caisse.
+func blast_cells(c: Vector2i) -> Array:
+	var out := [c]
+	for d: Vector2i in DIRS:
+		for i in range(1, p_range + 1):
+			var n := c + d * i
+			if grid[n.y][n.x] == WALL:
+				break
+			out.append(n)
+			if grid[n.y][n.x] == BLOCK:
+				break
+	return out
+
+func _check_hits() -> void:
+	for e in enemies.duplicate():
+		if blasts.has(cell_at(e)):
+			enemies.erase(e)
+			corpses.append(pos_of(e))
+			GameManager.add_score(100)
+	if finished:
+		return
+	if blasts.has(cell_at(player)) or enemies.any(func(e): return pos_of(e).distance_to(pos_of(player)) < CELL * 0.6):
+		_end(false)
 
 func _end(victory: bool) -> void:
 	finished = true
+	won = victory
 	if victory:
-		GameManager.add_score(500 + int(round_time) * 3)
+		GameManager.add_score(200 + int(round_time))
 		level_won.emit()
 	else:
 		level_lost.emit()
 
-func _draw_tile(tex: Texture2D, region: Rect2, p: Vector2, size: float) -> void:
-	draw_texture_rect_region(tex, Rect2(p, Vector2(size, size)), region, Color.WHITE)
+func _tile(tex: Texture2D, index: int, p: Vector2, flip := false) -> void:
+	draw_texture_rect_region(tex, Rect2(p - Vector2.ONE * CELL / 2, Vector2(-CELL if flip else CELL, CELL)), Rect2(index * 16, 0, 16, 16))
 
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var enemy_col := Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color("ff5566")
-	draw_rect(Rect2(0, 0, 960, 540), bg)
-	for r in rows:
-		for c in cols:
-			var p := Vector2(ox + c * cell, oy + r * cell)
-			var t: int = grid[r][c]
-			if t == T_FLOOR:
-				_draw_tile(tex_tiles, Rect2(0, 0, 16, 16), p, cell)
-			elif t == T_WALL:
-				_draw_tile(tex_tiles, Rect2(16, 0, 16, 16), p, cell)
-			elif t == T_BLOCK:
-				_draw_tile(tex_block, Rect2(0, 0, 16, 16), p, cell)
-	for p in powerups:
-		if p.taken:
+	draw_rect(Rect2(0, 0, 960, 540), Color("10151c"))
+	for y in ROWS:
+		for x in COLS:
+			var p := _center(Vector2i(x, y))
+			var t: int = grid[y][x]
+			draw_rect(Rect2(p - Vector2.ONE * CELL / 2, Vector2(CELL, CELL)), Color("2f6b3a") if (x + y) % 2 == 0 else Color("2b6336"))
+			if t != FLOOR:
+				_tile(tex_tiles, 3 if t == WALL else 5, p)
+	if grid[exit.y][exit.x] == FLOOR:
+		var on := enemies.is_empty()
+		var r := Rect2(_center(exit) - Vector2(17, 20), Vector2(34, 40))
+		draw_rect(r, Color("ffe066") if on and fposmod(anim_t, 0.5) < 0.3 else Color("6b4a22"))
+		draw_rect(r.grow(-5), Color("1a1208"))
+		draw_circle(_center(exit) + Vector2(8, 2), 3, Color("ffe066"))
+	for c in powerups:
+		if grid[c.y][c.x] != FLOOR:
 			continue
-		var pp := _center(p.cell)
-		draw_circle(pp, 10, Color("ffee66") if p.type == "range" else Color("66ccff"))
-		draw_string(ThemeDB.fallback_font, pp + Vector2(-5, 5), "R" if p.type == "range" else "B", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.BLACK)
+		var p := _center(c)
+		draw_rect(Rect2(p - Vector2(16, 16), Vector2(32, 32)), Color("ffd23f") if powerups[c] == "range" else Color("4cc9f0"))
+		if powerups[c] == "range":
+			draw_colored_polygon([p + Vector2(0, -12), p + Vector2(9, 5), p + Vector2(0, 12), p + Vector2(-9, 5)], Color("e63946"))
+		else:
+			draw_circle(p + Vector2(0, 2), 9, Color("101018"))
+			draw_line(p + Vector2(4, -6), p + Vector2(9, -12), Color("101018"), 3.0)
 	for b in bombs:
-		var bp := _center(b.cell)
-		var pulse = 1.0 + (2.0 - b.timer) * 2.0
-		draw_circle(bp, 10 + pulse, Color(0.1, 0.1, 0.12))
-		draw_arc(bp, 10 + pulse, 0, TAU, 16, Color("ffaa33"), 2.0)
-	for b in blasts:
-		var bp := _center(b.cell)
-		var frame := int((0.4 - b.t) / 0.4 * 7) % 8
-		var col := int(frame / 8) % 8
-		_draw_tile(tex_expl, Rect2(col * 8, frame * 8, 8, 8), bp - Vector2(cell * 0.75, cell * 0.75), cell * 1.5)
+		var p := _center(b.cell)
+		var r := 15.0 + 3.0 * sin(b.timer * (8.0 if b.timer > 0.8 else 24.0))
+		draw_circle(p, r, Color("101018"))
+		draw_circle(p + Vector2(-5, -5), 4, Color(1, 1, 1, 0.7))
+		draw_line(p + Vector2(8, -10), p + Vector2(14, -18), Color("c9b28a"), 3.0)
+		draw_circle(p + Vector2(14, -18), 4, Color("ff7b00") if fposmod(anim_t, 0.2) < 0.1 else Color("ffe066"))
+	for c in blasts:
+		var p := _center(c)
+		var k: float = blasts[c] / BLAST_TIME
+		draw_rect(Rect2(p - Vector2.ONE * CELL / 2, Vector2(CELL, CELL)), Color(1.0, 0.45, 0.05, 0.35 + 0.65 * k))
+		draw_circle(p, CELL * 0.46 * k, Color("ffe066"))
+	for p in corpses:
+		_tile(tex_enemy, 3, p)
 	for e in enemies:
-		draw_circle(e.px + Vector2(0, 12), 12, Color(0, 0, 0, 0.35))
-		e.man.draw_on(self, enemy_col)
-	draw_circle(player.px + Vector2(0, 12), 12, Color(0, 0, 0, 0.35))
-	man.draw_on(self, player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 30), "Portée: %d  |  Bombes: %d" % [p_range, p_max_bombs], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(20, 52), "Ennemis / Foes: %d" % enemies.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(860, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+		var f := int(anim_t * 6.0) % 3
+		draw_texture_rect_region(tex_enemy, Rect2(pos_of(e) - Vector2.ONE * CELL / 2, Vector2(CELL, CELL)), Rect2(f * 16, 0, 16, 16), Color(1.0, 0.45, 0.45) if e.hunter else Color.WHITE)
+	var frame := 0
+	if player.t < 1.0:
+		frame = [0, 1, 0, 2][int(anim_t * 10.0) % 4]
+	if finished and not won:
+		_tile(tex_player, 9, pos_of(player))
+	else:
+		var base := 3 if face == Vector2i.UP else (0 if face == Vector2i.DOWN else 6)
+		_tile(tex_player, base + frame, pos_of(player), face == Vector2i.LEFT)
+	var font := UiTheme.font()
+	var fr := SaveSystem.lang == "fr"
+	var lines := [["Temps" if fr else "Time", int(ceil(round_time))], ["Monstres" if fr else "Monsters", enemies.size()], ["Bombes" if fr else "Bombs", p_max_bombs], ["Flamme" if fr else "Flame", p_range]]
+	for i in lines.size():
+		draw_string(font, Vector2(10, 30 + i * 56), lines[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("b8c4d0"))
+		draw_string(font, Vector2(10, 52 + i * 56), str(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+	if enemies.is_empty() and not finished:
+		draw_string(font, Vector2(850, 30), "SORTIE !" if fr else "EXIT!", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffe066"))
