@@ -1,229 +1,231 @@
 extends StyleBase
 
+const INFO := {
+	"title": "Wordtris",
+	"fr": "Flèches : bouger la lettre, bas : vite   Espace : lâcher",
+	"en": "Arrows: move the letter, down: faster   Space: drop",
+	"stick4": true,
+	"goal_fr": "Forme des mots de 3 à 5 lettres, à l'horizontale ou vers le bas.",
+	"goal_en": "Make words of 3 to 5 letters, across or downwards.",
+}
+
+const COLS := 7
+const ROWS := 10
+const CELL := 48.0
+const OX := 312.0
+const OY := 34.0
+const FALL := 0.6
+const COMMON := {"fr": "eeeaaiisstnrulodcmp", "en": "eeeaaiisttnrolhdcmp"}
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
-
-const PW := 960.0
-const PH := 540.0
-const COLS := 10
-const ROWS := 20
-const CELL := 22.0
-const OX := 110.0
-const OY := 50.0
-const PANEL_X := 380.0
-const VOWELS := "AEIOUY"
-
-const WORDS := [
-	"ARC", "GOD", "TOWER", "STAR", "MOON", "FIRE", "WATER", "LIGHT", "DARK", "PLAY",
-	"GAME", "LEVEL", "SEED", "LUCK", "HERO", "KING", "LOVE", "TIME", "CODE", "MATH",
-	"NOTE", "BOLT", "COLD", "GOLD", "ITEM", "MANA", "PORT", "RUNE", "SWORD", "ULTRA",
-	"VOID", "WIND", "ZONE", "QUEST", "TEMPLE", "BLADE", "CROWN", "DREAM", "FLAME", "GHOST",
-	"HEART", "MAGIC", "PIXEL", "POWER", "ROBOT", "STORM", "BRAVE", "CHAOS", "DANCE", "EMBER",
-	"FROST", "GLORY", "HASTE", "IVORY", "JUICE", "KARMA", "LASER", "MYTH", "NOBLE", "ORBIT",
-	"PRISM", "QUARK", "RAPID", "SOLAR", "TIGER", "UNITY", "VIVID", "WALTZ", "YIELD", "ZESTY",
-	"CAT", "DOG", "SUN", "RUN", "FUN", "SKY", "SEA", "CAR", "BUS", "HAT",
-	"BAT", "MAP", "PEN", "BOX", "FOX", "OWL", "APE", "ELM", "OAK", "PIE",
-	"ARM", "LEG", "EYE", "EAR", "TOE", "HIP", "LIP", "GUM", "TEA", "JAM",
-	"HONEY", "APPLE", "GRAPE", "LEMON", "BREAD", "CHEESE", "BUTTER", "SUGAR", "PEPPER", "ONION",
-	"STONE", "CLOUD", "RIVER", "OCEAN", "BEACH", "HILL", "MUSIC", "PIANO", "DISCO", "PARTY",
-	"HOUSE", "CHAIR", "TABLE", "DOOR", "WATCH", "PHONE", "MONEY", "HAPPY", "SMILE", "ANGEL",
-]
-
 var word_set := {}
+var magic_list: PackedStringArray
 var grid: Array = []
-var cur_letter := "A"
-var cur_x := 0
+var cur := "a"
+var queue: Array = []  # lettres à venir, les 3 premières sont affichées
+var cur_x := 3
 var cur_y := 0
 var acc := 0.0
-var score := 0
-var target := 2000
-var time_left := 180.0
-var cascades := 0
+var repeat_t := 0.0
+var magic := ""
+var made := 0
+var target := 6
+var clearing := {}
+var clear_t := 0.0
 var last_words: Array = []
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 4747
 	palette = data.params.get("palette", {})
-	target = int(data.params.get("wt_target", 2000))
-	time_left = data.params.get("wt_time", 180.0)
-	word_set.clear()
-	for w in WORDS:
-		word_set[w] = true
-		word_set[w.reverse()] = true
-	grid.clear()
+	target = 6 + (int(data.params.get("wt_target", 2000)) - 1500) / 500
+	for n in [3, 4, 5]:
+		for w in WordList.words(SaveSystem.lang, n):
+			word_set[w] = true
+	magic_list = WordList.words(SaveSystem.lang, 4) + WordList.words(SaveSystem.lang, 5).slice(0, 200)
 	for r in ROWS:
 		var row: Array = []
-		for c in COLS:
-			row.append("")
+		row.resize(COLS)
+		row.fill("")
 		grid.append(row)
-	score = 0
-	cascades = 0
-	last_words.clear()
-	acc = 0.0
-	finished = false
+	_new_magic()
 	_spawn()
 
+func _new_magic() -> void:
+	magic = magic_list[rng.randi_range(0, magic_list.size() - 1)]
+	queue.clear()
+	_refill()
+
+## Les lettres distribuées sont celles du mot magique, dans le désordre, avec 2 intruses.
+func _refill() -> void:
+	var bag: Array = magic.split("")
+	var common: String = COMMON[SaveSystem.lang]
+	for i in 2:
+		bag.append(common[rng.randi_range(0, common.length() - 1)])
+	while not bag.is_empty():
+		queue.append(bag.pop_at(rng.randi_range(0, bag.size() - 1)))
+
 func _spawn() -> void:
-	if rng.randf() < 0.45:
-		cur_letter = VOWELS[rng.randi_range(0, VOWELS.length() - 1)]
-	else:
-		cur_letter = char(rng.randi_range(65, 90))
+	while queue.size() < 4:
+		_refill()
+	cur = queue.pop_front()
 	cur_x = COLS / 2
 	cur_y = 0
+	acc = 0.0
 	if grid[0][cur_x] != "":
-		finished = true
-		level_lost.emit()
+		_end(false)
 
-func _land() -> void:
-	grid[cur_y][cur_x] = cur_letter
-	_resolve()
-	if not finished:
-		_spawn()
-
-func _resolve() -> void:
-	var depth := 0
-	while true:
-		var found := _find_words()
-		if found.is_empty():
-			break
-		depth += 1
-		cascades = maxi(cascades, depth)
-		var cells := {}
-		var base := 0
-		for entry in found:
-			var w: String = entry.word
-			base += w.length() * w.length() * 50
-			for cell in entry.cells:
-				cells[cell] = true
-		var pts := base * depth
-		score += pts
-		GameManager.add_score(pts)
-		last_words.clear()
-		for entry in found:
-			last_words.append(entry.word)
-		for cell in cells.keys():
-			grid[cell.y][cell.x] = ""
-		_apply_gravity()
-	if score >= target and not finished:
-		finished = true
-		GameManager.add_score(300)
-		level_won.emit()
-
-func _apply_gravity() -> void:
-	for c in COLS:
-		var stack: Array = []
-		for r in range(ROWS - 1, -1, -1):
-			if grid[r][c] != "":
-				stack.append(grid[r][c])
-		for r in ROWS:
-			grid[r][c] = ""
-		var i := 0
-		for r in range(ROWS - 1, ROWS - 1 - stack.size(), -1):
-			grid[r][c] = stack[i]
-			i += 1
-
-const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]
-
-func _find_words() -> Array:
-	var found: Array = []
-	for r in ROWS:
-		for c in COLS:
-			if grid[r][c] == "":
-				continue
-			for d in DIRS:
-				var pr = r - d.y
-				var pc = c - d.x
-				if pr >= 0 and pr < ROWS and pc >= 0 and pc < COLS and grid[pr][pc] != "":
-					continue
-				var run := ""
-				var cells: Array = []
-				var rr := r
-				var cc := c
-				while rr >= 0 and rr < ROWS and cc >= 0 and cc < COLS and grid[rr][cc] != "":
-					run += grid[rr][cc]
-					cells.append(Vector2i(cc, rr))
-					rr += d.y
-					cc += d.x
-				_check_run(run, cells, found)
-	return found
-
-func _check_run(run: String, cells: Array, found: Array) -> void:
-	var n := run.length()
-	if n < 3:
-		return
-	for start in n - 2:
-		for l in range(3, n - start + 1):
-			var sub := run.substr(start, l)
-			if word_set.has(sub):
-				var dup := false
-				for e in found:
-					if e.word == sub:
-						dup = true
-						break
-				if not dup:
-					found.append({"word": sub, "cells": cells.slice(start, start + l)})
-
-func _interval() -> float:
-	return 0.55
-
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	queue_redraw()
 	if finished:
 		return
-	time_left -= delta
-	if time_left <= 0.0:
-		finished = true
-		level_lost.emit()
+	if clear_t > 0.0:
+		clear_t -= delta
+		if clear_t <= 0.0:
+			_apply_clear()
 		return
-	var soft := Input.is_action_pressed("ui_down")
-	if Input.is_action_just_pressed("ui_left") and cur_x > 0 and grid[cur_y][cur_x - 1] == "" and (cur_y == ROWS - 1 or grid[cur_y + 1][cur_x - 1] != "" or _can_move_down()):
-		cur_x -= 1
-	if Input.is_action_just_pressed("ui_right") and cur_x < COLS - 1 and grid[cur_y][cur_x + 1] == "" and (cur_y == ROWS - 1 or grid[cur_y + 1][cur_x + 1] != "" or _can_move_down()):
-		cur_x += 1
-	if Input.is_action_just_pressed("btn_b"):
-		while _can_move_down():
+	var dir := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
+	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
+		repeat_t = 0.22
+		_side(dir)
+	elif dir != 0:
+		repeat_t -= delta
+		if repeat_t <= 0.0:
+			repeat_t = 0.08
+			_side(dir)
+	if Input.is_action_just_pressed("ui_accept"):
+		while _free(cur_x, cur_y + 1):
 			cur_y += 1
 		_land()
-		queue_redraw()
 		return
-	acc += delta * (16.0 if soft else 1.0)
-	while acc >= _interval():
-		acc -= _interval()
-		if _can_move_down():
+	acc += delta
+	if acc >= (0.05 if Input.is_action_pressed("ui_down") else FALL):
+		acc = 0.0
+		if _free(cur_x, cur_y + 1):
 			cur_y += 1
 		else:
 			_land()
-			queue_redraw()
-			return
-	queue_redraw()
 
-func _can_move_down() -> bool:
-	return cur_y + 1 >= ROWS or grid[cur_y + 1][cur_x] == ""
+func _free(x: int, y: int) -> bool:
+	return x >= 0 and x < COLS and y < ROWS and grid[y][x] == ""
 
-func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "0a0a1a"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color(palette.get("well", "101028")))
-	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color(palette.get("wall", "00ffff")), false, 2.0)
-	var font := UiTheme.font()
-	for r in ROWS:
-		for c in COLS:
+func _side(dir: int) -> void:
+	if _free(cur_x + dir, cur_y):
+		cur_x += dir
+
+func _land() -> void:
+	grid[cur_y][cur_x] = cur
+	_resolve()
+
+func _resolve() -> void:
+	var found := find_words(grid)
+	if found.is_empty():
+		if made >= target:
+			_end(true)
+		else:
+			_spawn()
+		return
+	clear_t = 0.7
+	last_words = []
+	for e in found:
+		last_words.append(e.word)
+		for p in e.cells:
+			clearing[p] = true
+		if e.word == magic:  # comme dans l'original : le mot magique vide le puits
+			made += 2
+			GameManager.add_score(60)
+			for r in ROWS:
+				for c in COLS:
+					if grid[r][c] != "":
+						clearing[Vector2i(c, r)] = true
+		else:
+			made += 1
+			GameManager.add_score(10 * e.word.length())
+
+func _apply_clear() -> void:
+	for p in clearing:
+		grid[p.y][p.x] = ""
+	clearing.clear()
+	for c in COLS:
+		var write := ROWS - 1
+		for r in range(ROWS - 1, -1, -1):
 			var l: String = grid[r][c]
 			if l != "":
-				draw_rect(Rect2(OX + c * CELL + 1, OY + r * CELL + 1, CELL - 2, CELL - 2), Color(palette.get("block", "8888ff")))
-				draw_string(font, Vector2(OX + c * CELL + 6, OY + r * CELL + 16), l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
-	if not finished:
-		draw_rect(Rect2(OX + cur_x * CELL + 1, OY + cur_y * CELL + 1, CELL - 2, CELL - 2), Color(palette.get("player", "ffee00")))
-		draw_string(font, Vector2(OX + cur_x * CELL + 6, OY + cur_y * CELL + 16), cur_letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("111111"))
-	var txt: Color = Color(palette.get("pellet", "ffffff"))
-	draw_string(font, Vector2(PANEL_X, 40), "WORDTRIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(palette.get("player", "ffee00")))
-	draw_string(font, Vector2(PANEL_X, 70), "Score %d / %d" % [score, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PANEL_X, 92), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PANEL_X, 114), "Cascades max %d" % cascades, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	var wy := 150
-	for w in last_words.slice(maxi(0, last_words.size() - 4)):
-		draw_string(font, Vector2(PANEL_X, wy), "MOT: %s" % w, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffee00"))
-		wy += 22
-	draw_string(font, Vector2(PANEL_X, 500), "G/D = colonne  Bas = vite" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
-	draw_string(font, Vector2(PANEL_X, 520), "X = lacher  Mots >= 3 lettres, 4 directions" % [], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+				grid[r][c] = ""
+				grid[write][c] = l
+				write -= 1
+	if last_words.has(magic) and made < target:
+		_new_magic()
+	_resolve()
+
+## Mots lus de gauche à droite ou de haut en bas. Le plus long d'abord, sans chevauchement sur une même ligne.
+func find_words(g: Array) -> Array:
+	var found: Array = []
+	for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+		var used := {}
+		for n in [5, 4, 3]:
+			for r in ROWS - (n - 1) * d.y:
+				for c in COLS - (n - 1) * d.x:
+					var w := ""
+					var cells: Array = []
+					for i in n:
+						var p: Vector2i = Vector2i(c, r) + d * i
+						if g[p.y][p.x] == "" or used.has(p):
+							break
+						w += g[p.y][p.x]
+						cells.append(p)
+					if cells.size() == n and word_set.has(w):
+						found.append({"word": w, "cells": cells})
+						for p in cells:
+							used[p] = true
+	return found
+
+func _end(victory: bool) -> void:
+	finished = true
+	if victory:
+		GameManager.add_score(200)
+		level_won.emit()
+	else:
+		level_lost.emit()
+
+func _tile(p: Vector2, l: String, s: float, col: Color) -> void:
+	draw_rect(Rect2(p + Vector2(2, 2), Vector2(s - 4, s - 4)), col)
+	draw_rect(Rect2(p + Vector2(2, s - 7), Vector2(s - 4, 5)), col.darkened(0.3))
+	var f := int(s * 0.5)
+	draw_string(UiTheme.font(), p + Vector2((s - f) / 2 + 1, s * 0.5 + f * 0.5), l.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, f, Color("1a1a2a"))
+
+func _draw() -> void:
+	var fr := SaveSystem.lang == "fr"
+	var font := UiTheme.font()
+	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "0a0a1a")))
+	draw_rect(Rect2(OX, OY, COLS * CELL, ROWS * CELL), Color("0c0c18"))
+	for c in range(1, COLS):
+		draw_line(Vector2(OX + c * CELL, OY), Vector2(OX + c * CELL, OY + ROWS * CELL), Color(1, 1, 1, 0.07))
+	draw_rect(Rect2(OX - 3, OY - 3, COLS * CELL + 6, ROWS * CELL + 6), Color("8899cc"), false, 3.0)
+	for r in ROWS:
+		for c in COLS:
+			if grid[r][c] != "":
+				var hot: bool = clearing.has(Vector2i(c, r)) and int(clear_t * 10) % 2 == 0
+				_tile(Vector2(OX + c * CELL, OY + r * CELL), grid[r][c], CELL, Color.WHITE if hot else (Color("66ff99") if clearing.has(Vector2i(c, r)) else Color("b9a4e8")))
+	if clear_t <= 0.0 and not finished:
+		var gy := cur_y
+		while _free(cur_x, gy + 1):
+			gy += 1
+		draw_rect(Rect2(OX + cur_x * CELL + 3, OY + gy * CELL + 3, CELL - 6, CELL - 6), Color(1, 0.9, 0.3, 0.6), false, 2.0)
+		_tile(Vector2(OX + cur_x * CELL, OY + cur_y * CELL), cur, CELL, Color("ffd83a"))
+	draw_string(font, Vector2(40, 60), "MOTS" if fr else "WORDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+	draw_string(font, Vector2(40, 98), "%d/%d" % [made, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+	if clear_t > 0.0 or not last_words.is_empty():
+		for i in last_words.size():
+			draw_string(font, Vector2(40, 170 + i * 26), last_words[i].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("66ff99"))
+	var nx := OX + COLS * CELL + 30
+	draw_string(font, Vector2(nx, 60), "MOT MAGIQUE" if fr else "MAGIC WORD", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+	for i in magic.length():
+		_tile(Vector2(nx + i * 44, 72), magic[i], 42, Color("ffb347"))
+	draw_string(font, Vector2(nx, 142), "Vaut 2 mots et" if fr else "Counts as 2 and", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("aaaacc"))
+	draw_string(font, Vector2(nx, 162), "vide le puits" if fr else "clears the well", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("aaaacc"))
+	draw_string(font, Vector2(nx, 230), "SUIVANTES" if fr else "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("aaaacc"))
+	for i in 3:
+		_tile(Vector2(nx + i * 48, 244), queue[i], 44, Color("ffd83a") if i == 0 else Color("a89550"))
