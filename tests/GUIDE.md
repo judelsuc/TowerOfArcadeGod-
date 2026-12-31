@@ -32,3 +32,19 @@ Interdit : adoucir `tests/run.py` ou `tests/play.gd`, donner au robot une aide q
 vider un jeu de son défi pour que le robot gagne.
 Dans `procgen/level_generator.gd`, on peut changer les bornes d'un paramètre de son jeu, mais pas ajouter,
 retirer ou déplacer un appel à `rng` : cela changerait tous les autres jeux.
+
+## Graphismes
+Le jeu doit être beau, pas seulement lisible : c'est une demande explicite. Aucun jeu fini ne montre de simples
+rectangles, cercles ou traits pour ses personnages, ennemis, décors et objets.
+- Images : les packs CC0 de Kenney sont dans `/home/julien/Dev/TowerOfArcadeGod-wt/_art/<pack>` (hors du repo).
+  Regarder d'abord les `Preview.png` / `Sample.png` des packs. Copier seulement les fichiers utilisés dans
+  `assets/sprites/<famille>/`, avec un `SOURCE.md` (pack, auteur, licence, adresse opengameart.org/content/<pack>).
+  Rester sous 1 Mo par jeu. Un seul style par jeu : ne pas mêler pixel art et dessin lisse.
+- Dessin : `Sprites.draw_centered`, `Sprites.draw_rotated`, etc. Pixel art : `texture_filter = TEXTURE_FILTER_NEAREST`
+  et une échelle entière.
+- Le héros reste le bonhomme `StickMan` (identité du projet) quand le joueur est un humain, sauf si un autre personnage
+  s'impose. Il est maintenant dessiné avec contour, volume et bandeau. Ses ennemis peuvent être des sprites.
+- Décor : un fond complet (ciel, relief, sol texturé), jamais un aplat vide.
+- Vie : `Fx` (`core/fx.gd`) pour explosions, éclats, poussière, points qui montent, secousse. Animer ce qui vit.
+- Texte et jauges : `UiTheme.text` et `UiTheme.bar`, jamais la police par défaut.
+- Un sprite ne change pas la zone de collision : elle doit correspondre à ce qu'on voit.
