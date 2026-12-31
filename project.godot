@@ -18,6 +18,7 @@ TowerManager="*res://autoload/tower_manager.gd"
 LevelLoader="*res://autoload/level_loader.gd"
 SaveSystem="*res://autoload/save_system.gd"
 MusicManager="*res://autoload/music_manager.gd"
+TouchControls="*res://autoload/touch_controls.gd"
 
 [display]
 

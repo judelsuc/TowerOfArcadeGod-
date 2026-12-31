@@ -191,20 +191,48 @@ func joints() -> Array[Vector2]:
 		world_ang.append(wa)
 		var base: Vector2 = pos if i == 0 else pts[PARENTS[i]]
 		var p: Vector2 = base + Vector2(sin(wa), -cos(wa)) * LENGTHS[i]
-		if facing < 0:
-			p.x = pos.x - (p.x - pos.x)
 		pts.append(p)
+	# Miroir à la fin : le faire en route inverserait chaque articulation une fois sur deux.
+	if facing < 0:
+		for i in pts.size():
+			pts[i].x = 2.0 * pos.x - pts[i].x
 	return pts
 
-func draw_on(c: CanvasItem, color: Color, width: float = 4.0) -> void:
+## Dessine le héros : contour sombre, membres arrondis, bras et jambe arrière ombrés, bandeau, yeux.
+## scarf : couleur du bandeau (transparent = aucun).
+func draw_on(c: CanvasItem, color: Color, width: float = 4.0, scarf := Color("e23b4e")) -> void:
 	var p := joints()
-	c.draw_circle(p[2] + Vector2(0, -HEAD_RADIUS), HEAD_RADIUS, color)
-	c.draw_line(p[0], p[1], color, width)
-	c.draw_line(p[1], p[3], color, width)
-	c.draw_line(p[3], p[4], color, width)
-	c.draw_line(p[1], p[5], color, width)
-	c.draw_line(p[5], p[6], color, width)
-	c.draw_line(p[0], p[7], color, width)
-	c.draw_line(p[7], p[8], color, width)
-	c.draw_line(p[0], p[9], color, width)
-	c.draw_line(p[9], p[10], color, width)
+	var w := width * 1.7
+	var ink := color.darkened(0.78)
+	ink.a = color.a
+	var back := color.darkened(0.28)
+	var dir := 1.0 if facing >= 0 else -1.0
+	var head := p[2] + Vector2(0, -HEAD_RADIUS)
+	var foot_a := p[8] + Vector2(dir * 5.0, 0)
+	var foot_b := p[10] + Vector2(dir * 5.0, 0)
+	var limbs := [
+		[[p[1], p[5], p[6]], back, w], [[p[0], p[9], p[10], foot_b], back, w],
+		[[p[0], p[1]], color, w * 1.5],
+		[[p[0], p[7], p[8], foot_a], color, w], [[p[1], p[3], p[4]], color, w],
+	]
+	for l in limbs:
+		_limb(c, l[0], ink, l[2] + 4.0)
+	c.draw_circle(head, HEAD_RADIUS + 3.0, ink)
+	for l in limbs:
+		_limb(c, l[0], l[1], l[2])
+	c.draw_circle(head, HEAD_RADIUS + 1.0, color)
+	c.draw_circle(head + Vector2(-dir * 3.0, -4.0), HEAD_RADIUS * 0.35, color.lightened(0.45))
+	if scarf.a > 0.0:
+		var knot := head + Vector2(-dir * (HEAD_RADIUS + 0.5), -3.0)
+		c.draw_line(knot, head + Vector2(dir * (HEAD_RADIUS + 0.5), -3.0), scarf, 4.0)
+		var sway := sin(anim_time * 9.0 + pos.x * 0.05) * 3.0
+		c.draw_line(knot, knot + Vector2(-dir * 9.0, 3.0 + sway), scarf, 3.0)
+		c.draw_line(knot, knot + Vector2(-dir * 7.0, 8.0 - sway * 0.5), scarf.darkened(0.2), 3.0)
+	c.draw_circle(head + Vector2(dir * 3.0, 2.0), 1.7, ink)
+	c.draw_circle(head + Vector2(dir * 7.5, 2.0), 1.7, ink)
+
+func _limb(c: CanvasItem, pts: Array, color: Color, w: float) -> void:
+	for i in pts.size():
+		c.draw_circle(pts[i], w * 0.5, color)
+		if i > 0:
+			c.draw_line(pts[i - 1], pts[i], color, w)

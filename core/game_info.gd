@@ -15,3 +15,10 @@ static func controls(style_id: int) -> String:
 
 static func goal(style_id: int) -> String:
 	return of(style_id).get("goal_" + SaveSystem.lang, "")
+
+## Un jeu sans INFO n'est pas encore réparé : il reste jouable en entraînement, mais ne sort pas dans une partie.
+static func repaired(style_id: int) -> bool:
+	return not of(style_id).is_empty()
+
+static func repaired_ids() -> Array:
+	return range(StyleRegistry.FAMILIES.size()).filter(repaired)

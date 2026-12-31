@@ -1,247 +1,389 @@
 extends StyleBase
+## Pac-Man : labyrinthe symétrique sans cul-de-sac, maison des fantômes au centre.
+## Un acteur = {cell, dir, p} : il va de cell vers cell + dir, p de 0 à 1.
 
-@onready var camera: Camera2D = $Camera2D
-@onready var bg: ParallaxBG = $ParallaxBG
+const INFO := {
+	"title": "Pac-Man",
+	"stick4": true,
+	"fr": "Flèches : changer de direction",
+	"en": "Arrows: change direction",
+	"goal_fr": "Mange toutes les pastilles. Les grosses rendent les fantômes vulnérables.",
+	"goal_en": "Eat every pellet. The big ones make the ghosts vulnerable.",
+}
 
-var cell := 44
+const DIRS := [Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT]
+const PLAYER_SPEED := 6.0
+const GHOST_SPEED := 3.9
+const FRIGHT_SPEED := 2.8
+const EYES_SPEED := 12.0
+const FRIGHT_TIME := 7.0
+const SCATTER_TIME := 7.0
+const CHASE_TIME := 14.0
+const SPRITES := [Vector2(3, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 2)]
+const RELEASE := [0.0, 3.0, 8.0, 14.0]
+
+var cell := 34
+var origin := Vector2.ZERO
 var cols := 19
 var rows := 11
-var world := Vector2.ZERO
-var ghost_home := Vector2i(9, 5)
-var tunnel_rows: Array = []
-
+var home := Vector2i(9, 5)
+var door := Vector2i(9, 4)
 var grid: Array = []
 var pellets: Dictionary = {}
-var power_pellets: Array[Vector2i] = []
+var power_pellets: Dictionary = {}
 var player: Dictionary = {}
+var want := Vector2i.LEFT
 var ghosts: Array = []
+var tries := 2
+var pause := 0.0
+var ghost_combo := 0
+var fright := 0.0
+var clock := 0.0
+var finished := false
+var anim_t := 0.0
+var popups: Array = []
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
-var frightened_timer: float = 0.0
-var finished: bool = false
-var anim_t: float = 0.0
 var ghost_tex := load("res://assets/sprites/pacman/ghosts.png")
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 777
 	palette = data.params.get("palette", {})
-	bg.z_index = -100
-	bg.setup_bg(data.seed, palette, data.params.get("theme", "neon"))
 	cols = data.params.get("maze_cols", 19)
 	rows = data.params.get("maze_rows", 11)
-	cell = clampi(int(min(48.0, (1920.0 - 48.0) / cols, (1080.0 - 60.0) / rows)), 24, 48)
-	world = Vector2(cols * cell, rows * cell)
-	ghost_home = Vector2i(cols / 2, rows / 2)
-	tunnel_rows = data.params.get("tunnels", [])
-	_generate_maze()
-	_place_entities()
-	camera.position = player.pos
+	cell = mini(940 / cols, 524 / rows)
+	origin = ((Vector2(960, 540) - Vector2(cols, rows) * cell) / 2).floor()
+	home = Vector2i(cols / 2, rows / 2)
+	door = home + Vector2i.UP
+	_generate(data.params.get("tunnels", []))
+	_place()
 
-func _generate_maze() -> void:
+func _carve(c: Vector2i) -> void:
+	grid[c.y][c.x] = false
+	grid[c.y][cols - 1 - c.x] = false
+
+func _in_house(c: Vector2i) -> bool:
+	return absi(c.x - home.x) <= 3 and absi(c.y - home.y) <= 1
+
+func _on_ring(c: Vector2i) -> bool:
+	return absi(c.x - home.x) <= 4 and absi(c.y - home.y) <= 2 and not _in_house(c)
+
+func _generate(tunnels: Array) -> void:
 	grid.clear()
 	for y in rows:
 		var row: Array = []
-		for x in cols:
-			row.append(true)
+		row.resize(cols)
+		row.fill(true)
 		grid.append(row)
-	var stack: Array[Vector2i] = [Vector2i(1, 1)]
-	grid[1][1] = false
+	for y in range(home.y - 2, home.y + 3):
+		for x in range(home.x - 4, home.x + 5):
+			if _on_ring(Vector2i(x, y)):
+				grid[y][x] = false
+	# Moitié gauche creusée au hasard et recopiée à droite ; l'anneau autour de la maison sert de départ.
+	var stack: Array[Vector2i] = []
+	for y in range(home.y - 2, home.y + 3, 2):
+		for x in range(home.x - 4, home.x + 1, 2):
+			if _on_ring(Vector2i(x, y)):
+				stack.append(Vector2i(x, y))
 	while not stack.is_empty():
-		var cur: Vector2i = stack[stack.size() - 1]
-		var neighbors: Array[Vector2i] = []
-		for d in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
-			var n: Vector2i = cur + d
-			if n.x > 0 and n.x < cols - 1 and n.y > 0 and n.y < rows - 1 and grid[n.y][n.x]:
-				neighbors.append(n)
-		if neighbors.is_empty():
+		var cur: Vector2i = stack.back()
+		var next: Array[Vector2i] = []
+		for d: Vector2i in DIRS:
+			var n := cur + d * 2
+			if n.x > 0 and n.x <= home.x and n.y > 0 and n.y < rows - 1 and not _in_house(n) and grid[n.y][n.x]:
+				next.append(d)
+		if next.is_empty():
 			stack.pop_back()
-		else:
-			var nxt: Vector2i = neighbors[rng.randi_range(0, neighbors.size() - 1)]
-			grid[(cur.y + nxt.y) / 2][(cur.x + nxt.x) / 2] = false
-			grid[nxt.y][nxt.x] = false
-			stack.append(nxt)
-	for r in tunnel_rows:
-		if r >= 1 and r < rows - 1:
-			for x in cols:
-				grid[r][x] = false
-	for dy in range(-1, 2):
-		for dx in range(-2, 3):
-			var pc := ghost_home + Vector2i(dx, dy)
-			if pc.x > 0 and pc.x < cols - 1 and pc.y > 0 and pc.y < rows - 1:
-				grid[pc.y][pc.x] = false
-	pellets.clear()
+			continue
+		var d: Vector2i = next[rng.randi_range(0, next.size() - 1)]
+		_carve(cur + d)
+		_carve(cur + d * 2)
+		stack.append(cur + d * 2)
+	# Aucun cul-de-sac : chaque case a au moins deux sorties.
+	for y in range(1, rows - 1, 2):
+		for x in range(1, home.x + 1, 2):
+			var c := Vector2i(x, y)
+			if _in_house(c):
+				continue
+			var closed: Array[Vector2i] = []
+			for d: Vector2i in DIRS:
+				var n := c + d * 2
+				if grid[c.y + d.y][c.x + d.x] and n.x > 0 and n.x < cols - 1 and n.y > 0 and n.y < rows - 1 and not _in_house(n):
+					closed.append(d)
+			while _exits(c) < 2 and not closed.is_empty():
+				_carve(c + closed.pop_at(rng.randi_range(0, closed.size() - 1)))
+	for r in tunnels if tunnels else [home.y]:
+		_carve(Vector2i(0, clampi(int(r) | 1, 1, rows - 2)))
 	for y in rows:
 		for x in cols:
 			if not grid[y][x]:
 				pellets[Vector2i(x, y)] = true
-	power_pellets = [Vector2i(1, 1), Vector2i(cols - 2, 1), Vector2i(1, rows - 2), Vector2i(cols - 2, rows - 2)]
+	for x in [1, cols - 2]:
+		for y in [1, rows - 2]:
+			power_pellets[Vector2i(x, y)] = true
+			pellets.erase(Vector2i(x, y))
 
-func _place_entities() -> void:
-	var start := Vector2i(cols / 2, rows - 2)
-	pellets[start] = false
-	for dy in range(-1, 2):
-		for dx in range(-2, 3):
-			pellets[ghost_home + Vector2i(dx, dy)] = false
-	player = {"pos": _center(start), "dir": Vector2.ZERO, "next_dir": Vector2(-1, 0)}
+func _exits(c: Vector2i) -> int:
+	var n := 0
+	for d: Vector2i in DIRS:
+		n += int(not grid[c.y + d.y][c.x + d.x])
+	return n
+
+func _place() -> void:
+	var start := Vector2i(home.x, rows - 2)
+	pellets.erase(start)
+	want = Vector2i.LEFT
+	fright = 0.0
+	clock = 0.0
 	ghosts.clear()
+	player = {"cell": start, "dir": Vector2i.ZERO, "p": 0.0, "face": Vector2i.LEFT}
 	for i in 4:
-		var gc := ghost_home + Vector2i(i - 2, 0)
-		ghosts.append({"pos": _center(gc), "dir": Vector2.ZERO, "index": i, "sprite": rng.randi_range(0, 23)})
+		var c := door + Vector2i.UP if i == 0 else home + Vector2i(i - 2, 0)
+		ghosts.append({"cell": c, "dir": Vector2i.LEFT if i == 0 else Vector2i.ZERO, "p": 0.0, "index": i, "state": "out" if i == 0 else "wait", "fright": false})
 
 func _center(c: Vector2i) -> Vector2:
-	return Vector2(c) * cell + Vector2(cell, cell) * 0.5
+	return origin + (Vector2(c) + Vector2(0.5, 0.5)) * cell
 
-func _cell_of(pos: Vector2) -> Vector2i:
-	return Vector2i(int(pos.x) / cell, int(pos.y) / cell)
+func pos_of(a: Dictionary) -> Vector2:
+	return _center(a.cell) + Vector2(a.dir) * a.p * cell
 
-func _valid(c: Vector2i) -> bool:
-	if c.y < 0 or c.y >= rows:
-		return false
-	if c.x < 0 or c.x >= cols:
-		return c.y in tunnel_rows
-	return not grid[c.y][c.x]
+func _wrap(c: Vector2i) -> Vector2i:
+	return Vector2i(posmod(c.x, cols), c.y)
+
+func open(c: Vector2i) -> bool:
+	c = _wrap(c)
+	return c.y >= 0 and c.y < rows and not grid[c.y][c.x]
 
 func _physics_process(delta: float) -> void:
+	anim_t += delta
+	queue_redraw()
+	for p in popups:
+		p.t -= delta
+	popups = popups.filter(func(p): return p.t > 0.0)
 	if finished:
 		return
-	anim_t += delta
-	if frightened_timer > 0.0:
-		frightened_timer -= delta
-	var dir := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		dir = Vector2(-1, 0)
-	elif Input.is_action_pressed("ui_right"):
-		dir = Vector2(1, 0)
-	elif Input.is_action_pressed("ui_up"):
-		dir = Vector2(0, -1)
-	elif Input.is_action_pressed("ui_down"):
-		dir = Vector2(0, 1)
-	player.next_dir = dir
-	_move_entity(player, delta, 150.0, _player_decide)
-	var gspeed := 70.0 if frightened_timer > 0.0 else 115.0
-	for g in ghosts:
-		_move_entity(g, delta, gspeed, func(c: Vector2i, cur: Vector2) -> Vector2: return _ghost_decide(g, c, cur))
+	if pause > 0.0:
+		pause -= delta
+		if pause <= 0.0:
+			_place()
+		return
+	clock += delta
+	if fright > 0.0:
+		fright -= delta
+		if fright <= 0.0:
+			for g in ghosts:
+				g.fright = false
+	# La dernière direction pressée compte ; relâchée, on revient à celle qui reste tenue.
+	var held := Vector2i.ZERO
+	var still := false
+	var just := false
+	for k in [["ui_left", Vector2i.LEFT], ["ui_right", Vector2i.RIGHT], ["ui_up", Vector2i.UP], ["ui_down", Vector2i.DOWN]]:
+		if Input.is_action_just_pressed(k[0]):
+			want = k[1]
+			just = true
+		elif Input.is_action_pressed(k[0]):
+			held = k[1]
+			still = still or want == held
+	if held != Vector2i.ZERO and not still and not just:
+		want = held
+	if player.dir != Vector2i.ZERO and want == -player.dir:
+		_reverse(player)
+	_advance(player, PLAYER_SPEED * delta, _player_dir)
+	if player.dir != Vector2i.ZERO:
+		player.face = player.dir
 	_eat()
-	_check_ghost_collision()
-	_check_win()
-	camera.position = player.pos
-	queue_redraw()
+	if pellets.is_empty() and power_pellets.is_empty():
+		finished = true
+		GameManager.add_score(200)
+		level_won.emit()
+		return
+	for g in ghosts:
+		_update_ghost(g, delta)
+		if finished or pause > 0.0:
+			return
 
-func _move_entity(e: Dictionary, delta: float, speed: float, decide: Callable) -> void:
-	var c := _cell_of(e.pos)
-	var center := _center(c)
-	if e.pos.distance_to(center) <= speed * delta + 0.5:
-		e.pos = center
-		e.dir = decide.call(c, e.dir)
-	if e.dir != Vector2.ZERO and not _valid(c + Vector2i(e.dir)):
-		e.dir = Vector2.ZERO
-		e.pos = center
+func _reverse(a: Dictionary) -> void:
+	if a.p > 0.0:
+		a.cell = _wrap(a.cell + a.dir)
+		a.p = 1.0 - a.p
+	a.dir = -a.dir
+
+func _advance(a: Dictionary, dist: float, decide: Callable) -> void:
+	if a.p == 0.0:
+		a.dir = decide.call(a)
+	while dist > 0.0 and a.dir != Vector2i.ZERO:
+		var step := minf(dist, 1.0 - a.p)
+		a.p += step
+		dist -= step
+		if a.p < 0.9999:
+			return
+		a.cell = _wrap(a.cell + a.dir)
+		a.p = 0.0
+		a.dir = decide.call(a)
+
+func _player_dir(a: Dictionary) -> Vector2i:
+	if want != Vector2i.ZERO and open(a.cell + want):
+		return want
+	return a.dir if open(a.cell + a.dir) else Vector2i.ZERO
+
+func _update_ghost(g: Dictionary, delta: float) -> void:
+	match g.state:
+		"wait":
+			if clock >= RELEASE[g.index]:
+				g.state = "exit"
+				g.p = 0.0
+		"exit":
+			_advance(g, 3.0 * delta, func(a): return _toward(a.cell, [home, door, door + Vector2i.UP]))
+			if g.cell == door + Vector2i.UP:
+				g.state = "out"
+				g.p = 0.0
+				g.dir = Vector2i.LEFT
+		"eyes":
+			_advance(g, EYES_SPEED * delta, _eyes_dir)
+			if g.cell == home:
+				g.state = "exit"
+				g.p = 0.0
+		"out":
+			_advance(g, (FRIGHT_SPEED if g.fright else GHOST_SPEED) * delta, _ghost_dir.bind(g))
+	if g.state == "eyes" or pos_of(g).distance_to(pos_of(player)) > cell * 0.6:
+		return
+	if g.fright:
+		g.fright = false
+		g.state = "eyes"
+		ghost_combo += 1
+		var pts := 25 * int(pow(2, ghost_combo))
+		GameManager.add_score(pts)
+		popups.append({"pos": pos_of(g), "text": str(pts), "t": 1.0})
+		return
+	tries -= 1
+	if tries == 0:
+		finished = true
+		level_lost.emit()
 	else:
-		e.pos += e.dir * speed * delta
-	if e.pos.x < 0.0:
-		e.pos.x += world.x
-	elif e.pos.x >= world.x:
-		e.pos.x -= world.x
+		pause = 1.2
 
-func _player_decide(c: Vector2i, cur_dir: Vector2) -> Vector2:
-	if player.next_dir != Vector2.ZERO and _valid(c + Vector2i(player.next_dir)):
-		return player.next_dir
-	if _valid(c + Vector2i(cur_dir)):
-		return cur_dir
-	return Vector2.ZERO
+## Suit une liste de cases voisines les unes des autres (sortie de la maison).
+func _toward(c: Vector2i, way: Array) -> Vector2i:
+	if c.y == home.y and c.x != home.x:
+		return Vector2i(signi(home.x - c.x), 0)
+	var i := way.find(c)
+	return way[i + 1] - c if i >= 0 and i + 1 < way.size() else Vector2i.ZERO
 
-func _ghost_decide(g: Dictionary, c: Vector2i, cur_dir: Vector2) -> Vector2:
-	var dirs := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
-	var candidates: Array[Vector2] = []
-	for d in dirs:
-		if d == -cur_dir and cur_dir != Vector2.ZERO and frightened_timer <= 0.0:
-			continue
-		if _valid(c + Vector2i(d)):
-			candidates.append(d)
-	if candidates.is_empty():
-		return -cur_dir if cur_dir != Vector2.ZERO else Vector2(1, 0)
-	if frightened_timer > 0.0:
-		return candidates[rng.randi_range(0, candidates.size() - 1)]
-	var target := _ghost_target(g)
-	var best: Vector2 = candidates[0]
-	var best_dist := 1e9
-	for d in candidates:
-		var dist: float = (c + Vector2i(d) - target).length_squared()
-		if dist < best_dist:
-			best_dist = dist
+func _eyes_dir(a: Dictionary) -> Vector2i:
+	if a.cell == home:
+		return Vector2i.ZERO
+	# Recherche en largeur depuis la maison.
+	var seen := {home: true}
+	var todo: Array = [home]
+	var i := 0
+	while i < todo.size():
+		var c: Vector2i = todo[i]
+		i += 1
+		for d: Vector2i in DIRS:
+			var n := _wrap(c - d)
+			if n == a.cell:
+				return d
+			if not seen.has(n) and (open(n) or n == door):
+				seen[n] = true
+				todo.append(n)
+	return Vector2i.ZERO
+
+func _ghost_dir(a: Dictionary, g: Dictionary) -> Vector2i:
+	return ghost_choice(a.cell, a.dir, g.fright, target(g.index, g.cell, player.cell, player.face, ghosts[0].cell))
+
+func ghost_choice(c: Vector2i, dir: Vector2i, random: bool, goal: Vector2i) -> Vector2i:
+	var options: Array[Vector2i] = []
+	for d: Vector2i in DIRS:
+		if d != -dir and open(c + d):
+			options.append(d)
+	if options.is_empty():
+		return -dir
+	if random:
+		return options[rng.randi_range(0, options.size() - 1)]
+	var best := options[0]
+	for d in options:
+		if (c + d - goal).length_squared() < (c + best - goal).length_squared():
 			best = d
 	return best
 
-func _ghost_target(g: Dictionary) -> Vector2i:
-	var pcell := _cell_of(player.pos)
-	match g.index:
+## Cible d'un fantôme : chacun a sa façon de chasser, comme dans l'original.
+func target(index: int, c: Vector2i, pc: Vector2i, face: Vector2i, first: Vector2i) -> Vector2i:
+	var corners := [Vector2i(cols, -2), Vector2i(-1, -2), Vector2i(cols, rows + 1), Vector2i(-1, rows + 1)]
+	if fposmod(clock, SCATTER_TIME + CHASE_TIME) < SCATTER_TIME:
+		return corners[index]
+	match index:
 		0:
-			return pcell
+			return pc
 		1:
-			return pcell + Vector2i(player.dir) * 4
+			return pc + face * 4
 		2:
-			return pcell if rng.randf() < 0.5 else Vector2i(rng.randi_range(1, cols - 2), rng.randi_range(1, rows - 2))
+			return (pc + face * 2) * 2 - first
 		_:
-			return Vector2i(1, 1) if (pcell - _cell_of(g.pos)).length() > 8 else pcell
+			return pc if (pc - c).length() > 6.0 else corners[3]
 
 func _eat() -> void:
-	var pc := _cell_of(player.pos)
-	if pellets.get(pc, false):
-		pellets[pc] = false
-		GameManager.add_score(10)
-	if pc in power_pellets:
-		power_pellets.erase(pc)
-		GameManager.add_score(50)
-		frightened_timer = 6.0
-
-func _check_ghost_collision() -> void:
-	for g in ghosts:
-		if g.pos.distance_to(player.pos) < cell * 0.6:
-			if frightened_timer > 0.0:
-				g.pos = _center(ghost_home)
-				g.dir = Vector2.ZERO
-				GameManager.add_score(200)
-			else:
-				finished = true
-				level_lost.emit()
-				return
-
-func _check_win() -> void:
-	for v in pellets.values():
-		if v:
-			return
-	if power_pellets.is_empty():
-		finished = true
-		level_won.emit()
+	var pc: Vector2i = player.cell if player.p < 0.5 else _wrap(player.cell + player.dir)
+	if pellets.erase(pc):
+		GameManager.add_score(5)
+	if power_pellets.erase(pc):
+		GameManager.add_score(25)
+		fright = FRIGHT_TIME
+		ghost_combo = 0
+		for g in ghosts:
+			if g.state != "eyes":
+				g.fright = true
+				if g.state == "out" and g.dir != Vector2i.ZERO:
+					_reverse(g)
 
 func _draw() -> void:
 	var bg := Color(palette.get("background", "050510"))
-	var wall_col := Color(palette.get("wall", "00ffff"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	draw_rect(Rect2(0, 0, world.x, world.y), bg)
+	var wall := Color(palette.get("wall", "00ffff"))
+	var dot := Color(palette.get("pellet", "ffffff"))
+	draw_rect(Rect2(0, 0, 960, 540), bg.darkened(0.5))
+	draw_rect(Rect2(origin, Vector2(cols, rows) * cell), bg)
 	for y in rows:
 		for x in cols:
-			if grid[y][x]:
-				var r := Rect2(Vector2(x, y) * cell, Vector2(cell, cell))
-				draw_rect(r, wall_col)
-				draw_rect(r.grow(-cell * 0.22), bg)
-	for pcell in pellets:
-		if pellets[pcell]:
-			draw_circle(_center(pcell), 4, pellet_col)
-	var blink := int(Time.get_ticks_msec() / 200) % 2 == 0
-	if blink:
-		for p in power_pellets:
-			draw_circle(_center(p), 9, pellet_col)
-	var mouth = abs(sin(anim_t * 12.0)) * 0.5
-	var dang := atan2(player.dir.y, player.dir.x) if player.dir != Vector2.ZERO else 0.0
-	draw_circle(player.pos, cell * 0.34, player_col)
-	draw_arc(player.pos, cell * 0.34, dang + mouth, dang - mouth + TAU, 16, bg, cell * 0.34)
-	for i in ghosts.size():
-		var idx: int = ghosts[i].get("sprite", i)
-		var region := Rect2(Vector2(idx % 6, idx / 6) * Vector2(40, 48), Vector2(40, 48))
-		var size := Vector2(cell * 0.95, cell * 0.95)
-		var dest := Rect2(ghosts[i].pos - size * 0.5, size)
-		var mod := Color(palette.get("frightened", "2244ff")) if frightened_timer > 0.0 else Color.WHITE
-		draw_texture_rect_region(ghost_tex, dest, region, mod)
+			if not grid[y][x]:
+				continue
+			var o := origin + Vector2(x, y) * cell
+			draw_rect(Rect2(o, Vector2(cell, cell)), Color(wall, 0.22))
+			for d: Vector2i in DIRS:
+				var n := Vector2i(x, y) + d
+				if n.x >= 0 and n.y >= 0 and n.x < cols and n.y < rows and not grid[n.y][n.x]:
+					var m := o + (Vector2(d) + Vector2.ONE) * cell / 2.0
+					var side := Vector2(d.y, d.x).abs() * cell / 2.0
+					draw_line(m - side, m + side, wall, 3.0)
+	draw_line(_center(door) - Vector2(cell / 2.0, 0), _center(door) + Vector2(cell / 2.0, 0), Color("ffb8de"), 5.0)
+	draw_rect(Rect2(origin + Vector2(home.x - 2, home.y) * cell, Vector2(5, 1) * cell), bg)
+	for p in pellets:
+		draw_circle(_center(p), cell * 0.1, dot)
+	for p in power_pellets:
+		draw_circle(_center(p), cell * (0.24 + 0.06 * sin(anim_t * 8.0)), dot)
+	var pp := pos_of(player)
+	var f: Vector2 = Vector2(player.face)
+	for i in tries - 1:
+		draw_circle(Vector2(20, 24 + i * 30), 11, Color("ffe600"))
+	var mouth := absf(sin(anim_t * 12.0)) * 0.7 + 0.1 if player.dir != Vector2i.ZERO else 0.4
+	var pts := PackedVector2Array([pp])
+	if pause > 0.0:
+		mouth = lerpf(PI - 0.1, 0.4, pause / 1.2)
+	for i in 21:
+		pts.append(pp + Vector2.from_angle(f.angle() + lerpf(mouth, TAU - mouth, i / 20.0)) * cell * 0.44)
+	draw_colored_polygon(pts, Color("ffe600"))
+	for g in ghosts:
+		var gp := pos_of(g)
+		var s := cell * 1.0
+		var ending := fright < 2.0 and fposmod(anim_t, 0.4) < 0.2
+		if g.state == "eyes" or g.fright:
+			if g.fright:
+				var c := Color("f0f0ff") if ending else Color("2244ff")
+				draw_circle(gp - Vector2(0, s * 0.08), s * 0.4, c)
+				draw_rect(Rect2(gp + Vector2(-s * 0.4, -s * 0.08), Vector2(s * 0.8, s * 0.46)), c)
+			for sx in [-1, 1]:
+				draw_circle(gp + Vector2(sx * s * 0.16, -s * 0.1), s * 0.12, Color.WHITE)
+				draw_circle(gp + Vector2(sx * s * 0.16, -s * 0.1) + Vector2(g.dir) * s * 0.05, s * 0.06, Color("1122aa"))
+		else:
+			draw_texture_rect_region(ghost_tex, Rect2(gp - Vector2(s, s * 1.1) * 0.5, Vector2(s, s * 1.1)), Rect2(SPRITES[g.index] * 40, Vector2(40, 40)))
+	for p in popups:
+		draw_string(UiTheme.font(), p.pos + Vector2(-20, -10 - (1.0 - p.t) * 20), p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("66ffff"))

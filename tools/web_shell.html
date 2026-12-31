@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>The Temple of Arcade Gods</title>
+<meta name="claude:search" content="The Temple of Arcade Gods, a 2D arcade game made with Godot: climb a tower where each floor is a mini-game inspired by an arcade classic. Playable with a keyboard, or on a phone with a virtual joystick and on-screen buttons. A practice menu lets the player pick a single game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; background: #0a0a16; color: #fff; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+canvas { display: block; outline: none; touch-action: none; }
+#load { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; font: 16px/1.5 ui-monospace, Menlo, monospace; text-align: center; padding: 24px; background: #0a0a16; }
+progress { width: min(300px, 70vw); }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load"><strong>THE TEMPLE OF ARCADE GODS</strong><progress id="bar" max="1" value="0"></progress><span id="msg">Chargement… Tourne ton téléphone en paysage pour un écran plus grand.</span></div>
+<script src="$GODOT_URL"></script>
+<script>
+const engine = new Engine($GODOT_CONFIG);
+const bar = document.getElementById('bar');
+engine.startGame({ onProgress: (now, total) => { if (total > 0) bar.value = now / total; } })
+  .then(() => document.getElementById('load').remove())
+  .catch((e) => { bar.remove(); document.getElementById('msg').textContent = 'Le jeu ne démarre pas : ' + (e && e.message || e); });
+</script>
+</body>
+</html>
