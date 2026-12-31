@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8ogsd5l3gh5c"
-path="res://.godot/imported/laser_player.png-6d1349dcfb70a739c21c5f5115a30c3d.ctex"
+uid="uid://dicgycw3oo4p2"
+path="res://.godot/imported/bonus.png-c8fac9e264c7fbeb1fa9e81d5d7f5b6a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/shmup/laser_player.png"
-dest_files=["res://.godot/imported/laser_player.png-6d1349dcfb70a739c21c5f5115a30c3d.ctex"]
+source_file="res://assets/sprites/shmup/bonus.png"
+dest_files=["res://.godot/imported/bonus.png-c8fac9e264c7fbeb1fa9e81d5d7f5b6a.ctex"]
 
 [params]
 

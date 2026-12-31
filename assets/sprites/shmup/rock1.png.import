@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mi4ixr83w4gx"
-path="res://.godot/imported/laser_enemy.png-3ecaa6dd8463a2229f2059b8265fde96.ctex"
+uid="uid://cd447e37ao4aa"
+path="res://.godot/imported/rock1.png-b2fcc617b16a99f5a97a31d3753d7554.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/shmup/laser_enemy.png"
-dest_files=["res://.godot/imported/laser_enemy.png-3ecaa6dd8463a2229f2059b8265fde96.ctex"]
+source_file="res://assets/sprites/shmup/rock1.png"
+dest_files=["res://.godot/imported/rock1.png-b2fcc617b16a99f5a97a31d3753d7554.ctex"]
 
 [params]
 
