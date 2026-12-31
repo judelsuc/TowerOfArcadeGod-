@@ -25,6 +25,9 @@ const HOLE_TIME := 6.0
 const TRAP_TIME := 3.5
 const DIG_TIME := 0.2
 
+const Kit := preload("res://styles/kit.gd")
+const ART := "res://assets/sprites/loderunner/"
+
 enum {EMPTY, BRICK, SOLID, LADDER, BAR}
 
 var rng := RandomNumberGenerator.new()
@@ -42,6 +45,7 @@ var face := 1
 var last_key := ""
 var dig_t := 0.0
 var anim_t := 0.0
+var fx := Fx.new()
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -138,6 +142,7 @@ func pos_of(a: Dictionary) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	anim_t += delta
+	fx.update(delta)
 	player.man.update(delta)
 	for g in guards:
 		g.man.update(delta)
@@ -166,6 +171,8 @@ func _update_holes(delta: float) -> void:
 		for g in guards:
 			if g.cell == h:
 				# Garde emmuré : il revient en haut.
+				fx.boom(_center(h), 0.6)
+				fx.popup(_center(h), "+75")
 				var x := rng.randi_range(1, COLS - 2)
 				while tiles[2][x] != EMPTY or tiles[3][x] != BRICK or absi(x - player.cell.x) < 6:
 					x = rng.randi_range(1, COLS - 2)
@@ -217,6 +224,8 @@ func _update_player(delta: float) -> void:
 		_advance(player, delta * (FALL_SPEED if falling else SPEED))
 		if gold.erase(player.cell):
 			GameManager.add_score(50)
+			fx.burst(_center(player.cell), Color("ffd23f"), 12)
+			fx.popup(_center(player.cell), "+50")
 			if gold.is_empty():
 				exit_open = true
 				for y in FLOORS[0]:
@@ -252,6 +261,7 @@ func _dig(side: int) -> bool:
 		return false
 	holes[player.cell + Vector2i(side, 1)] = HOLE_TIME
 	dig_t = DIG_TIME
+	fx.burst(_center(player.cell + Vector2i(side, 1)), Color("c4803f"), 16, 220.0, 5.0)
 	player.man.facing = side
 	player.man.play("punch", false)
 	return true
@@ -309,58 +319,78 @@ func _end(victory: bool) -> void:
 		level_won.emit()
 	else:
 		player.man.play("ko")
+		fx.shake(8.0)
+		fx.burst(pos_of(player), Color("ff5a5a"), 20)
 		level_lost.emit()
 
-func _draw_man(a: Dictionary, color: Color) -> void:
-	var p := pos_of(a)
-	var h := CELL * 0.92
-	draw_set_transform(p + Vector2(0, CELL * 0.5), 0.0, Vector2.ONE * h / 94.0)
-	a.man.pos = Vector2(0, -44)
-	a.man.draw_on(self, color, 14.0)
-	draw_set_transform(Vector2.ZERO)
+func _img(name: String, center: Vector2, size: Vector2, flip := false, tint := Color.WHITE) -> void:
+	Kit.sprite(self, ART + name + ".png", center, size, flip, tint)
+
+func _draw_guard(g: Dictionary) -> void:
+	var beat := fposmod(anim_t * 7.0, 2.0) < 1.0
+	var img := "zombie_idle"
+	var way: Vector2i = g.cell - g.from
+	if g.trap > 0.0:
+		img = "zombie_cheer1" if beat else "zombie_fall"
+	elif g.t < 1.0:
+		if way.y != 0:
+			img = ("zombie_climb1" if beat else "zombie_climb2") if tile(g.from) == LADDER or tile(g.cell) == LADDER else "zombie_fall"
+		elif tile(g.cell) == BAR:
+			img = "zombie_hang"
+		else:
+			img = "zombie_walk1" if beat else "zombie_walk2"
+	_img(img, pos_of(g) - Vector2(0, 3), Vector2(30, 41), g.man.facing < 0)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("0b0d1c"))
+	draw_set_transform(fx.offset)
+	for y in 9:
+		for x in 16:
+			_img("rock", Vector2(x * 64 + 30, y * 64 + 24), Vector2(65, 65), (x + y) % 2 == 0, Color(0.24, 0.27, 0.42) if (x * 5 + y * 3) % 4 else Color(0.21, 0.24, 0.38))
+	for i in 4:
+		Kit.glow(self, Vector2(120 + i * 240, OY + (FLOORS[i] - 1) * CELL), 190.0 + 8.0 * sin(anim_t * 2.0 + i), Color(0.5, 0.6, 1.0, 0.16))
 	for y in ROWS:
 		for x in COLS:
 			var c := Vector2i(x, y)
-			var p := Vector2(OX + x * CELL, OY + y * CELL)
+			var p := _center(c)
+			var cs := Vector2(CELL, CELL)
 			match tiles[y][x]:
 				BRICK:
-					var k := 1.0
+					var tint := Color.WHITE if (x * 3 + y) % 5 else Color(0.9, 0.88, 0.95)
 					if holes.has(c):
-						k = clampf(1.0 - holes[c] / 1.0, 0.0, 0.85)
-						if k <= 0.0:
-							continue
-					draw_rect(Rect2(p, Vector2(CELL, CELL)), Color(0.32, 0.13, 0.1, k))
-					for i in 3:
-						var cut := CELL * (0.6 if i % 2 == 0 else 0.3)
-						draw_rect(Rect2(p + Vector2(1, i * CELL / 3 + 1), Vector2(cut - 2, CELL / 3 - 2)), Color(0.72, 0.3, 0.2, k))
-						draw_rect(Rect2(p + Vector2(cut + 1, i * CELL / 3 + 1), Vector2(CELL - cut - 2, CELL / 3 - 2)), Color(0.72, 0.3, 0.2, k))
+						if holes[c] < 1.2:
+							# La brique repousse.
+							var k: float = 1.0 - holes[c] / 1.2
+							_img("brick", p + Vector2(sin(anim_t * 40.0) * 1.5, CELL * (1.0 - k) * 0.5), Vector2(CELL, CELL * k), false, Color(1, 0.8, 0.8))
+						continue
+					_img("brick", p, cs, false, tint)
+					draw_rect(Rect2(p - cs / 2.0, Vector2(CELL, 3)), Color(1, 0.9, 0.7, 0.5))
+					if y + 1 < ROWS and tiles[y + 1][x] != BRICK:
+						draw_rect(Rect2(p + Vector2(-CELL / 2, CELL / 2), Vector2(CELL, 7)), Color(0, 0, 0.08, 0.35))
 				SOLID:
-					draw_rect(Rect2(p, Vector2(CELL, CELL)), Color("5a6072"))
-					draw_rect(Rect2(p, Vector2(CELL, 4)), Color("8b93a8"))
+					_img("stone", p, cs, false, Color(0.8, 0.85, 1.0))
 				LADDER:
-					var col := Color("ffe066") if exit_open and x == exit_x and y < FLOORS[0] else Color("d8dce8")
-					for sx in [8, CELL - 8]:
-						draw_line(p + Vector2(sx, 0), p + Vector2(sx, CELL), col, 3.0)
-					for i in 3:
-						draw_line(p + Vector2(8, (i + 0.5) * CELL / 3), p + Vector2(CELL - 8, (i + 0.5) * CELL / 3), col, 2.0)
+					var hot := exit_open and x == exit_x and y < FLOORS[0]
+					if hot:
+						Kit.glow(self, p, 40.0, Color(1, 0.85, 0.3, 0.5 + 0.2 * sin(anim_t * 6.0)))
+					_img("ladder", p, cs, false, Color(1.6, 1.5, 0.7) if hot else Color(1.1, 1.05, 1.0))
 				BAR:
-					draw_line(p + Vector2(0, 4), p + Vector2(CELL, 4), Color("7fd1ff"), 4.0)
+					_img("ropeHorizontal", p - Vector2(0, CELL * 0.42), Vector2(CELL + 1, CELL * 1.2))
 	if not exit_open:
-		draw_line(_center(Vector2i(exit_x, 0)) - Vector2(9, 0), _center(Vector2i(exit_x, 2)) + Vector2(-9, 16), Color(1, 1, 1, 0.1), 2.0)
-		draw_line(_center(Vector2i(exit_x, 0)) + Vector2(9, 0), _center(Vector2i(exit_x, 2)) + Vector2(9, 16), Color(1, 1, 1, 0.1), 2.0)
+		for y in FLOORS[0]:
+			_img("ladder", _center(Vector2i(exit_x, y)), Vector2(CELL, CELL), false, Color(1, 1, 1, 0.13))
 	for c in gold:
-		var p := _center(c) + Vector2(0, 7)
-		draw_rect(Rect2(p - Vector2(10, 7), Vector2(20, 16)), Color("a86f12"))
-		draw_rect(Rect2(p - Vector2(8, 5), Vector2(16, 12)), Color("ffd23f"))
+		var p := _center(c)
+		Kit.glow(self, p + Vector2(0, 6), 26.0 + 4.0 * sin(anim_t * 4.0 + c.x), Color(1.0, 0.8, 0.2, 0.55))
+		for o in [Vector2(-7, 7), Vector2(7, 7), Vector2(0, -1)]:
+			_img("coinGold", p + o, Vector2(34, 34))
 	for g in guards:
-		_draw_man(g, Color("ff5a4d"))
-	_draw_man(player, Color.WHITE)
-	var font := UiTheme.font()
+		_draw_guard(g)
+	Kit.hero(self, player.man, pos_of(player) + Vector2(0, CELL * 0.5), CELL * 1.12, Color.WHITE, Color("e23b4e"), 8.0, fx.offset)
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
-	var text := "%s %d/%d" % ["Or" if fr else "Gold", total_gold - gold.size(), total_gold]
 	if exit_open:
-		text = "Monte à l'échelle jaune !" if fr else "Climb the yellow ladder!"
-	draw_string(font, Vector2(12, 19), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd23f"))
+		UiTheme.text(self, Vector2(480, 22), "Monte à l'échelle dorée !" if fr else "Climb the golden ladder!", 13, Color("ffd23f"), 0)
+	else:
+		_img("coinGold", Vector2(20, 14), Vector2(40, 40))
+		UiTheme.text(self, Vector2(38, 22), "%d/%d" % [total_gold - gold.size(), total_gold], 14, Color("ffe066"))
