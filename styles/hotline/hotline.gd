@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Hotline",
+	"title": "Toc Toc Boum",
+	"title_en": "Knock Knock Boom",
 	"fr": "Flèches : bouger   Clic maintenu : viser et tirer   Espace : tir automatique",
 	"en": "Arrows: move   Hold Click: aim and fire   Space: auto-aim fire",
 	"goal_fr": "Nettoie les 2 étages pièce par pièce, puis rejoins la sortie. Un « ! » : l'ennemi t'a vu.",

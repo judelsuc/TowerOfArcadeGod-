@@ -3,7 +3,8 @@ extends StyleBase
 ## Les plateformes sont espacées d'au moins deux cases : avec la magie, tout est atteignable.
 
 const INFO := {
-	"title": "Solomon's Key",
+	"title": "La Clé du Placard",
+	"title_en": "The Closet Key",
 	"fr": "←→ : marcher  Haut : sauter  Espace : bloc devant  Bas + Espace : bloc plus bas",
 	"en": "←→: walk  Up: jump  Space: block ahead  Down + Space: block below ahead",
 	"goal_fr": "Prends la clé puis rejoins la porte, en créant et cassant des blocs orange.",

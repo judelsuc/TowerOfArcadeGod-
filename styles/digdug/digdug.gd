@@ -3,7 +3,8 @@ extends StyleBase
 ## Un acteur = {cell, from, t} : il va de from vers cell, t de 0 à 1.
 
 const INFO := {
-	"title": "Dig Dug",
+	"title": "Gonfle-Taupe",
+	"title_en": "Mole Inflator",
 	"stick4": true,
 	"fr": "Flèches : creuser   Espace (maintenir) : gonfler",
 	"en": "Arrows: dig   Space (hold): pump",

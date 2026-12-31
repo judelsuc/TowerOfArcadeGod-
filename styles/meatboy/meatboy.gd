@@ -2,7 +2,7 @@ extends "res://styles/side_base.gd"
 ## Meat Boy : petites salles mortelles, saut mural, scies, et retour immédiat au départ.
 
 const INFO := {
-	"title": "Meat Boy",
+	"title": "Steak Tartare",
 	"fr": "←→ : courir, glisser contre un mur   Haut ou X : sauter, aussi de mur en mur",
 	"en": "←→: run, slide on walls   Up or X: jump, also from wall to wall",
 	"goal_fr": "Rejoins la sortie des quatre salles. Mourir ne coûte que du temps.",

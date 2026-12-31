@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Contra : tir continu dans huit directions, soldats, tourelles, arme S, forteresse finale.
 
 const INFO := {
-	"title": "Contra",
+	"title": "Jungle et Gros Bras",
+	"title_en": "Jungle Biceps",
 	"fr": "Flèches : courir, viser, se coucher   X : sauter   Espace : tirer (maintenir)",
 	"en": "Arrows: run, aim, lie down   X: jump   Space: shoot (hold)",
 	"goal_fr": "Traverse la jungle et détruis le cœur de la forteresse.",

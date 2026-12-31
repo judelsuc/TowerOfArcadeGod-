@@ -2,7 +2,8 @@ extends StyleBase
 ## Sokoban. Le niveau est créé à l'envers : caisses posées sur les cibles puis tirées au hasard, donc toujours soluble.
 
 const INFO := {
-	"title": "Sokoban",
+	"title": "Pousse-Caisses",
+	"title_en": "Crate Shover",
 	"stick4": true,
 	"fr": "Flèches : marcher et pousser   Espace : annuler",
 	"en": "Arrows: walk and push   Space: undo",

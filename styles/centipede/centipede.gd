@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Centipede",
+	"title": "Mille-Pattes Pressé",
+	"title_en": "Hurried Millipede",
 	"fr": "Flèches : bouger   Espace (maintenu) : tirer",
 	"en": "Arrows: move   Space (hold): shoot",
 	"goal_fr": "Détruis tous les segments. Chaque segment touché devient un champignon.",

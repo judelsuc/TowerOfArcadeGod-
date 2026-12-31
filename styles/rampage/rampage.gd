@@ -7,7 +7,8 @@ const Snd := preload("res://styles/fighting/snd.gd")
 const ART := "res://assets/sprites/rampage/%s.png"
 const FUR := Color("54505a")
 const INFO := {
-	"title": "Rampage",
+	"title": "Démolition Party",
+	"title_en": "Demolition Party",
 	"fr": "Flèches : marcher et grimper  Espace : cogner  X : sauter",
 	"en": "Arrows: walk and climb  Space: smash  X: jump",
 	"goal_fr": "Démolis tous les immeubles. Manger des gens te soigne, les soldats te blessent.",

@@ -6,7 +6,8 @@ const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
 	"sides": true,
-	"title": "Big Top Juggler",
+	"title": "Jongleur du Dimanche",
+	"title_en": "Sunday Juggler",
 	"fr": "← → ou Clic à gauche / à droite : relancer avec cette main quand l'objet y tombe",
 	"en": "← → or Click left / right: throw with that hand as the object lands in it",
 	"goal_fr": "Réussis assez de lancers sans faire tomber quatre objets.",

@@ -2,7 +2,8 @@ extends StyleBase
 ## Session de skate au bord de la mer : on roule, on enchaîne les figures, on encaisse en retombant sur ses roues.
 
 const INFO := {
-	"title": "Skate",
+	"title": "Planche à Bobos",
+	"title_en": "Scraped Knees",
 	"fr": "Flèches : pousser, freiner, s'équilibrer   Espace : ollie   X en l'air : figure",
 	"en": "Arrows: push, brake, balance   Space: ollie   X in the air: trick",
 	"goal_fr": "Atteins le score demandé : enchaîne figures et barres sans tomber.",

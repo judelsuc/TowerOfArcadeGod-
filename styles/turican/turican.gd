@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Turican : grand niveau, éclair qui cherche ses proies, et le guerrier qui roule en boule.
 
 const INFO := {
-	"title": "Turican",
+	"title": "Boulons et Canons",
+	"title_en": "Nuts and Guns",
 	"fr": "←→   Haut ou X : sauter   Espace : tirer   Bas : boule   Maj : éclair",
 	"en": "←→   Up or X: jump   Space: fire   Down: wheel   Shift: lightning",
 	"goal_fr": "Traverse la base en roulant dans les tunnels, puis détruis le vaisseau gardien.",

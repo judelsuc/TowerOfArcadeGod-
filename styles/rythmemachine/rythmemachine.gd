@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Rythme Machine",
+	"title": "Boîte à Tempo",
+	"title_en": "Tempo Box",
 	"fr": "Flèches ou Clic : régler les ressorts   Espace : lancer, taper   X : écouter",
 	"en": "Arrows or Click: set the springs   Space: launch, tap   X: listen",
 	"stick4": true,

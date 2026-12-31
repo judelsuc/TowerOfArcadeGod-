@@ -2,7 +2,8 @@ extends StyleBase
 ## Cambriolage en hélicoptère dans un entrepôt : aimant suspendu, rayonnages, lasers, drones et caisses qui balancent.
 
 const INFO := {
-	"title": "Shoplifter",
+	"title": "Hélico Presto",
+	"title_en": "Copter Caper",
 	"fr": "Flèches : piloter l'hélicoptère",
 	"en": "Arrows: fly the helicopter",
 	"goal_fr": "Ramasse le butin avec l'aimant, puis rejoins le camion à droite.",

@@ -2,7 +2,8 @@ extends StyleBase
 ## Rue vue de biais : u = le long de la rue (vers le haut à droite), v = en travers (vers la droite), z = hauteur.
 
 const INFO := {
-	"title": "Paperboy",
+	"title": "Pages Jaunes d'Œuf",
+	"title_en": "Extra! Extra! Crash!",
 	"fr": "Flèches : diriger (Haut : pédaler, Bas : freiner)   Espace : lancer un journal",
 	"en": "Arrows: steer (Up: pedal, Down: brake)   Space: throw a paper",
 	"goal_fr": "Livre les maisons marquées d'un journal : vise la boîte ou la porte.",

@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Moon Patrol",
+	"title": "Lune et Nids-de-Poule",
+	"title_en": "Honeymoon Craters",
 	"fr": "Haut ou X : sauter   Espace : tirer (devant et en l'air)   ← → : freiner, accélérer",
 	"en": "Up or X: jump   Space: shoot (ahead and up)   ← →: brake, speed up",
 	"goal_fr": "Rejoins la base lunaire : saute les cratères, détruis rochers et soucoupes.",

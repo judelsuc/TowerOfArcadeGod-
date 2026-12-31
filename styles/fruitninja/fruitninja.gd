@@ -5,7 +5,8 @@ extends StyleBase
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
-	"title": "Fruit Ninja",
+	"title": "Salade de Fruits",
+	"title_en": "Fruit Salad",
 	"fr": "Glisser : trancher les fruits. Ne touche pas les bombes !",
 	"en": "Drag: slice the fruit. Do not touch the bombs!",
 	"goal_fr": "Tranche assez de fruits. Trois fruits perdus ou bombes touchées : c'est fini.",

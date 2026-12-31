@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Match 3",
+	"title": "Trois Cailloux",
+	"title_en": "Three Pebbles",
 	"fr": "Glisser une gemme (souris), ou flèches + Espace : saisir et échanger",
 	"en": "Drag a gem (mouse), or arrows + Space: grab and swap",
 	"stick4": true,

@@ -2,7 +2,8 @@ extends IsoLand
 ## Course de bille : une piste en gradins descend jusqu'au drapeau. Pentes, ponts étroits, acide et billes d'acier.
 
 const INFO := {
-	"title": "Marble Madness",
+	"title": "Perds pas la Boule",
+	"title_en": "Lost My Marbles",
 	"fr": "Flèches : faire rouler la bille",
 	"en": "Arrows: roll the marble",
 	"goal_fr": "Descends jusqu'au drapeau avant la fin du temps, sans tomber dans le vide.",

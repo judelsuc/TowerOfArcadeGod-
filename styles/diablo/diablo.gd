@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Diablo : crypte sombre, meutes endormies, butin, niveaux, et le Seigneur des Ombres tout au fond.
 
 const INFO := {
-	"title": "Diablo",
+	"title": "Clic et Damnation",
+	"title_en": "Click and Damnation",
 	"fr": "Flèches : marcher   Espace : épée   X : boule de feu   Maj : boire une potion",
 	"en": "Arrows: walk   Space: sword   X: fireball   Shift: drink a potion",
 	"goal_fr": "Tue des monstres pour devenir plus fort, puis abats le Seigneur des Ombres.",

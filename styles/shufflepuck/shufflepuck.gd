@@ -4,7 +4,8 @@ extends StyleBase
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
-	"title": "Shufflepuck",
+	"title": "Palet qui Fâche",
+	"title_en": "Angry Puck",
 	"fr": "Flèches ou Glisser : bouger la raquette (avancer = smash)",
 	"en": "Arrows or Drag: move the paddle (push forward = smash)",
 	"goal_fr": "Envoie le palet derrière l'adversaire avant qu'il ne marque ses points.",

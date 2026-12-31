@@ -6,7 +6,8 @@ const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const ART := "res://assets/sprites/kickoff/%s.png"
 const INFO := {
-	"title": "Kick Off",
+	"title": "Petit Pont",
+	"title_en": "Nutmeg",
 	"fr": "Flèches : courir et viser  Espace : tirer  Maj : passe",
 	"en": "Arrows: run and aim  Space: shoot  Shift: pass",
 	"goal_fr": "Marque dans le but de droite. Vise un coin avec haut ou bas en tirant !",

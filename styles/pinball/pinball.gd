@@ -3,6 +3,7 @@ extends StyleBase
 const INFO := {
 	"sides": true,
 	"title": "Flipper",
+	"title_en": "Pinball",
 	"fr": "Gauche/droite : flippers   Espace (maintenir, relâcher) : lancer",
 	"en": "Left/right: flippers   Space (hold, release): launch",
 	"goal_fr": "Marque assez de points avec 3 billes.",

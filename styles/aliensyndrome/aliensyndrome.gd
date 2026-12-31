@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Alien Syndrome : libérer tous les otages du vaisseau, puis abattre la reine et rejoindre la capsule.
 
 const INFO := {
-	"title": "Alien Syndrome",
+	"title": "Aliens au Placard",
+	"title_en": "Aliens in the Closet",
 	"fr": "Flèches : marcher et viser   Espace (maintenir) : tirer",
 	"en": "Arrows: move and aim   Space (hold): shoot",
 	"goal_fr": "Libère tous les otages : le sas de la reine s'ouvre. Abats-la et prends la capsule !",

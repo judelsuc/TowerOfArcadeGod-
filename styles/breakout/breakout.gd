@@ -2,6 +2,7 @@ extends StyleBase
 
 const INFO := {
 	"title": "Casse-briques",
+	"title_en": "Brick Breaker",
 	"fr": "Flèches ou Glisser : raquette   Espace : lancer la balle, tirer",
 	"en": "Arrows or Drag: paddle   Space: launch the ball, fire",
 	"goal_fr": "Casse toutes les briques sans perdre tes 3 balles.",

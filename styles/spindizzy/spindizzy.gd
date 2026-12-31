@@ -2,7 +2,8 @@ extends IsoLand
 ## Une toupie explore un archipel suspendu dans l'espace et ramasse tous les joyaux avant la panne d'énergie.
 
 const INFO := {
-	"title": "Spindizzy",
+	"title": "Toupie or not Toupie",
+	"title_en": "To Spin or Not to Spin",
 	"fr": "Flèches : diriger la toupie   Espace : turbo",
 	"en": "Arrows: steer the top   Space: turbo",
 	"goal_fr": "Ramasse tous les joyaux avant la panne d'énergie. Tomber coûte 3 s.",

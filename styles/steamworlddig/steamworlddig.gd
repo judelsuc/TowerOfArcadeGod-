@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## SteamWorld Dig, vu de côté : creuser, remonter vendre, acheter une pioche d'acier, percer la roche, trouver l'étoile.
 
 const INFO := {
-	"title": "SteamWorld Dig",
+	"title": "Pioche Toujours",
+	"title_en": "Dig Another Day",
 	"fr": "←→ : marcher   ↑ : sauter, grimper aux murs   Espace + direction : piocher",
 	"en": "←→: walk   ↑: jump, climb walls   Space + direction: dig",
 	"goal_fr": "Vends du minerai pour une pioche d'acier, perce la roche violette et trouve l'étoile.",

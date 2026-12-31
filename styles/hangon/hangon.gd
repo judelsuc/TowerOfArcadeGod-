@@ -1,7 +1,8 @@
 extends "res://styles/road3d.gd"
 
 const INFO := {
-	"title": "Hang-On",
+	"title": "Genou par Terre",
+	"title_en": "Knee Down",
 	"fr": "Flèches : pencher, accélérer, freiner   Espace : accélérer",
 	"en": "Arrows: lean, accelerate, brake   Space: accelerate",
 	"goal_fr": "Passe chaque point de contrôle à temps. Freine avant les virages.",

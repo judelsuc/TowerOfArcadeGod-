@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Prince of Persia : pièges de palais, marche prudente, dalles fragiles, duels à l'épée, chrono.
 
 const INFO := {
-	"title": "Prince of Persia",
+	"title": "Babouches et Oubliettes",
+	"title_en": "Slippers and Dungeons",
 	"fr": "←→ : courir   Haut ou X : sauter   Maj : marcher   Espace : frapper   Bas : parer",
 	"en": "←→: run   Up or X: jump   Shift: walk   Space: strike   Down: parry",
 	"goal_fr": "Atteins la porte. Marche sur les pics, pare puis frappe les gardes.",

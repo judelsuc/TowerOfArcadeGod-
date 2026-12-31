@@ -2,7 +2,8 @@ extends "res://styles/side_base.gd"
 ## Geometry Dash : un cube, un bouton, des pointes. Rien n'est tiré au hasard sans être franchissable.
 
 const INFO := {
-	"title": "Geo Dash",
+	"title": "Cube Stressé",
+	"title_en": "Stressed Cube",
 	"fr": "Espace : sauter (garder appuyé pour enchaîner les sauts)",
 	"en": "Space: jump (keep pressed to chain jumps)",
 	"goal_fr": "Mène le cube au portail. Chaque drapeau franchi sert de point de reprise.",

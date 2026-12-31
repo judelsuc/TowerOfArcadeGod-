@@ -4,7 +4,8 @@ extends StyleBase
 ## Les bords gauche et droit communiquent : pendant ce passage, from (ou cell) vaut -1 ou COLS.
 
 const INFO := {
-	"title": "Lode Runner",
+	"title": "Trou, Échelle, Lingot",
+	"title_en": "Dig, Climb, Loot",
 	"stick4": true,
 	"fr": "Flèches : courir, grimper   Espace : creuser devant   X : creuser derrière",
 	"en": "Arrows: run, climb   Space: dig ahead   X: dig behind",

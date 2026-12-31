@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Scramble",
+	"title": "Panne Sèche",
+	"title_en": "Running on Fumes",
 	"fr": "Flèches : voler   Espace : tirer   X : lâcher une bombe",
 	"en": "Arrows: fly   Space: shoot   X: drop a bomb",
 	"goal_fr": "Traverse la caverne et détruis la base. Fais sauter les réservoirs FUEL pour te ravitailler.",

@@ -6,7 +6,8 @@ const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const ART := "res://assets/sprites/cookingmama/%s.png"
 const INFO := {
-	"title": "Mama's Kitchen",
+	"title": "Chaud Devant !",
+	"title_en": "Hot Behind You!",
 	"fr": "Clic : couper, retourner, verser (rester appuyé)   Glisser : éplucher, remuer",
 	"en": "Click: cut, flip, pour (keep pressed)   Drag: peel, stir",
 	"goal_fr": "Réussis toutes les étapes de la recette avant la fin du temps, sans quatre fautes.",

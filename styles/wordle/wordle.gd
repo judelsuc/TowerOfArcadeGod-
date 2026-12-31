@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Wordle",
+	"title": "Le Mot de Cinq",
+	"title_en": "Five Letter Word",
 	"fr": "Clic sur les lettres, ou clavier : lettres, Entrée, Retour",
 	"en": "Click the letters, or type: letters, Enter, Backspace",
 	"goal_fr": "Trouve le mot en 6 essais. Vert : bien placée. Jaune : ailleurs.",

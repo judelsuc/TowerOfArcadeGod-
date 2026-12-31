@@ -6,7 +6,8 @@ const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const ART := "res://assets/sprites/fishing/%s.png"
 const INFO := {
-	"title": "Sunset Fishing",
+	"title": "Ça Mord ?",
+	"title_en": "Any Bites?",
 	"fr": "← → : barque   Espace : lancer, ferrer au « ! », maintenir pour remonter",
 	"en": "← → : boat   Space: cast, hook on the \"!\", hold to reel in",
 	"goal_fr": "Pêche assez de kilos avant la nuit. Relâche Espace quand la ligne va casser.",

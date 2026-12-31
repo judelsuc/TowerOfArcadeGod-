@@ -1,7 +1,7 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Mahjong Solitaire",
+	"title": "Mahjong",
 	"fr": "Clic : choisir deux tuiles identiques   Espace : indice (-10 s)",
 	"en": "Click: pick two matching tiles   Space: hint (-10 s)",
 	"goal_fr": "Retire les paires. Une tuile est libre à gauche ou à droite.",

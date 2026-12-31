@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Space Harrier",
+	"title": "Dragon et Courants d'Air",
+	"title_en": "Dragons and Drafts",
 	"fr": "Flèches : voler dans les 4 directions   Espace (maintenu) : tirer",
 	"en": "Arrows: fly in 4 directions   Space (hold): shoot",
 	"goal_fr": "Fonce, évite arbres et boules de feu, puis abats le dragon.",

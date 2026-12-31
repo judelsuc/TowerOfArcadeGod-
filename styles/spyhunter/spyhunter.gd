@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Spy Hunter",
+	"title": "Bons Baisers du Bitume",
+	"title_en": "From Asphalt With Love",
 	"fr": "Flèches : conduire (Haut : accélérer)   Espace : tirer   X : huile",
 	"en": "Arrows: drive (Up: accelerate)   Space: fire   X: oil slick",
 	"goal_fr": "Atteins la base ennemie. Évite les voitures civiles, élimine les espions.",

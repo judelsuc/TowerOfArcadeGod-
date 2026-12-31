@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Tetris",
+	"title": "Briques en Vrac",
+	"title_en": "Falling Bricks",
 	"fr": "Flèches : bouger, haut : tourner, bas : vite   Espace : lâcher",
 	"en": "Arrows: move, up: rotate, down: faster   Space: drop",
 	"stick4": true,

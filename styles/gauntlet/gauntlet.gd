@@ -2,7 +2,8 @@ extends "res://styles/topdown.gd"
 ## Gauntlet : grandes salles, nids qui crachent des monstres, santé qui fond, clé, sortie grillagée.
 
 const INFO := {
-	"title": "Gauntlet",
+	"title": "Tapage au Donjon",
+	"title_en": "Dungeon Ruckus",
 	"fr": "Flèches : marcher et viser   Espace (maintenir) : tirer   X : potion magique",
 	"en": "Arrows: move and aim   Space (hold): shoot   X: magic potion",
 	"goal_fr": "Trouve la clé, ouvre la grille et sors. Ta santé baisse sans cesse : bois les fioles rouges !",

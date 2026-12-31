@@ -2,7 +2,8 @@ extends StyleBase
 ## Mini-golf farfelu vu de dessus : trois trous tirés au sort, chacun avec sa machine loufoque.
 
 const INFO := {
-	"title": "Zany Golf",
+	"title": "Golf de Travers",
+	"title_en": "Wonky Golf",
 	"fr": "Glisser en arrière puis relâcher : frapper la balle",
 	"en": "Drag back and release: hit the ball",
 	"goal_fr": "Rentre la balle dans les 3 trous sans dépasser le nombre de coups.",

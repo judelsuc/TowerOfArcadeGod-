@@ -11,5 +11,5 @@ func tick(_f: int) -> void:
 	if seen != 240:
 		return
 	for p in g.people:
-		if not p.has("prop") and p.shirt == Color("d42020") and p.stripe == Color.WHITE and p.hat == Color("d42020") and p.glasses:
+		if not p.has("prop") and p.shirt == Color("7a35c4") and p.stripe == Color("ffd83a") and p.hat == Color("7a35c4") and p.glasses:
 			click(p.pos + Vector2(0, -34))

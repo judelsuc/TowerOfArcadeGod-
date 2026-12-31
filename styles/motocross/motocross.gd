@@ -1,7 +1,8 @@
 extends StyleBase
 
 const INFO := {
-	"title": "Motocross",
+	"title": "Boue Royale",
+	"title_en": "Mud Royale",
 	"fr": "Flèches : Droite accélère, Gauche freine, en l'air pencher   Espace : turbo",
 	"en": "Arrows: Right gas, Left brake, lean in the air   Space: turbo",
 	"goal_fr": "Atteins l'arrivée à temps. Retombe à plat, gare à la surchauffe du turbo.",
