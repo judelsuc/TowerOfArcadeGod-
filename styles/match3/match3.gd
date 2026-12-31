@@ -16,8 +16,8 @@ const ROWS := 8
 const CELL := 58.0
 const OX := 248.0
 const OY := 60.0
-const SHAPES := ["circle", "diamond", "square", "triangle", "star", "hex"]
-const COLORS := ["ff4455", "44bbff", "55dd55", "ffaa22", "ffee44", "cc66ff"]
+const ART := "res://assets/sprites/match3/"
+const COLORS := ["ff4455", "44bbff", "55dd55", "ff8a2a", "ffee44", "ff8ad0"]
 const LINE_H := 100
 const LINE_V := 101
 const BOMB := 102
@@ -44,6 +44,8 @@ var clearing: Dictionary = {}
 var creating: Dictionary = {}
 var combo := 0
 var msg := ""
+var fx := Fx.new()
+var clock := 0.0
 var msg_t := 0.0
 
 func setup(data: LevelData) -> void:
@@ -123,6 +125,8 @@ func _has_move() -> bool:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	fx.update(delta)
+	clock += delta
 	msg_t = maxf(0.0, msg_t - delta)
 	for r in ROWS:
 		for c in COLS:
@@ -261,8 +265,17 @@ func _clear_cells(cells: Dictionary, bomb_color: int) -> void:
 	var gained := seen.size() * 10 * combo
 	score += gained
 	GameManager.add_score(gained / 5)
-	msg = "+%d" % gained if combo == 1 else "+%d  x%d" % [gained, combo]
-	msg_t = 1.0
+	var mid := Vector2.ZERO
+	for p in seen:
+		mid += cell_pos(p) / seen.size()
+		var t: int = grid[p.y][p.x]
+		fx.burst(cell_pos(p), Color(COLORS[t]) if t < LINE_H else Color("fff2a0"), 7, 180.0, 5.0)
+	fx.popup(mid, "+%d" % gained, Color("ffe66b"), 16 + mini(combo, 4) * 4)
+	if seen.size() >= 6:
+		fx.shake(5.0)
+	if combo > 1:
+		msg = ("CHAÎNE x%d" if SaveSystem.lang == "fr" else "CHAIN x%d") % combo
+		msg_t = 0.9
 	state = S.CLEAR
 	timer = 0.28
 
@@ -305,80 +318,64 @@ func _after_fall() -> void:
 		msg_t = 1.5
 		_new_grid()
 
-func _gem(center: Vector2, t: int, s: float, white: bool) -> void:
-	var col := Color.WHITE if white else (Color(COLORS[t]) if t < LINE_H else Color("f4f4f4"))
-	var pts := PackedVector2Array()
-	if t == LINE_H or t == LINE_V:
-		var d := Vector2(s * 1.2, 0) if t == LINE_H else Vector2(0, s * 1.2)
-		var n := d.orthogonal() * 0.45
-		draw_circle(center, s * 0.95, col)
-		draw_line(center - d * 0.7, center + d * 0.7, Color("dd2299"), 6.0)
-		for k in [-1.0, 1.0]:
-			draw_colored_polygon(PackedVector2Array([center + d * k * 1.15, center + d * k * 0.5 + n, center + d * k * 0.5 - n]), Color("dd2299"))
+func _gem(center: Vector2, t: int, s: float, alpha := 1.0) -> void:
+	var white := Color(1, 1, 1, alpha)
+	if t < LINE_H:
+		Sprites.draw_centered(self, ART + "gem_%d.png" % t, center, Vector2(s, s) * 2.3, white)
 		return
+	var pulse := 1.0 + sin(clock * 5.0) * 0.06
 	if t == BOMB:
-		draw_circle(center, s, Color("15151c"))
-		draw_arc(center, s, 0, TAU, 24, col, 3.0)
+		Art.glow(self, center, s * 1.9, Color(1, 0.85, 0.3, 0.8 * alpha))
+		Art.ball(self, center, s * 1.05 * pulse, Color("3a3350"))
 		for i in n_types:
-			draw_circle(center + Vector2.from_angle(i * TAU / n_types) * s * 0.55, s * 0.2, Color(COLORS[i]))
+			Art.ball(self, center + Vector2.from_angle(i * TAU / n_types + clock) * s * 0.6, s * 0.27, Color(COLORS[i]))
 		return
-	match SHAPES[t]:
-		"circle":
-			draw_circle(center, s, col)
-		"square":
-			draw_rect(Rect2(center - Vector2(s, s) * 0.85, Vector2(s, s) * 1.7), col)
-		"diamond":
-			pts = PackedVector2Array([Vector2(0, -s * 1.1), Vector2(s, 0), Vector2(0, s * 1.1), Vector2(-s, 0)])
-		"triangle":
-			pts = PackedVector2Array([Vector2(0, -s), Vector2(s, s * 0.85), Vector2(-s, s * 0.85)])
-		"star":
-			for i in 10:
-				pts.append(Vector2.from_angle(-PI / 2 + i * PI / 5) * (s * 1.1 if i % 2 == 0 else s * 0.5))
-		"hex":
-			for i in 6:
-				pts.append(Vector2.from_angle(i * TAU / 6) * s)
-	if not pts.is_empty():
-		for i in pts.size():
-			pts[i] += center
-		draw_colored_polygon(pts, col)
-	draw_circle(center + Vector2(-s, -s) * 0.28, s * 0.16, Color(1, 1, 1, 0.65))
+	Art.glow(self, center, s * 1.7, Color(0.5, 0.9, 1, 0.8 * alpha))
+	Art.ball(self, center, s * 0.95, Color("f2f6ff"))
+	draw_set_transform(center, 0.0 if t == LINE_H else PI / 2, Vector2.ONE * pulse)
+	for k in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([Vector2(k * s * 1.3, 0), Vector2(k * s * 0.55, -s * 0.55), Vector2(k * s * 0.55, s * 0.55)]), Color("e0218a"))
+	draw_line(Vector2(-s * 0.6, 0), Vector2(s * 0.6, 0), Color("e0218a"), 7.0)
+	draw_set_transform(Vector2.ZERO)
 
-func _text(p: Vector2, s: String, size: int, col := Color.WHITE) -> void:
-	draw_string(UiTheme.font(), p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+func cell_pos(p: Vector2i) -> Vector2:
+	return Vector2(OX + (p.x + 0.5) * CELL, OY + (p.y + 0.5) * CELL)
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "0d0518")))
-	draw_rect(Rect2(OX - 6, OY - 6, COLS * CELL + 12, ROWS * CELL + 12), Color(0, 0, 0, 0.5))
+	Art.scene(self, ART + "bg.png", 300)
+	Art.panel(self, Rect2(OX - 12, OY - 12, COLS * CELL + 24, ROWS * CELL + 24), Color("4a2c6d"), Color("ffd34d"), 18, 5, 14)
 	for r in ROWS:
 		for c in COLS:
-			draw_rect(Rect2(OX + c * CELL + 2, OY + r * CELL + 2, CELL - 4, CELL - 4), Color(1, 1, 1, 0.06))
+			Art.panel(self, Rect2(OX + c * CELL + 2, OY + r * CELL + 2, CELL - 4, CELL - 4), Color("6b4596") if (r + c) % 2 else Color("5d3a87"), Color(1, 1, 1, 0.08), 8, 1, 0)
+	var cr := Rect2(OX + cursor.x * CELL, OY + cursor.y * CELL, CELL, CELL)
+	if selected:
+		Art.panel(self, cr.grow(2), Color(0.4, 1, 0.8, 0.45), Color("66ffcc"), 10, 4, 0)
 	for r in ROWS:
 		for c in COLS:
-			var p: Vector2 = Vector2(OX + (c + 0.5) * CELL, OY + (r + 0.5) * CELL) + offs[r][c]
+			var p: Vector2 = cell_pos(Vector2i(c, r)) + offs[r][c]
 			if grid[r][c] < 0 or p.y < OY:
 				continue
 			var gone := clearing.has(Vector2i(c, r))
-			_gem(p, grid[r][c], CELL * 0.34 * (0.4 + timer * 2.2 if gone else 1.0), gone and int(timer * 24) % 2 == 0)
-	var cr := Rect2(OX + cursor.x * CELL, OY + cursor.y * CELL, CELL, CELL)
-	draw_rect(cr, Color("ffee00") if not selected else Color("66ffcc"), false, 3.0)
-	if selected:
-		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var o: Vector2 = cr.get_center() + d * CELL * 0.62
-			var n: Vector2 = d.orthogonal() * 8
-			draw_colored_polygon(PackedVector2Array([o + d * 10, o + n, o - n]), Color("66ffcc"))
-	_text(Vector2(24, 90), "SCORE", 14, Color("aaaacc"))
-	_text(Vector2(24, 118), "%d" % score, 24)
-	_text(Vector2(24, 146), "/ %d" % target, 14, Color("aaaacc"))
-	draw_rect(Rect2(24, 158, 190, 12), Color(1, 1, 1, 0.15))
-	draw_rect(Rect2(24, 158, 190 * minf(1.0, float(score) / target), 12), Color("55dd55"))
-	_text(Vector2(24, 220), "COUPS" if fr else "MOVES", 14, Color("aaaacc"))
-	_text(Vector2(24, 254), "%d" % moves, 28, Color("ff6666") if moves <= 3 else Color.WHITE)
+			var s := CELL * 0.35
+			if gone:
+				s *= 1.0 + sin(clampf(1.0 - timer / 0.28, 0, 1) * PI) * 0.35 - clampf(1.0 - timer / 0.28, 0, 1) * 0.6
+			elif selected and cursor == Vector2i(c, r):
+				s *= 1.08 + sin(clock * 9.0) * 0.06
+			_gem(p, grid[r][c], s)
+	Art.panel(self, cr, Color(1, 1, 1, 0.0), Color("66ffcc") if selected else Color.WHITE, 10, 4, 0)
+	Art.panel(self, Rect2(16, 60, 206, 250), Color(0.2, 0.1, 0.33, 0.88), Color("ffd34d"), 14, 3)
+	Art.stat(self, Vector2(34, 96), "SCORE", str(score))
+	UiTheme.text(self, Vector2(34, 160), "/ %d" % target, 14, Color("c9d2f0"))
+	UiTheme.bar(self, Rect2(36, 174, 166, 14), float(score) / target, Color("6ee05a"))
+	Art.stat(self, Vector2(34, 236), "COUPS" if fr else "MOVES", str(moves), Color("ff8080") if moves <= 3 else Color.WHITE)
+	Art.panel(self, Rect2(738, 60, 206, 290), Color(0.2, 0.1, 0.33, 0.88), Color("ffd34d"), 14, 3)
+	UiTheme.text(self, Vector2(841, 96), "4 = LIGNE" if fr else "4 = LINE", 14, Color.WHITE, 0)
+	_gem(Vector2(841, 136), LINE_H, 20)
+	UiTheme.text(self, Vector2(841, 202), "5 = BOMBE" if fr else "5 = BOMB", 14, Color.WHITE, 0)
+	_gem(Vector2(841, 244), BOMB, 20)
+	UiTheme.text(self, Vector2(841, 310), "Échange-les" if fr else "Swap them", 12, Color("c9d2f0"), 0)
+	UiTheme.text(self, Vector2(841, 330), "pour exploser" if fr else "to explode", 12, Color("c9d2f0"), 0)
 	if msg_t > 0.0:
-		_text(Vector2(24, 320), msg, 20, Color("66ffcc"))
-	_text(Vector2(736, 90), "4 = LIGNE" if fr else "4 = LINE", 14, Color("aaaacc"))
-	_gem(Vector2(764, 126), LINE_H, 16, false)
-	_text(Vector2(736, 190), "5 = BOMBE" if fr else "5 = BOMB", 14, Color("aaaacc"))
-	_gem(Vector2(764, 226), BOMB, 16, false)
-	_text(Vector2(736, 280), "Échange-les" if fr else "Swap them", 12, Color("aaaacc"))
-	_text(Vector2(736, 300), "pour exploser" if fr else "to explode", 12, Color("aaaacc"))
+		UiTheme.text(self, Vector2(480, 290), msg, 24, Color("66ffcc"), 0)
+	fx.draw(self)
