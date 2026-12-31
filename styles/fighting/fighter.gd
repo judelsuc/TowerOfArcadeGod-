@@ -27,6 +27,7 @@ var clock := 0.0
 
 func reset(p: Vector2, dir: int) -> void:
 	feet = p
+	pos = p - Vector2(0, 44)
 	ground = p.y
 	vel = Vector2.ZERO
 	facing = dir
