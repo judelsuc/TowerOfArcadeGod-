@@ -44,6 +44,9 @@ var guards: Array = []
 var face := 1
 var last_key := ""
 var dig_t := 0.0
+var lives := 3
+var safe_t := 0.0          # intouchable après une prise
+var home := Vector2i.ZERO
 var anim_t := 0.0
 var fx := Fx.new()
 
@@ -90,6 +93,7 @@ func _generate(n_gold: int, n_guards: int) -> void:
 	var start := Vector2i(COLS / 2, ROWS - 2)
 	while tile(start) != EMPTY:
 		start.x += 1
+	home = start
 	player = {"cell": start, "from": start, "t": 1.0, "man": StickMan.new()}
 	while gold.size() < n_gold:
 		var c: Vector2i = spots[rng.randi_range(0, spots.size() - 1)]
@@ -152,12 +156,14 @@ func _physics_process(delta: float) -> void:
 	_update_holes(delta)
 	if finished:
 		return
+	safe_t = maxf(0.0, safe_t - delta)
 	_update_player(delta)
 	for g in guards:
 		_update_guard(g, delta)
 	for g in guards:
-		if not finished and g.trap <= 0.0 and pos_of(g).distance_to(pos_of(player)) < CELL * 0.6:
-			_end(false)
+		if not finished and safe_t <= 0.0 and g.trap <= 0.0 and pos_of(g).distance_to(pos_of(player)) < CELL * 0.6:
+			_caught()
+			return
 
 func _update_holes(delta: float) -> void:
 	for h in holes.keys():
@@ -166,21 +172,41 @@ func _update_holes(delta: float) -> void:
 			continue
 		holes.erase(h)
 		if player.cell == h or (player.from == h and player.t < 0.5):
-			_end(false)
+			_caught()
 			return
 		for g in guards:
 			if g.cell == h:
 				# Garde emmuré : il revient en haut.
 				fx.boom(_center(h), 0.6)
 				fx.popup(_center(h), "+75")
-				var x := rng.randi_range(1, COLS - 2)
-				while tiles[2][x] != EMPTY or tiles[3][x] != BRICK or absi(x - player.cell.x) < 6:
-					x = rng.randi_range(1, COLS - 2)
-				g.cell = Vector2i(x, 2)
-				g.from = g.cell
-				g.t = 1.0
-				g.trap = 0.0
+				_send_up(g)
 				GameManager.add_score(75)
+
+func _send_up(g: Dictionary) -> void:
+	var x := rng.randi_range(1, COLS - 2)
+	while tiles[2][x] != EMPTY or tiles[3][x] != BRICK or absi(x - player.cell.x) < 6:
+		x = rng.randi_range(1, COLS - 2)
+	g.cell = Vector2i(x, 2)
+	g.from = g.cell
+	g.t = 1.0
+	g.trap = 0.0
+
+## Pris ou emmuré : on repart d'en bas, l'or ramassé reste acquis et les gardes remontent.
+func _caught() -> void:
+	lives -= 1
+	if lives <= 0:
+		_end(false)
+		return
+	fx.shake(8.0)
+	fx.burst(pos_of(player), Color("ff5a5a"), 20)
+	holes.clear()
+	player.cell = home
+	player.from = home
+	player.t = 1.0
+	dig_t = 0.0
+	safe_t = 2.0
+	for g in guards:
+		_send_up(g)
 
 ## Suspendu à une barre, on garde les bras en l'air.
 func _anim(a: Dictionary, anim: String) -> void:
@@ -385,10 +411,17 @@ func _draw() -> void:
 			_img("coinGold", p + o, Vector2(34, 34))
 	for g in guards:
 		_draw_guard(g)
-	Kit.hero(self, player.man, pos_of(player) + Vector2(0, CELL * 0.5), CELL * 1.12, Color.WHITE, Color("e23b4e"), 8.0, fx.offset)
+	if safe_t <= 0.0 or fposmod(safe_t, 0.2) < 0.12:
+		Kit.hero(self, player.man, pos_of(player) + Vector2(0, CELL * 0.5), CELL * 1.12, Color.WHITE, Color("e23b4e"), 8.0, fx.offset)
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
+	for i in 3:
+		var h := Vector2(940 - i * 26, 16)
+		var col := Color("ff4d5e") if i < lives else Color("3a3550")
+		draw_circle(h + Vector2(-4, -2), 5.5, col)
+		draw_circle(h + Vector2(4, -2), 5.5, col)
+		draw_colored_polygon([h + Vector2(-9, 1), h + Vector2(9, 1), h + Vector2(0, 11)], col)
 	if exit_open:
 		UiTheme.text(self, Vector2(480, 22), "Monte à l'échelle dorée !" if fr else "Climb the golden ladder!", 13, Color("ffd23f"), 0)
 	else:
