@@ -9,15 +9,14 @@ const INFO := {
 }
 
 const CW := 84.0
-const CH := 108.0
+const CH := 114.0
 const X0 := 30.0
 const STEP := 98.0
 const Y_TOP := 14.0
 const Y_COL := 136.0
-const RED := Color("cc2233")
-const BLACK := Color("1c1c28")
-const RANKS := ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "V", "D", "R"]
-const RANKS_EN := ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+const ART := "res://assets/sprites/solitaire/"
+const SUITS := ["Spades", "Hearts", "Diamonds", "Clubs"]
+const RANKS := ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
@@ -30,6 +29,7 @@ var round_time := 300.0
 var drag := {}  # {cards, from, at, start, moved}
 var flash := {}  # carte -> temps restant de mise en valeur
 var bad_t := 0.0
+var fx := Fx.new()
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -141,6 +141,7 @@ func card_pos(c: int, i: int) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	fx.update(delta)
 	bad_t = maxf(0.0, bad_t - delta)
 	for k in flash.keys():
 		flash[k] -= delta
@@ -203,6 +204,8 @@ func _release(p: Vector2) -> void:
 		return
 	if moves[0] is String:
 		GameManager.add_score(15)
+		fx.burst(_slot(3 + card / 13) + Vector2(CW, CH) / 2, Color("ffe66b"), 16)
+		fx.popup(_slot(3 + card / 13) + Vector2(CW / 2, CH), "+15")
 	flash[card] = 0.4
 	apply_move(table, [drag.from, drag.n, moves[0]])
 	drag = {}
@@ -211,50 +214,34 @@ func _release(p: Vector2) -> void:
 		GameManager.add_score(200)
 		level_won.emit()
 
-func _suit(p: Vector2, s: int, r: float) -> void:
-	var col := RED if s == 1 or s == 2 else BLACK
-	match s:
-		1:
-			draw_circle(p + Vector2(-0.42, -0.3) * r, r * 0.5, col)
-			draw_circle(p + Vector2(0.42, -0.3) * r, r * 0.5, col)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-0.88, -0.08) * r, p + Vector2(0.88, -0.08) * r, p + Vector2(0, r)]), col)
-		2:
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(0.75 * r, 0), p + Vector2(0, r), p + Vector2(-0.75 * r, 0)]), col)
-		0:
-			draw_circle(p + Vector2(-0.42, 0.2) * r, r * 0.48, col)
-			draw_circle(p + Vector2(0.42, 0.2) * r, r * 0.48, col)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-0.84, 0.0) * r, p + Vector2(0, -r), p + Vector2(0.84, 0.0) * r]), col)
-			draw_colored_polygon(PackedVector2Array([p, p + Vector2(0.35, 1.0) * r, p + Vector2(-0.35, 1.0) * r]), col)
-		3:
-			for d in [Vector2(0, -0.5), Vector2(-0.5, 0.2), Vector2(0.5, 0.2)]:
-				draw_circle(p + d * r, r * 0.45, col)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -0.2) * r, p + Vector2(0.35, 1.0) * r, p + Vector2(-0.35, 1.0) * r]), col)
-
 func _card(p: Vector2, card: int) -> void:
-	draw_rect(Rect2(p, Vector2(CW, CH)), Color("f6f1e2"))
-	draw_rect(Rect2(p, Vector2(CW, CH)), Color("ffee66") if flash.has(card) else Color("555566"), false, 3.0 if flash.has(card) else 1.5)
-	var s := card / 13
-	draw_string(UiTheme.font(), p + Vector2(6, 25), (RANKS if SaveSystem.lang == "fr" else RANKS_EN)[card % 13], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, RED if is_red(card) else BLACK)
-	_suit(p + Vector2(CW - 17, 15), s, 10)
-	_suit(p + Vector2(CW / 2, CH * 0.63), s, 24)
+	if flash.has(card):
+		Art.glow(self, p + Vector2(CW, CH) / 2, CH * 0.95, Color(1, 0.9, 0.3, flash[card] * 2.5))
+	draw_rect(Rect2(p + Vector2(2, 3), Vector2(CW, CH)).grow(-1), Color(0, 0, 0, 0.25))
+	Sprites.draw(self, ART + "card%s%s.png" % [SUITS[card / 13], RANKS[card % 13]], Rect2(p, Vector2(CW, CH)))
 
 func _back(p: Vector2) -> void:
-	draw_rect(Rect2(p, Vector2(CW, CH)), Color("2c4494"))
-	draw_rect(Rect2(p, Vector2(CW, CH)), Color("8aa0e8"), false, 2.0)
-	draw_rect(Rect2(p + Vector2(8, 8), Vector2(CW - 16, CH - 16)), Color("8aa0e8"), false, 1.0)
+	Sprites.draw(self, ART + "back.png", Rect2(p, Vector2(CW, CH)))
+
+func _place_mark(p: Vector2) -> void:
+	Art.panel(self, Rect2(p, Vector2(CW, CH)), Color(0, 0, 0, 0.18), Color(1, 1, 1, 0.25), 8, 2, 0)
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	var font := UiTheme.font()
-	draw_rect(Rect2(0, 0, 960, 540), Color("14502e"))
+	Art.gradient(self, Rect2(0, 0, 960, 540), Color("1f7a48"), Color("0f4a2c"))
+	for i in 220:  # grain du feutre
+		draw_rect(Rect2(fposmod(i * 137.5, 960), fposmod(i * 91.3, 540), 9, 1), Color(1, 1, 1, 0.045))
+	Art.vignette(self, 0.55)
 	for i in [0, 1, 3, 4, 5, 6]:
-		draw_rect(Rect2(_slot(i), Vector2(CW, CH)), Color(0, 0, 0, 0.25))
+		_place_mark(_slot(i))
 	var held := _held()
 	if not table.stock.is_empty():
-		_back(_slot(0))
-		draw_string(font, _slot(0) + Vector2(CW / 2 - 14, CH / 2 + 8), str(table.stock.size()).pad_zeros(2), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		for k in mini(3, table.stock.size()):
+			_back(_slot(0) + Vector2(2 - k, -2 * k))
+		UiTheme.text(self, _slot(0) + Vector2(CW / 2, CH / 2 + 4), str(table.stock.size()), 16, Color.WHITE, 0)
 	else:
-		draw_arc(_slot(0) + Vector2(CW, CH) / 2, 20, -1.0, 4.0, 24, Color(1, 1, 1, 0.6), 4.0)
+		draw_arc(_slot(0) + Vector2(CW, CH) / 2, 20, -1.0, 4.0, 24, Color(1, 1, 1, 0.7), 5.0, true)
+		draw_colored_polygon(PackedVector2Array([_slot(0) + Vector2(CW / 2 + 22, 44), _slot(0) + Vector2(CW / 2 + 2, 42), _slot(0) + Vector2(CW / 2 + 14, 27)]), Color(1, 1, 1, 0.7))
 	var w: int = table.waste.size() - (1 if not drag.is_empty() and drag.from is String else 0)
 	if w > 0:
 		_card(_slot(1), table.waste[w - 1])
@@ -262,10 +249,9 @@ func _draw() -> void:
 		if table.found[s] > 0:
 			_card(_slot(3 + s), s * 13 + table.found[s] - 1)
 		else:
-			_suit(_slot(3 + s) + Vector2(CW, CH) / 2, s, 22)
-			draw_rect(Rect2(_slot(3 + s), Vector2(CW, CH)), Color(0.08, 0.31, 0.18, 0.7))
+			Sprites.draw(self, ART + "card%sA.png" % SUITS[s], Rect2(_slot(3 + s), Vector2(CW, CH)), Color(1, 1, 1, 0.22))
 	for c in 7:
-		draw_rect(Rect2(X0 + c * STEP, Y_COL, CW, CH), Color(0, 0, 0, 0.2))
+		_place_mark(Vector2(X0 + c * STEP, Y_COL))
 		var col: Array = table.cols[c]
 		var n: int = col.size() - (drag.n if not drag.is_empty() and drag.from is int and drag.from == c else 0)
 		for i in n:
@@ -273,13 +259,14 @@ func _draw() -> void:
 				_back(card_pos(c, i))
 			else:
 				_card(card_pos(c, i), col[i])
-	draw_string(font, Vector2(735, 40), "CARTES" if fr else "CARDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("bfe0c8"))
-	draw_string(font, Vector2(735, 78), "%d/%d" % [raised(table), target], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
-	draw_string(font, Vector2(735, 130), "TEMPS" if fr else "TIME", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("bfe0c8"))
-	draw_string(font, Vector2(735, 168), "%d" % ceili(maxf(0.0, round_time)), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ff7766") if round_time < 30 else Color.WHITE)
-	var help := ["Sur les colonnes :", "ordre décroissant,", "rouge sur noir.", "Roi (R) sur une", "colonne vide."] if fr else ["On the columns:", "going down,", "red on black.", "King (K) on an", "empty column."]
+	Art.panel(self, Rect2(716, 14, 230, 512), Color(0.24, 0.12, 0.07, 0.92), Color("d9a45a"), 14, 4)
+	Art.stat(self, Vector2(738, 54), "CARTES" if fr else "CARDS", "%d/%d" % [raised(table), target])
+	UiTheme.bar(self, Rect2(740, 106, 180, 14), float(raised(table)) / target, Color("6ee05a"))
+	Art.stat(self, Vector2(738, 160), "TEMPS" if fr else "TIME", str(ceili(maxf(0.0, round_time))), Color("ff9080") if round_time < 30 else Color.WHITE)
+	var help := ["Colonnes : on", "descend, rouge", "sur noir.", "", "Roi (K) sur", "colonne vide.", "", "En haut : de", "l'as (A) au roi."] if fr else ["Columns: going", "down, red on", "black.", "", "King (K) on an", "empty column.", "", "On top: from", "ace to king."]
 	for i in help.size():
-		draw_string(font, Vector2(735, 230 + i * 20), help[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("bfe0c8"))
+		UiTheme.text(self, Vector2(738, 260 + i * 24), help[i], 12, Color("ffe9c4"))
+	fx.draw(self)
 	for i in held.size():
 		_card(drag.origin + (drag.at - drag.start if drag.moved else Vector2.ZERO) + Vector2(0, i * 28), held[i])
 	if bad_t > 0.0:
