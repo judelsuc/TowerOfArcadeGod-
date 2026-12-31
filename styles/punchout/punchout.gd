@@ -50,6 +50,7 @@ var msg := ""
 var msg_col := Color.WHITE
 var msg_t := 0.0
 var fx := Fx.new()
+var queued := ""          # touche pressée pendant l'arrêt sur image
 var freeze := 0.0
 var p_late := 1.0
 var e_late := 1.0
@@ -68,6 +69,12 @@ func setup(data: LevelData) -> void:
 	pause_min = rng.randf_range(0.5, 0.9)
 	e_t = 1.2
 
+func _tapped(action: String) -> bool:
+	if Input.is_action_just_pressed(action) or queued == action:
+		queued = ""
+		return true
+	return false
+
 func _physics_process(delta: float) -> void:
 	clock += delta
 	flash = maxf(0.0, flash - delta)
@@ -82,7 +89,12 @@ func _physics_process(delta: float) -> void:
 	freeze -= delta
 	e_hit = maxf(0.0, e_hit - delta)
 	queue_redraw()
-	if finished or freeze > 0.0:
+	if finished:
+		return
+	if freeze > 0.0:
+		for a in ["btn_c", "ui_accept", "ui_left", "ui_right"]:
+			if Input.is_action_just_pressed(a):
+				queued = a
 		return
 	round_time -= delta
 	_player(delta)
@@ -103,19 +115,19 @@ func _player(delta: float) -> void:
 	if p_state != "ready" and p_state != "block":
 		return
 	p_state = "ready"
-	if Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right"):
+	if _tapped("ui_left") or _tapped("ui_right"):
 		if p_cd <= 0.0:
-			p_side = -1 if Input.is_action_just_pressed("ui_left") else 1
+			p_side = -1 if _tapped("ui_left") else 1
 			p_state = "dodge"
 			Snd.play(self, "swish")
 			p_t = DODGE_LEN
 			p_cd = DODGE_CD
-	elif Input.is_action_just_pressed("btn_c") and stars > 0:
+	elif _tapped("btn_c") and stars > 0:
 		stars -= 1
 		p_state = "upper"
 		p_t = 0.45
 		_hit(24.0)
-	elif Input.is_action_just_pressed("ui_accept"):
+	elif _tapped("ui_accept"):
 		p_side = -p_side
 		p_state = "punch"
 		p_t = 0.22
