@@ -21,6 +21,7 @@ const MAX_ANGLE := 1.35
 const SHOTS_PER_DROP := 8  # le plafond descend tous les 8 tirs
 const AUTO_FIRE := 9.0
 const EMPTY := -1
+const ART := "res://assets/sprites/puzzlebobble/"
 const COLORS := ["ff4455", "44cc55", "4488ff", "ffcc22", "cc55ff", "ff8833"]
 
 var rng := RandomNumberGenerator.new()
@@ -37,6 +38,8 @@ var vel := Vector2.ZERO
 var shots := 0
 var wait_t := 0.0
 var turn_t := 0.0
+var fx := Fx.new()
+var clock := 0.0
 var falling: Array = []  # bulles éclatées ou décrochées, pour l'animation
 
 func setup(data: LevelData) -> void:
@@ -90,6 +93,8 @@ func _pick() -> int:
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
+	fx.update(delta)
+	clock += delta
 	for f in falling:
 		f.t += delta
 		if f.fall:
@@ -202,6 +207,9 @@ func _attach(p: Vector2i) -> void:
 		var free := loose(grid)
 		_remove(free, true)
 		GameManager.add_score(group.size() * 3 + free.size() * 6)
+		fx.popup(cell_pos(p), "+%d" % (group.size() + free.size() * 2), Color("ffe66b"), 18)
+		if free.size() > 3:
+			fx.shake(6.0)
 	shots += 1
 	if grid.all(func(row): return row.all(func(v): return v == EMPTY)):
 		GameManager.add_score(200)
@@ -231,6 +239,7 @@ func _has(color: int) -> bool:
 
 func _remove(cells: Array, fall: bool) -> void:
 	for p in cells:
+		fx.burst(cell_pos(p), Color(COLORS[grid[p.y][p.x]]), 6, 170.0)
 		falling.append({"pos": cell_pos(p), "vel": Vector2(randf_range(-60, 60), -80), "color": grid[p.y][p.x], "t": 0.0, "fall": fall})
 		grid[p.y][p.x] = EMPTY
 
@@ -241,26 +250,26 @@ func _end(victory: bool) -> void:
 	else:
 		level_lost.emit()
 
-func _bubble(p: Vector2, color: int, r := R - 1.0) -> void:
-	var col := Color(COLORS[color])
-	draw_circle(p, r, col.darkened(0.25))
-	draw_circle(p + Vector2(0, -1), r * 0.88, col)
-	draw_circle(p + Vector2(-0.35, -0.4) * r, r * 0.22, Color(1, 1, 1, 0.8))
+func _bubble(p: Vector2, color: int, r := R - 0.5) -> void:
+	if r <= 1.0:
+		return
+	Art.ball(self, p, r, Color(COLORS[color]))
+	Sprites.draw_centered(self, ART + "a%d.png" % color, p + Vector2(0, 1), Vector2(1.25, 1.38) * r)
+	draw_arc(p + Vector2(0, 0), r * 0.82, -2.6, -1.6, 10, Color(1, 1, 1, 0.75), 2.5, true)
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
-	var font := UiTheme.font()
-	var wall := Color(palette.get("wall", "00ffff"))
-	draw_rect(Rect2(0, 0, 960, 540), Color(palette.get("background", "101020")))
-	draw_rect(Rect2(LEFT, TOP, RIGHT - LEFT, 540 - TOP), Color("0a0a16"))
-	draw_rect(Rect2(LEFT - 8, TOP - 10, RIGHT - LEFT + 16, 10), wall)
-	draw_rect(Rect2(LEFT - 8, TOP, 8, 540 - TOP), wall)
-	draw_rect(Rect2(RIGHT, TOP, 8, 540 - TOP), wall)
+	Art.scene(self, ART + "bg.png", 330)
+	Art.panel(self, Rect2(LEFT - 12, TOP - 16, RIGHT - LEFT + 24, 560), Color("2b5f8f"), Color("ffd9a0"), 14, 10, 14)
+	Art.gradient(self, Rect2(LEFT, TOP - 4, RIGHT - LEFT, 544 - TOP), Color("3e8fc4"), Color("173a66"))
+	for i in 12:
+		var by := fposmod(i * 97.0 - clock * (14 + i % 4 * 6), 520.0)
+		draw_arc(Vector2(LEFT + 20 + fposmod(i * 71.0, RIGHT - LEFT - 40), TOP + by), 4 + i % 3 * 3, 0, TAU, 16, Color(1, 1, 1, 0.16), 2.0, true)
 	var limit := TOP + (ROWS - 1) * ROW_H + 4
-	draw_dashed_line(Vector2(LEFT, limit), Vector2(RIGHT, limit), Color("ff3344"), 3.0, 10.0)
-	var shake := Vector2.ZERO
+	draw_dashed_line(Vector2(LEFT, limit), Vector2(RIGHT, limit), Color("ff5a5a"), 4.0, 12.0)
+	var shake := fx.offset
 	if not finished and SHOTS_PER_DROP - shots % SHOTS_PER_DROP == 1:
-		shake.x = sin(wait_t * 40.0) * 1.5  # le plafond va descendre
+		shake.x += sin(clock * 40.0) * 1.5  # le plafond va descendre
 	for r in ROWS:
 		for c in COLS:
 			if grid[r][c] != EMPTY:
@@ -275,21 +284,31 @@ func _draw() -> void:
 			p = s.pos
 			v = s.vel
 			if s.hit:
-				draw_arc(cell_pos(landing(p)), R - 3, 0, TAU, 20, Color(1, 1, 1, 0.5), 2.0)
+				draw_circle(cell_pos(landing(p)), R - 3, Color(Color(COLORS[current]), 0.35))
+				draw_arc(cell_pos(landing(p)), R - 3, 0, TAU, 24, Color(1, 1, 1, 0.8), 2.0, true)
 				break
-			if i % 3 == 0 and i > 2:
-				draw_circle(p, 2.5, Color(1, 1, 1, 0.6))
-	var a := Vector2(sin(angle), -cos(angle))
-	draw_circle(SHOOTER, R + 9, Color("333a55"))
-	draw_line(SHOOTER, SHOOTER + a * 44, Color("8899cc"), 10.0)
+			if (i + int(clock * 12)) % 3 == 0 and i > 3:
+				draw_circle(p, 3.0, Color(1, 1, 1, 0.8))
+	# Le canon et son pingouin
+	Sprites.draw_centered(self, ART + "hero.png", SHOOTER + Vector2(-78, 14), Vector2(58, 64) * (1.0 + 0.03 * sin(clock * 4)))
+	draw_set_transform(SHOOTER, angle)
+	Art.block(self, Rect2(-13, -54, 26, 50), Color("ffb52e"), 8)
+	Art.block(self, Rect2(-17, -60, 34, 14), Color("ff7b2e"), 6)
+	draw_set_transform(Vector2.ZERO)
+	Art.ball(self, SHOOTER, R + 10, Color("c9743a"))
 	_bubble(ball if flying else SHOOTER, current)
-	draw_string(font, Vector2(RIGHT + 40, 440), "SUIVANTE" if fr else "NEXT", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("aaaacc"))
-	_bubble(Vector2(RIGHT + 70, 475), next)
-	draw_string(font, Vector2(RIGHT + 40, 60), "LE PLAFOND" if fr else "CEILING", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("aaaacc"))
-	draw_string(font, Vector2(RIGHT + 40, 82), "DESCEND DANS" if fr else "DROPS IN", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("aaaacc"))
-	draw_string(font, Vector2(RIGHT + 40, 118), "%d" % (SHOTS_PER_DROP - shots % SHOTS_PER_DROP), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+	if flying:
+		_bubble(SHOOTER, next, R - 5)
+	Art.panel(self, Rect2(712, 36, 216, 120), Color(0.12, 0.28, 0.44, 0.9), Color("ffd9a0"), 14, 4)
+	UiTheme.text(self, Vector2(820, 66), "LE PLAFOND" if fr else "CEILING", 14, Color("dfeeff"), 0)
+	UiTheme.text(self, Vector2(820, 88), "DESCEND DANS" if fr else "DROPS IN", 14, Color("dfeeff"), 0)
+	UiTheme.text(self, Vector2(820, 134), str(SHOTS_PER_DROP - shots % SHOTS_PER_DROP), 28, Color("ff9a8a") if shots % SHOTS_PER_DROP >= SHOTS_PER_DROP - 2 else Color.WHITE, 0)
+	Art.panel(self, Rect2(712, 400, 216, 116), Color(0.12, 0.28, 0.44, 0.9), Color("ffd9a0"), 14, 4)
+	UiTheme.text(self, Vector2(820, 430), "SUIVANTE" if fr else "NEXT", 14, Color("dfeeff"), 0)
+	_bubble(Vector2(820, 474), next, 26)
 	var n := 0
 	for row in grid:
 		n += COLS - row.count(EMPTY)
-	draw_string(font, Vector2(50, 60), "BULLES" if fr else "BUBBLES", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("aaaacc"))
-	draw_string(font, Vector2(50, 98), "%d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
+	Art.panel(self, Rect2(40, 36, 190, 100), Color(0.12, 0.28, 0.44, 0.9), Color("ffd9a0"), 14, 4)
+	Art.stat(self, Vector2(62, 72), "BULLES" if fr else "BUBBLES", str(n))
+	fx.draw(self)
