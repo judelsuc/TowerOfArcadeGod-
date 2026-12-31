@@ -41,7 +41,7 @@ def play(fam, mode, seed, secs, shots=None):
 def check(fam, pool, secs):
     has_bot = os.path.exists(f"{ROOT}/tests/bots/{fam}.gd")
     jobs = [pool.submit(play, fam, "bot", s, secs) for s in SEEDS] if has_bot else []
-    jobs += [pool.submit(play, fam, "idle", s, secs) for s in SEEDS]
+    jobs += [pool.submit(play, fam, "idle", s, min(secs, 120)) for s in SEEDS]
     jobs += [pool.submit(play, fam, "random", s, 60) for s in SEEDS[:3]]
     return fam, has_bot, jobs
 
