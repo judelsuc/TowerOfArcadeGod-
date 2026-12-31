@@ -24,7 +24,7 @@ static func text(c: CanvasItem, pos: Vector2, s: String, size := 14, color := Co
 ## Jauge avec cadre arrondi, ratio de 0 à 1.
 static func bar(c: CanvasItem, rect: Rect2, ratio: float, color: Color) -> void:
 	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(int(rect.size.y / 2.0))
+	sb.set_corner_radius_all(int(minf(rect.size.x, rect.size.y) / 2.0))
 	sb.bg_color = Color(0.05, 0.05, 0.12, 0.85)
 	c.draw_style_box(sb, rect.grow(3))
 	if ratio > 0.0:

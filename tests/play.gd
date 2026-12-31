@@ -32,6 +32,7 @@ func _ready() -> void:
 	LevelLoader.practice = StyleRegistry.FAMILIES.find(family)
 	bot = load("res://tests/bots/%s.gd" % family).new() if mode == "bot" else BotBase.new()
 	LevelLoader.load_current_level()
+	RenderingServer.render_loop_enabled = false  # le rendu ne sert qu'aux images : dix fois plus rapide sans
 
 func _physics_process(_delta: float) -> void:
 	if done:
@@ -64,8 +65,10 @@ func _random() -> void:
 		bot.type_letter(char(rng.randi_range(65, 90)) if rng.randf() < 0.9 else "E")
 
 func _shot(tag: String) -> void:
+	RenderingServer.render_loop_enabled = true
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [shots, family, tag])
+	RenderingServer.render_loop_enabled = false
 
 func _end(result: String) -> void:
 	done = true

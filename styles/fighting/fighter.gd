@@ -13,6 +13,10 @@ const STANCE_B := [0.0, 0.1, 0.0, 2.5, -1.4, 2.1, -1.4, 2.7, 0.5, -2.65, -0.55]
 const GUARD := [0.0, -0.12, 0.0, 2.3, -2.0, 1.9, -1.7, 2.7, 0.4, -2.75, -0.35]
 const CAST := [0.0, 0.2, 0.0, 1.6, 0.0, 1.8, -0.2, 2.5, 0.4, -2.6, -0.2]
 
+var size := SCALE
+var min_x := 80.0
+var max_x := 880.0
+var down := false      # à terre jusqu'à la fin du stun
 var feet := Vector2.ZERO
 var vel := Vector2.ZERO
 var ground := 460.0
@@ -24,6 +28,10 @@ var stun := 0.0
 var guard := false    # recule : pare les coups de face
 var flash := 0.0
 var clock := 0.0
+var late := 1.0        # vie affichée qui rattrape la vraie
+var gi := Color(0, 0, 0, 0)     # tenue (transparent = aucune)
+var belt := Color("1b1426")
+var band := Color("e23b4e")
 
 func reset(p: Vector2, dir: int) -> void:
 	feet = p
@@ -32,6 +40,7 @@ func reset(p: Vector2, dir: int) -> void:
 	vel = Vector2.ZERO
 	facing = dir
 	hp = 100.0
+	late = 1.0
 	move = ""
 	stun = 0.0
 	guard = false
@@ -42,7 +51,7 @@ func reset(p: Vector2, dir: int) -> void:
 	angles = STANCE.duplicate()
 
 func grounded() -> bool:
-	return feet.y >= ground
+	return feet.y >= ground - 0.01
 
 func is_free() -> bool:
 	return move == "" and stun <= 0.0 and not ragdoll
@@ -70,10 +79,18 @@ func hurt(dmg: float, stun_t: float, push: float) -> void:
 	set_pose(HIT)
 	angles = HIT.duplicate()
 
+func knock_down(t: float, push: float) -> void:
+	down = true
+	stun = t
+	move = ""
+	vel = Vector2(push, -330.0)
+	set_pose(KO)
+
 ## dir : -1, 0, 1 ; jump : saute si possible. Renvoie le nom du coup qui porte à cette image, ou "".
 func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> String:
 	clock += delta
 	flash = maxf(0.0, flash - delta)
+	late = move_toward(late, hp / 100.0, delta * 0.35)
 	var impact := ""
 	if ragdoll:
 		update(delta)
@@ -86,6 +103,8 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 		if move_t >= MOVES[move].len:
 			move = ""
 	stun = maxf(0.0, stun - delta)
+	if stun <= 0.0:
+		down = false
 	guard = false
 	if is_free():
 		if grounded():
@@ -104,8 +123,8 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 	if feet.y >= ground:
 		feet.y = ground
 		vel.y = 0.0
-	feet.x = clampf(feet.x, 80, 880)
-	pos = feet - Vector2(0, 44)
+	feet.x = clampf(feet.x, min_x, max_x)
+	pos = feet - Vector2(0, 12 if down else 44)
 	update(delta / slow)
 	return impact
 
@@ -128,12 +147,36 @@ func reaches(m: String, foe) -> bool:
 func chest() -> Vector2:
 	return feet - Vector2(0, 105)
 
-func paint(c: CanvasItem, color: Color) -> void:
-	c.draw_set_transform(Vector2(feet.x, ground), 0.0, Vector2(1.0, 0.25))
-	c.draw_circle(Vector2.ZERO, 44, Color(0, 0, 0, 0.45))
-	c.draw_set_transform(feet * (1.0 - SCALE), 0.0, Vector2(SCALE, SCALE))
-	draw_on(c, Color.WHITE if flash > 0.0 and not ragdoll else color, 5.0)
-	c.draw_set_transform(Vector2.ZERO)
+func paint(c: CanvasItem, color: Color, cam := Vector2.ZERO) -> void:
+	c.draw_set_transform(Vector2(feet.x, ground) - cam, 0.0, Vector2(1.0, 0.25))
+	c.draw_circle(Vector2.ZERO, 26.0 * size, Color(0, 0, 0, 0.45))
+	c.draw_set_transform(feet * (1.0 - size) - cam, 0.0, Vector2(size, size))
+	var tint := Color.WHITE if flash > 0.0 and not ragdoll else color
+	draw_on(c, tint, 5.0, band)
+	if gi.a > 0.0:
+		_dress(c, tint)
+	c.draw_set_transform(-cam)
+
+## Veste croisée et ceinture par-dessus le tronc, puis le bras avant redessiné devant.
+func _dress(c: CanvasItem, tint: Color) -> void:
+	var p := joints()
+	var up := (p[1] - p[0]).normalized()
+	var side := up.orthogonal() * (-1.0 if facing > 0 else 1.0)
+	var cloth := Color.WHITE if flash > 0.0 else gi
+	var ink := cloth.darkened(0.75)
+	var pts := PackedVector2Array([p[1] + up * 2 - side * 8.5, p[1] + up * 2 + side * 8.5, p[0] + side * 8 - up * 1, p[0] + side * 10 - up * 9, p[0] - side * 10 - up * 9, p[0] - side * 8 - up * 1])
+	c.draw_colored_polygon(pts, cloth)
+	pts.append(pts[0])
+	c.draw_polyline(pts, ink, 2.0)
+	c.draw_line(p[1] + side * 6, p[0] + up * 5 - side * 3, ink, 1.6)
+	c.draw_line(p[1] - side * 4, p[0] + up * 12 + side * 3, ink, 1.6)
+	c.draw_line(p[0] + up * 3 - side * 8.5, p[0] + up * 3 + side * 8.5, belt, 4.0)
+	c.draw_line(p[0] + up * 3 + side * 3, p[0] - up * 8 + side * 7, belt, 3.0)
+	c.draw_line(p[0] + up * 3 + side * 3, p[0] - up * 9 + side * 2, belt, 3.0)
+	_limb(c, [p[1], p[3], p[4]], tint.darkened(0.78), 12.5)
+	_limb(c, [p[1], p[3], p[4]], tint, 8.5)
+	_limb(c, [p[1], p[1].lerp(p[3], 0.6)], ink, 14.0)
+	_limb(c, [p[1], p[1].lerp(p[3], 0.6)], cloth, 11.0)
 
 ## Deux corps ne se traversent pas au sol.
 static func separate(a, b) -> void:
@@ -143,8 +186,8 @@ static func separate(a, b) -> void:
 	var overlap := 50.0 - absf(d)
 	if overlap > 0.0:
 		var s := 1.0 if d >= 0.0 else -1.0
-		a.feet.x = clampf(a.feet.x - s * overlap * 0.5, 80, 880)
-		b.feet.x = clampf(b.feet.x + s * overlap * 0.5, 80, 880)
+		a.feet.x = clampf(a.feet.x - s * overlap * 0.5, a.min_x, a.max_x)
+		b.feet.x = clampf(b.feet.x + s * overlap * 0.5, b.min_x, b.max_x)
 
 ## Une animation peut laisser `angles` sur un tableau constant : on le copie avant d'interpoler dessus.
 func set_pose(pose: Array) -> void:
@@ -157,13 +200,8 @@ func start_ragdoll(floor_y: float, impulse := Vector2(120, -260)) -> void:
 	points = joints()
 	super.start_ragdoll(floor_y, impulse)
 
-## La version de base retourne deux fois les membres quand on regarde à gauche : on calcule à droite puis on reflète.
-func joints() -> Array[Vector2]:
-	if ragdoll or facing > 0:
-		return super.joints()
-	facing = 1
-	var pts := super.joints()
-	facing = -1
-	for i in pts.size():
-		pts[i].x = 2.0 * pos.x - pts[i].x
-	return pts
+func head() -> Vector2:
+	return feet + (joints()[2] + Vector2(0, -HEAD_RADIUS) - feet) * size
+
+func hand() -> Vector2:
+	return feet + (joints()[4] - feet) * size

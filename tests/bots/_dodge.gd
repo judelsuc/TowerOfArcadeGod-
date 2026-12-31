@@ -32,3 +32,7 @@ func best_dir(f: int, pos: Vector2, speed: float, want: Vector2, threats: Array,
 func go(d: Vector2) -> void:
 	axis_x(d.x)
 	axis_y(d.y)
+
+## Position du jeu -> position dans la fenêtre. Sans écran, la fenêtre fait 64x64 : sans cela la souris vise ailleurs.
+func at(p: Vector2) -> Vector2:
+	return g.get_viewport().get_final_transform() * p

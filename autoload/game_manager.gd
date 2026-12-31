@@ -3,7 +3,7 @@ extends Node
 signal stats_changed
 signal life_gained
 
-const LIFE_SCORE_STEP := 1000
+const LIFE_SCORE_STEP := 5000
 const LIFE_FLOOR_STEP := 10
 
 var score: int = 0

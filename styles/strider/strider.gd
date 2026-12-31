@@ -1,152 +1,259 @@
-extends StyleBase
+extends "res://styles/side_base.gd"
+## Strider : ninja rapide, sabre à grand arc, glissade sous les barrières, escalade, boss final.
 
-var man := StickMan.new()
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Strider",
+	"fr": "←→ : courir et grimper aux murs   Haut ou X : sauter   Espace : sabre   Maj : glisser",
+	"en": "←→: run and climb walls   Up or X: jump   Space: sword   Shift: slide",
+	"goal_fr": "Traverse la ville, tranche les gardes et abats le robot final.",
+	"goal_en": "Cross the city, slash the guards and destroy the final robot.",
+}
 
-var p := {"pos": Vector2(80, 420), "vel": Vector2.ZERO, "on_ground": false, "hp": 100.0, "atk_cd": 0.0}
-var platforms: Array = []
+const RUN := 320.0
+const JUMP := 640.0
+const CLIMB := 200.0
+
+var gates: Array = []    # barrières : il faut glisser dessous
 var guards: Array = []
-var world_len := 4200.0
-var cam := 0.0
-var round_time := 90.0
-
-const PW := 960.0
-const PH := 540.0
-const G := 1300.0
-const MOVE := 340.0
-const JUMP_V := 580.0
+var shots: Array = []
+var orbs: Array = []
+var boss := {}
+var world_len := 6000.0
+var slash_t := 0.0
+var slash_cd := 0.0
+var slide_t := 0.0
+var slide_cd := 0.0
 
 func setup(data: LevelData) -> void:
-	super.setup(data)
-	rng.seed = data.seed + 1616
-	palette = data.params.get("palette", {})
-	round_time = data.params.get("st_time", 90.0)
-	world_len = 3600.0 + rng.randf() * 1600.0
-	platforms.clear()
-	platforms.append(Rect2(0, 470, 500, 70))
-	var x := 520.0
-	while x < world_len - 200:
-		var w := rng.randf_range(90, 200)
-		platforms.append(Rect2(x, rng.randf_range(330, 460), w, 16))
-		x += w + rng.randf_range(70, 150)
-	guards.clear()
-	for i in data.params.get("st_guards", 5):
-		var gx := rng.randf_range(600, world_len - 300)
-		guards.append({"pos": Vector2(gx, 440), "hp": 30.0, "cd": rng.randf_range(0.5, 1.5), "man": StickMan.new()})
-		for pl in platforms:
-			if gx > pl.position.x and gx < pl.end.x and pl.position.y < 460:
-				guards[i].pos.y = pl.position.y
-	man.pos = p.pos + Vector2(0, -30)
+	init_side(data, 1616)
+	time_left = data.params.get("st_time", 90.0) + 30.0
+	hp = 4
+	hp_max = 4
+	_generate(data.params.get("st_guards", 5) + 3)
+	feet = Vector2(90, 440)
+	pose_man()
 
-func _physics_process(delta: float) -> void:
-	if finished:
-		man.update(delta)
-		for g in guards:
-			g.man.update(delta)
-		queue_redraw()
-		return
-	round_time -= delta
-	p.atk_cd = max(0.0, p.atk_cd - delta)
-	var mv := 0.0
-	if Input.is_action_pressed("ui_left"):
-		mv -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv += 1
-	p.vel.x = mv * MOVE
-	p.vel.y += G * delta
-	if p.on_ground and Input.is_action_just_pressed("jump"):
-		p.vel.y = -JUMP_V
-		p.on_ground = false
-	if Input.is_action_just_pressed("ui_accept") and p.atk_cd <= 0.0:
-		p.atk_cd = 0.35
-		man.set_pose(StickMan.KICK)
-		for g in guards:
-			if g.hp > 0 and abs(g.pos.x - p.pos.x) < 60 and abs(g.pos.y - p.pos.y) < 50:
-				g.hp -= 15.0
-				GameManager.add_score(20)
-				if g.hp <= 0:
-					g.man.start_ragdoll(g.pos.y, Vector2(200, -300))
-					GameManager.add_score(150)
-	p.pos += p.vel * delta
-	p.on_ground = false
-	for pl in platforms:
-		if Rect2(p.pos + Vector2(-10, -30), Vector2(20, 34)).intersects(pl):
-			if p.vel.y >= 0 and p.pos.y < pl.position.y:
-				p.pos.y = pl.position.y
-				p.vel.y = 0
-				p.on_ground = true
-	p.pos.x = clamp(p.pos.x, 10, world_len - 10)
-	for g in guards:
-		if g.hp <= 0:
-			continue
-		g.cd -= delta
-		if g.cd <= 0.0:
-			g.cd = rng.randf_range(0.6, 1.4)
-			if abs(g.pos.x - p.pos.x) < 70 and abs(g.pos.y - p.pos.y) < 50:
-				p.hp -= 10.0
-				g.man.set_pose(StickMan.PUNCH)
-		g.man.pos = g.pos + Vector2(0, -30)
-		g.man.update(delta)
-	cam = clamp(p.pos.x - 320, 0, world_len - PW + 200)
-	man.pos = p.pos + Vector2(0, -30)
-	man.facing = 1 if p.vel.x >= 0 else -1
-	if p.atk_cd > 0.2:
-		pass
-	elif p.on_ground and mv != 0:
-		man.set_pose(StickMan.WALK_A if int(p.pos.x / 18) % 2 == 0 else StickMan.WALK_B)
+func _guard(x: float, y: float) -> void:
+	guards.append({"pos": Vector2(x, y), "cd": rng.randf_range(0.4, 1.2), "aim": 0.0, "dead": false, "face": -1, "t": 0.0})
+
+func _generate(n_guards: int) -> void:
+	var y := 440.0
+	var x := add_ground(-200, y, 750)
+	var last := -1
+	var made := 0
+	for i in 12:
+		var k := rng.randi_range(0, 3)
+		if k == last:
+			k = (k + 1) % 4
+		last = k
+		match k:
+			0: # vide à franchir
+				x += rng.randf_range(100, 170)
+				y = clampf(y + rng.randf_range(-70, 60), 350, 470)
+				x = add_ground(x, y, rng.randf_range(260, 380))
+			1: # barrière
+				x = add_ground(x, y, 420)
+				gates.append(Rect2(x - 230, -300, 44, y - 34.0 + 300.0))
+			2: # tour à escalader
+				x = add_ground(x, y, 160)
+				var h := rng.randf_range(170, 230)
+				x = add_ground(x, y - h, 200)
+				orbs.append(Vector2(x - 100, y - h - 30))
+				x = add_ground(x, y, 220)
+			3: # passerelle au-dessus de la rue
+				x = add_ground(x, y, 480)
+				plats.append(Rect2(x - 400, y - 105, 280, 14))
+				if made < n_guards:
+					_guard(x - 180, y - 105)
+					made += 1
+		if made < n_guards:
+			_guard(x - 90, y)
+			made += 1
+	x = add_ground(x, y, 900)
+	world_len = x
+	boss = {"pos": Vector2(x - 220, y), "vel": Vector2.ZERO, "hp": 8, "t": 1.2, "state": "wait", "face": -1, "flash": 0.0, "on": false}
+
+func solids(_area: Rect2) -> Array:
+	return walls + gates
+
+func slash_box() -> Rect2:
+	return Rect2(feet.x - 10 if face > 0 else feet.x - 90, feet.y - 80, 100, 88)
+
+func tick(delta: float) -> void:
+	slash_cd = maxf(0.0, slash_cd - delta)
+	slash_t = maxf(0.0, slash_t - delta)
+	slide_cd = maxf(0.0, slide_cd - delta)
+	slide_t = maxf(0.0, slide_t - delta)
+	if slide_t <= 0.0 and tall < 50.0:
+		for g: Rect2 in gates:
+			if g.intersects(box(feet, hw, 52.0)):
+				slide_t = 0.05
+	if Input.is_action_just_pressed("btn_c") and on_ground and slide_cd <= 0.0:
+		slide_t = 0.4
+		slide_cd = 0.6
+	tall = 26.0 if slide_t > 0.0 else 52.0
+	if slide_t > 0.0:
+		vel.x = face * 460.0
 	else:
-		man.set_pose(StickMan.IDLE)
-	man.update(delta)
-	if p.hp <= 0 or round_time <= 0.0 or p.pos.y > PH + 60:
-		_end(false)
-		return
-	if p.pos.x >= world_len - 80:
-		_end(true)
-		return
-	queue_redraw()
+		var d := run(RUN, delta)
+		if d != 0.0 and not on_ground and climbable(feet, int(signf(d))):
+			vel.y = minf(vel.y, -CLIMB)
+	jump("jump", JUMP, delta)
+	move(delta)
+	feet.x = clampf(feet.x, 10.0, world_len - 10.0)
+	if Input.is_action_just_pressed("ui_accept") and slash_cd <= 0.0:
+		slash_cd = 0.3
+		slash_t = 0.14
+		strike(man, "punch", 0.22)
+	pose_man()
+	_update_guards(delta)
+	_update_shots(delta)
+	_update_boss(delta)
+	for o in orbs.duplicate():
+		if box().grow(12).has_point(o):
+			orbs.erase(o)
+			fx.ring(o, Color("ff8899"), 50.0)
+			hp = mini(hp_max, hp + 1)
+			GameManager.add_score(20)
+	follow_x(world_len, delta, 120.0)
+	if feet.y > PH + 60:
+		die()
 
-func _end(victory: bool) -> void:
-	finished = true
-	if victory:
-		GameManager.add_score(500 + int(round_time) * 10)
-		level_won.emit()
-	else:
-		level_lost.emit()
+func climbable(p: Vector2, d: int) -> bool:
+	for w: Rect2 in walls:
+		if w.has_point(p + Vector2(d * (hw + 3.0), -8)):
+			return true
+	return false
 
-func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var guard_col := Color(ghosts_arr[0]) if ghosts_arr.size() > 0 else Color("ff5566")
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for pl in platforms:
-		var r := Rect2(pl.position - Vector2(cam, 0), pl.size)
-		if r.end.x < 0 or r.position.x > PW:
+func _update_guards(delta: float) -> void:
+	for e in guards:
+		e.t += delta
+		if e.dead:
 			continue
-		draw_rect(r, Color(0.25, 0.22, 0.35))
-		draw_rect(r, wall_col, false, 2.0)
-	var fx := world_len - 80 - cam
-	if fx < PW + 60:
-		draw_rect(Rect2(fx, 330, 6, 140), pellet_col)
-	for g in guards:
-		if g.hp <= 0 and g.man.ragdoll:
-			var gp = g.man.pos
-			g.man.pos = Vector2(gp.x - cam, gp.y)
-			g.man.draw_on(self, guard_col)
-			g.man.pos = gp
-		elif g.hp > 0:
-			var gp = g.pos - Vector2(cam, 0)
-			draw_circle(gp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
-			g.man.pos = Vector2(gp.x, gp.y - 30)
-			g.man.draw_on(self, guard_col)
-	var pp = p.pos - Vector2(cam, 0)
-	draw_circle(pp + Vector2(0, -6), 10, Color(0, 0, 0, 0.35))
-	man.pos = Vector2(pp.x, pp.y - 30)
-	man.draw_on(self, player_col)
-	draw_rect(Rect2(20, 20, 200, 12), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(20, 20, 200 * clamp(p.hp / 100.0, 0, 1), 12), player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 100, 30), "%d" % int(ceil(max(0.0, round_time))), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
+		var dx: float = feet.x - e.pos.x
+		if absf(dx) < 560 and absf(feet.y - e.pos.y) < 130:
+			e.face = 1 if dx > 0 else -1
+			if e.aim > 0.0:
+				e.aim -= delta
+				if e.aim <= 0.0:
+					e.cd = rng.randf_range(1.3, 2.0)
+					shots.append({"pos": e.pos + Vector2(e.face * 26, -36), "vel": Vector2(e.face * 300.0, 0), "dead": false})
+			else:
+				e.cd -= delta
+				if e.cd <= 0.0:
+					e.aim = 0.5
+		if slash_t > 0.0 and slash_box().intersects(box(e.pos, 12, 54)):
+			e.dead = true
+			e.t = 0.0
+			fx.burst(e.pos + Vector2(0, -30), Color("ffb060"), 16)
+			fx.popup(e.pos + Vector2(-16, -60), "+40")
+			fx.shake(3.0)
+			GameManager.add_score(40)
+		elif box().intersects(box(e.pos, 9, 50)):
+			hurt(e.pos.x)
+
+func _update_shots(delta: float) -> void:
+	for s in shots:
+		s.pos += s.vel * delta
+		if slash_t > 0.0 and slash_box().has_point(s.pos):
+			s.dead = true
+			fx.burst(s.pos, Color("aaffff"), 8)
+			GameManager.add_score(10)
+		elif box().has_point(s.pos):
+			s.dead = true
+			hurt(s.pos.x)
+		elif absf(s.pos.x - feet.x) > 800:
+			s.dead = true
+		for w: Rect2 in solids(Rect2()):
+			if w.has_point(s.pos):
+				s.dead = true
+	shots = shots.filter(func(s): return not s.dead)
+
+func _update_boss(delta: float) -> void:
+	var b := boss
+	b.flash = maxf(0.0, b.flash - delta)
+	if not b.on:
+		b.on = b.pos.x - feet.x < 560
+		return
+	b.t -= delta
+	b.vel.y += gravity * delta
+	var s := slide(b.pos, b.vel, 30, 100, delta)
+	b.pos = s.pos
+	b.vel = s.vel
+	match b.state:
+		"wait":
+			b.vel.x = 0.0
+			b.face = 1 if feet.x > b.pos.x else -1
+			if b.t <= 0.0:
+				b.state = "crouch"
+				b.t = 0.45
+		"crouch":
+			if b.t <= 0.0:
+				b.state = "leap"
+				b.vel = Vector2(clampf((feet.x - b.pos.x) / 0.8, -420, 420), -600)
+		"leap":
+			if s.ground:
+				b.state = "wait"
+				b.t = 1.0
+				fx.shake(6.0)
+				fx.puff(b.pos, Color(1, 1, 1, 0.5), 12)
+	b.pos.x = clampf(b.pos.x, world_len - 860, world_len - 30)
+	if slash_t > 0.0 and b.flash <= 0.0 and slash_box().intersects(box(b.pos, 30, 100)):
+		b.hp -= 1
+		b.flash = 0.25
+		fx.burst(b.pos + Vector2(-face * 20, -60), Color("ffe36b"), 12)
+		GameManager.add_score(20)
+		if b.hp <= 0:
+			fx.boom(b.pos + Vector2(0, -60), 2.0)
+			fx.shake(12.0)
+			end(true, 200 + int(time_left) * 2)
+	elif box().intersects(box(b.pos, 22, 90)):
+		hurt(b.pos.x)
+
+func paint() -> void:
+	scenery("backgroundCastles", 0.15, -150.0, 860.0, Color(0.42, 0.36, 0.78), Color(0.05, 0.02, 0.15, 0.25))
+	spr("bg/moonFull", cam + Vector2(790, 120), Vector2(130, 130))
+	for i in 9:
+		var x := fposmod(i * 260.0 - cam.x * 0.4, 2340.0) - 240.0
+		stand("bg/" + ["tower", "castleSmall", "castleWall"][i % 3], cam + Vector2(x, 560), [330.0, 210.0, 170.0][i % 3], false, Color(0.3, 0.26, 0.55))
+	for g: Rect2 in gates:
+		tiled("tiles/block_spikes", g, Vector2(44, 44))
+		spr("tiles/block_strong_danger_active", Vector2(g.get_center().x, g.end.y - 90), Vector2(44, 44))
+	for w: Rect2 in walls:
+		ground(w, "stone", Color(0.72, 0.68, 0.95))
+	for p: Rect2 in plats:
+		shelf(p, "purple")
+	for o in orbs:
+		spr("tiles/heart", o + Vector2(0, 4 * sin(clock_fx * 4.0)), Vector2(52, 52))
+	for e in guards:
+		if e.dead and e.t > 0.7:
+			continue
+		var n := "soldier_" + ("hurt" if e.dead else ("hold1" if e.aim > 0.0 else "stand"))
+		stand("perso/" + n, e.pos + (Vector2(0, -90.0 * e.t) if e.dead else Vector2.ZERO), 64, e.face < 0, Color(1, 1, 1, 1.0 - e.t / 0.7) if e.dead else Color.WHITE, e.t * 5.0 if e.dead else 0.0)
+		if not e.dead:
+			spr("tiles/raygunBig", e.pos + Vector2(e.face * 30, -28), Vector2(48, 48), e.face < 0)
+			if e.aim > 0.0:
+				text(e.pos - cam + Vector2(0, -68), "!", 18, Color("ffdd33"), 0)
+	for s in shots:
+		orb(s.pos, 6, Color("ff7744"))
+	var bn := "idle"
+	if boss.hp <= 0:
+		bn = "hurt"
+	elif boss.state == "leap":
+		bn = "jump"
+	elif boss.state == "crouch":
+		bn = "duck"
+	stand("perso/robot_" + bn, boss.pos, 128, boss.face < 0, Color(2, 2, 2) if boss.flash > 0.15 else Color.WHITE)
+	if boss.on and not finished:
+		UiTheme.bar(self, Rect2(330, 46, 300, 10), boss.hp / 8.0, Color("ff4466"))
+	draw_hero()
+	if slash_t > 0.0:
+		var c := feet - cam + Vector2(0, -36)
+		var a := slash_t / 0.14
+		for i in 5:
+			var r := 78.0 - i * 7.0
+			draw_arc(c, r, (-1.3 + i * 0.12 if face > 0 else PI - 1.0 + i * 0.12), (1.0 - i * 0.12 if face > 0 else PI + 1.3 - i * 0.12), 22, Color(0.6 + i * 0.1, 1, 1, (0.25 + 0.15 * i) * (0.4 + a)), 7.0)
+	fx.draw(self, -cam)
+	draw_hearts()
+	draw_progress(feet.x / (world_len - 300.0))
+	draw_clock()

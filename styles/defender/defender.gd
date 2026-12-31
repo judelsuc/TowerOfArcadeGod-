@@ -1,264 +1,334 @@
 extends StyleBase
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Defender",
+	"fr": "Flèches : voler   Espace : tirer   X : bombe   Maj : hyperespace",
+	"en": "Arrows: fly   Space: shoot   X: smart bomb   Shift: hyperspace",
+	"goal_fr": "Détruis tous les envahisseurs. Rattrape en vol les humains qu'ils enlèvent.",
+	"goal_en": "Destroy every invader. Catch the humans they abduct before they fall.",
+}
 
 const PW := 960.0
 const PH := 540.0
-const WORLD := 4800.0
-const FLOOR := 480.0
-const GRAV := 900.0
+const WORLD := 4800.0  ## le monde boucle ; les décors aussi
+const GROUND := 486.0
+const TOP := 70.0
+const ART := "res://assets/sprites/defender/"
 
-var sx := WORLD / 2.0
-var sy := 200.0
-var sv := Vector2.ZERO
+var rng := RandomNumberGenerator.new()
+var palette: Dictionary = {}
+var finished := false
+var fx := Fx.new()
+var pos := Vector2(WORLD / 2, 240)
+var vx := 0.0
 var facing := 1
-var lives := 3
+var hits := 3
+var bombs := 3
 var invuln := 0.0
 var fire_cd := 0.0
 var hyper_cd := 0.0
-var cam := 0.0
-var landers: Array = []
-var bullets: Array = []
-var humans: Array = []
-var ragdolls: Array = []
-var landers_left := 0
-var landers_total := 8
-var rescued := 0
-var lost := 0
-var time_left := 180.0
-var player_stick := StickMan.new()
+var flash := 0.0
+var cam := WORLD / 2
+var foes: Array = []  ## {"p","mut","human","cd","t"}
+var to_spawn := 8
+var total := 8
+var spawn_t := 1.5
+var humans: Array = []  ## {"x","y","vy","st": "walk"|"held"|"fall"|"safe", "man","dir","top"}
+var lasers: Array = []
+var shots: Array = []
+var t := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 9696
 	palette = data.params.get("palette", {})
-	landers_total = int(data.params.get("def_landers", 8))
-	time_left = data.params.get("def_time", 180.0)
-	sx = WORLD / 2.0
-	sy = 200.0
-	sv = Vector2.ZERO
-	facing = 1
-	lives = 3
-	invuln = 0.0
-	fire_cd = 0.0
-	hyper_cd = 0.0
-	landers.clear()
-	bullets.clear()
-	humans.clear()
-	ragdolls.clear()
-	landers_left = landers_total
-	rescued = 0
-	lost = 0
-	player_stick = StickMan.new()
-	finished = false
-	for i in 10:
-		var st := StickMan.new()
-		humans.append({"x": rng.randf_range(100, WORLD - 100), "dir": 1 if rng.randf() < 0.5 else -1, "stick": st, "carried": false, "falling": false})
-	for i in landers_total:
-		_spawn_lander()
+	hits = data.params.get("player_hits", 3)
+	total = data.params.get("def_landers", 8) + 6
+	to_spawn = total
+	for i in 8:
+		humans.append({"x": 300.0 + i * 600.0 + rng.randf_range(-150, 150), "y": GROUND, "vy": 0.0, "st": "walk", "man": StickMan.new(), "dir": 1 if rng.randf() < 0.5 else -1, "top": 0.0})
 
-func _spawn_lander() -> void:
-	var from_left := rng.randf() < 0.5
-	landers.append({
-		"pos": Vector2(60 if from_left else WORLD - 60, rng.randf_range(80, 300)),
-		"vel": Vector2.ZERO,
-		"target": null,
-	})
+## Écart horizontal le plus court dans le monde qui boucle.
+func dx(from: float, to: float) -> float:
+	return wrapf(to - from, -WORLD / 2, WORLD / 2)
 
-func _process(delta: float) -> void:
+func gap(from: Vector2, to: Vector2) -> Vector2:
+	return Vector2(dx(from.x, to.x), to.y - from.y)
+
+func sx(x: float) -> float:
+	return 480.0 + dx(cam, x)
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	fx.update(delta)
+	flash = maxf(0.0, flash - delta)
+	queue_redraw()
+	for h in humans:
+		h.man.update(delta)
 	if finished:
 		return
-	time_left -= delta
-	if time_left <= 0.0 or landers_left <= 0:
-		finished = true
-		if landers_left <= 0:
-			GameManager.add_score(400)
-			level_won.emit()
-		else:
-			level_lost.emit()
-		return
 	invuln = maxf(0.0, invuln - delta)
-	fire_cd = maxf(0.0, fire_cd - delta)
-	hyper_cd = maxf(0.0, hyper_cd - delta)
-	var ax := 0.0
-	var ay := 0.0
-	if Input.is_action_pressed("ui_left"):
-		ax -= 500.0
-		facing = -1
-	if Input.is_action_pressed("ui_right"):
-		ax += 500.0
-		facing = 1
-	if Input.is_action_pressed("ui_up"):
-		ay -= 500.0
-	if Input.is_action_pressed("ui_down"):
-		ay += 500.0
-	sv += Vector2(ax, ay) * delta
-	sv = sv.limit_length(260.0)
-	sx += sv.x * delta
-	sy += sv.y * delta
-	if sx < 30.0:
-		sx += WORLD - 60.0
-	elif sx > WORLD - 30.0:
-		sx -= WORLD - 60.0
-	sy = clampf(sy, 60.0, FLOOR - 20.0)
-	cam = clampf(sx - PW / 2.0, 0.0, WORLD - PW)
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0.0:
-		fire_cd = 0.18
-		bullets.append({"pos": Vector2(sx + facing * 20, sy), "vel": Vector2(facing * 520, 0)})
-	if Input.is_action_just_pressed("btn_b") and hyper_cd <= 0.0:
-		hyper_cd = 5.0
-		sx = rng.randf_range(60, WORLD - 60)
-		sy = rng.randf_range(80, FLOOR - 60)
-		sv = Vector2.ZERO
-	for b in bullets.duplicate():
-		b["pos"] += b["vel"] * delta
-		var bp: Vector2 = b["pos"]
-		if bp.x < 0.0:
-			bp.x += WORLD
-		elif bp.x > WORLD:
-			bp.x -= WORLD
-		b["pos"] = bp
-		var hit := false
-		for l in landers:
-			if l["pos"].distance_to(bp) < 22.0:
-				_destroy_lander(l)
-				hit = true
-				break
-		if hit or bp.y < 40.0 or bp.y > FLOOR:
-			bullets.erase(b)
-	for l in landers.duplicate():
-		var lp: Vector2 = l["pos"]
-		if l["target"] == null or not is_instance_valid(l["target"]):
-			var best = null
-			var bd := 1e9
-			for h in humans:
-				if not h["carried"] and not h["falling"]:
-					var d: float = absf(h["x"] - lp.x) + absf(FLOOR - lp.y) * 2.0
-					if d < bd:
-						bd = d
-						best = h
-			l["target"] = best
-		if l["target"] != null:
-			var h: Dictionary = l["target"]
-			if not h["carried"] and not h["falling"]:
-				var goal := Vector2(h["x"], FLOOR - 30.0)
-				l["vel"] = (goal - lp).normalized() * 130.0
-				lp += l["vel"] * delta
-				if lp.distance_to(goal) < 14.0:
-					h["carried"] = true
-			else:
-				lp += Vector2(0, -90.0) * delta
-				h["x"] = lp.x
-				h["stick"].pos = Vector2(lp.x, lp.y - 10)
-				if lp.y < 50.0:
-					h["carried"] = false
-					h["falling"] = true
-					lost += 1
-					h["vy"] = 0.0
-					landers.erase(l)
-					landers_left -= 1
-					GameManager.add_score(-50)
-					_spawn_lander()
-		else:
-			l["vel"] = Vector2(rng.randf_range(-40, 40), rng.randf_range(-30, 30))
-			lp += l["vel"] * delta
-		l["pos"] = Vector2(clampf(lp.x, 30.0, WORLD - 30.0), clampf(lp.y, 60.0, FLOOR - 10.0))
-		if invuln <= 0.0 and l["pos"].distance_to(Vector2(sx, sy)) < 26.0:
-			lives -= 1
-			invuln = 2.0
-			_destroy_lander(l)
-			player_stick.start_ragdoll(FLOOR, Vector2(rng.randf_range(-200, 200), -300))
-			ragdolls.append({"stick": player_stick, "ttl": 1.2})
-			player_stick = StickMan.new()
-			if lives <= 0:
-				finished = true
-				level_lost.emit()
-				return
-	for h in humans:
-		if h["carried"]:
-			continue
-		if h["falling"]:
-			h["vy"] = h.get("vy", 0.0) + GRAV * delta
-			h["y"] = h.get("y", FLOOR - 4.0) + h["vy"] * delta
-			if h["y"] >= FLOOR - 4.0:
-				h["y"] = FLOOR - 4.0
-				h["falling"] = false
-				h["vy"] = 0.0
-				if absf(h["x"] - sx) < 40.0 and absf(FLOOR - sy) < 60.0:
-					rescued += 1
-					GameManager.add_score(200)
-					h["stick"].start_ragdoll(FLOOR, Vector2(0, -100))
-					ragdolls.append({"stick": h["stick"], "ttl": 0.8})
-					h["stick"] = StickMan.new()
-			h["stick"].pos = Vector2(h["x"] - cam, h["y"])
-		else:
-			h["x"] += h["dir"] * 24.0 * delta
-			if h["x"] < 60.0 or h["x"] > WORLD - 60.0:
-				h["dir"] *= -1
-			h["x"] = clampf(h["x"], 60.0, WORLD - 60.0)
-			h["stick"].pos = Vector2(h["x"] - cam, FLOOR - 4.0)
-			h["stick"].facing = h["dir"]
-			h["stick"].set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 200.0) % 2 == 0 else StickMan.WALK_B)
-			h["stick"].update(delta)
-	for r in ragdolls.duplicate():
-		r["ttl"] -= delta
-		r["stick"].update(delta)
-		if r["ttl"] <= 0.0:
-			ragdolls.erase(r)
-	player_stick.pos = Vector2(sx - cam, sy - 16)
-	player_stick.facing = facing
-	player_stick.update(delta)
-	queue_redraw()
+	fire_cd -= delta
+	hyper_cd -= delta
+	_player(delta)
+	_spawn(delta)
+	for e in foes:
+		_foe(e, delta)
+	_shots(delta)
+	_humans(delta)
+	foes = foes.filter(func(e): return not e.get("dead", false))
+	if foes.is_empty() and to_spawn == 0 and not finished:
+		finished = true
+		GameManager.add_score(150 + 20 * humans.size())
+		level_won.emit()
 
-func _destroy_lander(l: Dictionary) -> void:
-	if l["target"] != null and is_instance_valid(l["target"]) and l["target"]["carried"]:
-		l["target"]["carried"] = false
-		l["target"]["falling"] = true
-		l["target"]["vy"] = 0.0
-	landers.erase(l)
-	landers_left -= 1
-	GameManager.add_score(150)
-	_spawn_lander()
+func _player(delta: float) -> void:
+	var ax := Input.get_axis("ui_left", "ui_right")
+	if ax != 0.0:
+		facing = 1 if ax > 0.0 else -1
+		vx = move_toward(vx, ax * 430.0, 1100.0 * delta)
+	else:
+		vx = move_toward(vx, 0.0, 420.0 * delta)
+	pos.x = fposmod(pos.x + vx * delta, WORLD)
+	pos.y = clampf(pos.y + Input.get_axis("ui_up", "ui_down") * 290.0 * delta, TOP + 20, GROUND - 24)
+	cam = fposmod(cam + dx(cam, pos.x + facing * 170.0 + vx * 0.15) * minf(1.0, 4.0 * delta), WORLD)
+	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
+		fire_cd = 0.17
+		lasers.append({"p": pos + Vector2(facing * 40, 4), "v": facing * 1150.0 + vx, "t": 0.5})
+	if Input.is_action_just_pressed("btn_b") and bombs > 0:
+		bombs -= 1
+		flash = 0.35
+		fx.shake(10.0)
+		for e in foes:
+			if absf(sx(e.p.x) - 480.0) < 480.0:
+				_kill(e)
+		shots.clear()
+	if Input.is_action_just_pressed("btn_c") and hyper_cd <= 0.0:
+		hyper_cd = 3.0
+		fx.ring(pos, Color("66ffff"), 90.0)
+		pos = Vector2(fposmod(pos.x + rng.randf_range(1200, 3600), WORLD), rng.randf_range(130, 380))
+		cam = pos.x
+		vx = 0.0
+		invuln = maxf(invuln, 1.0)
+		fx.ring(pos, Color("66ffff"), 90.0)
+
+func _spawn(delta: float) -> void:
+	spawn_t -= delta
+	if spawn_t > 0.0 or to_spawn == 0 or foes.size() >= 7:
+		return
+	spawn_t = 1.3
+	to_spawn -= 1
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var p := Vector2(fposmod(pos.x + side * rng.randf_range(620, 1500), WORLD), TOP + 20)
+	foes.append({"p": p, "mut": false, "human": null, "cd": rng.randf_range(1.5, 3.0), "t": rng.randf() * 6.0, "ph": rng.randf_range(0.0, 5.0)})
+
+func _foe(e: Dictionary, delta: float) -> void:
+	e.t += delta
+	if e.mut:
+		var d := gap(e.p, pos)
+		e.p += (d.normalized() * 175.0 + Vector2(sin(e.t * 11.0), cos(e.t * 13.0)) * 130.0) * delta
+	elif e.human != null and e.human.st == "held":
+		# Remonte avec sa proie ; arrivé en haut, il devient mutant.
+		e.p.y -= 48.0 * delta
+		if e.p.y <= TOP:
+			fx.boom(e.p, 0.6)
+			humans.erase(e.human)
+			e.human = null
+			e.mut = true
+	else:
+		if e.human == null or e.human.st != "walk" or not humans.has(e.human):
+			e.human = null
+			for h in humans:
+				if h.st == "walk" and not foes.any(func(o): return o != e and o.human == h) and (e.human == null or absf(dx(e.p.x, h.x)) < absf(dx(e.p.x, e.human.x))):
+					e.human = h
+			if e.human == null:
+				e.mut = humans.is_empty()
+				e.p += Vector2(cos(e.t * 0.7), sin(e.t * 1.1)) * 70.0 * delta
+		if e.human != null:
+			var hx := dx(e.p.x, e.human.x)
+			# Survole d'abord, puis descend tout droit.
+			var goal_y: float = GROUND - 62.0 if absf(hx) < 14.0 else 210.0 + sin(e.t * 1.6) * 60.0
+			e.p.x += clampf(hx, -1, 1) * 115.0 * delta
+			e.p.y = move_toward(e.p.y, goal_y, 85.0 * delta)
+			if absf(hx) < 14.0 and e.p.y >= GROUND - 64.0:
+				e.human.st = "held"
+	e.p.x = fposmod(e.p.x, WORLD)
+	e.p.y = clampf(e.p.y, TOP, GROUND - 24)
+	var to := gap(e.p, pos)
+	e.cd -= delta
+	if e.cd <= 0.0 and absf(sx(e.p.x) - 480.0) < 470.0:
+		e.cd = rng.randf_range(1.6, 2.8)
+		shots.append({"p": e.p, "v": to.normalized() * 230.0, "t": 4.0})
+	if to.length() < 34.0 and invuln <= 0.0:
+		_kill(e)
+		_hurt()
+
+func _shots(delta: float) -> void:
+	for l in lasers:
+		var from: Vector2 = l.p
+		l.p.x += l.v * delta
+		l.t -= delta
+		for e in foes:
+			if e.get("dead", false) or l.t <= 0.0:
+				continue
+			# Tout le trajet compte : le laser avance de 25 px par image.
+			var a := dx(from.x, e.p.x) * signf(l.v)
+			if a > -26.0 and a < absf(l.v) * delta + 26.0 and absf(e.p.y - l.p.y) < 25.0:
+				l.t = 0.0
+				_kill(e)
+	lasers = lasers.filter(func(l): return l.t > 0.0)
+	for s in shots:
+		s.p += s.v * delta
+		s.t -= delta
+		if gap(s.p, pos).length() < 20.0 and invuln <= 0.0:
+			s.t = 0.0
+			_hurt()
+	shots = shots.filter(func(s): return s.t > 0.0 and s.p.y < GROUND and s.p.y > 40)
+
+func _kill(e: Dictionary) -> void:
+	e.dead = true
+	fx.boom(e.p, 1.1)
+	GameManager.add_score(12)
+	fx.popup(e.p, "+12")
+	if e.human != null and e.human.st == "held":
+		e.human.st = "fall"
+		e.human.vy = 0.0
+		e.human.top = e.human.y
+
+func _humans(delta: float) -> void:
+	for h in humans:
+		match h.st:
+			"walk":
+				h.x = fposmod(h.x + h.dir * 22.0 * delta, WORLD)
+				h.man.facing = h.dir
+				h.man.play("walk")
+				if rng.randf() < 0.003:
+					h.dir = -h.dir
+			"held":
+				for e in foes:
+					if e.human == h:
+						h.x = e.p.x
+						h.y = e.p.y + 60.0
+				h.man.play("fall")
+			"fall":
+				h.vy = minf(h.vy + 170.0 * delta, 150.0)
+				h.y += h.vy * delta
+				h.man.play("fall")
+				if gap(Vector2(h.x, h.y - 16), pos).length() < 44.0:
+					h.st = "safe"
+					GameManager.add_score(25)
+					fx.popup(pos, "+25", Color("88ff99"))
+				elif h.y >= GROUND:
+					h.y = GROUND
+					if GROUND - h.top > 190.0:
+						h.st = "dead"
+						fx.burst(Vector2(h.x, GROUND - 10), Color("ff5555"), 14)
+					else:
+						h.st = "walk"
+			"safe":
+				# Accroché sous le vaisseau, déposé près du sol.
+				h.x = pos.x
+				h.y = pos.y + 44.0
+				h.man.play("win")
+				if pos.y > GROUND - 70.0:
+					h.st = "walk"
+					h.y = GROUND
+					GameManager.add_score(25)
+					fx.popup(Vector2(h.x, GROUND - 40), "+25", Color("88ff99"))
+	humans = humans.filter(func(h): return h.st != "dead")
+
+func _hurt() -> void:
+	if finished:
+		return
+	hits -= 1
+	invuln = 2.2
+	fx.boom(pos, 1.4)
+	fx.shake(12.0)
+	if hits <= 0:
+		finished = true
+		level_lost.emit()
+
+func _layer(img: String, top: float, h: float, speed: float, col: Color) -> void:
+	var off := fposmod(cam * speed, PW)
+	for i in 2:
+		Sprites.draw(self, ART + img + ".png", Rect2(i * PW - off, top, PW + 1, h), col)
 
 func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "050518"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for i in 60:
-		var wx := fposmod(i * 211.0, WORLD)
-		draw_circle(Vector2(wx - cam, fposmod(i * 131.0, FLOOR - 60.0) + 30.0), 1.5, Color("223344"))
-	draw_rect(Rect2(0, FLOOR, PW, PH - FLOOR), Color(palette.get("wall", "1a2f1a")))
-	draw_line(Vector2(0, FLOOR), Vector2(PW, FLOOR), Color(palette.get("pellet", "88ff88")), 2.0)
-	var font := UiTheme.font()
+	var o := fx.offset
+	var sky := PackedColorArray([Color("1a0b38"), Color("1a0b38"), Color("ff7a4a"), Color("ff7a4a")])
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(PW, 0), Vector2(PW, 430), Vector2(0, 430)]), sky)
+	for i in 50:
+		draw_circle(Vector2(fposmod(i * 197.0 - cam * 0.2, PW), fposmod(i * 53.0, 220)), 1.2, Color(1, 1, 1, 0.2 + 0.3 * absf(sin(t + i))))
+	draw_circle(Vector2(640, 330), 130, Color(1.0, 0.75, 0.35, 0.12))
+	draw_circle(Vector2(640, 330), 100, Color(1.0, 0.8, 0.4, 0.18))
+	draw_circle(Vector2(640, 330), 72, Color("ffd27a"))
+	_layer("clouds", 250, 300, 0.2, Color(0.85, 0.35, 0.45, 0.55))
+	_layer("mountains", 235, 330, 0.2, Color("7a2f5e"))
+	_layer("hills", 330, 250, 0.4, Color("4f2350"))
+	for i in 24:
+		# Végétation et ruines, à des endroits fixes du monde.
+		var x := sx(i * 200.0 + fposmod(i * 77.0, 90)) + o.x
+		if absf(x - 480) < 620:
+			var k: Array = [["palm", 100, 119], ["pyramid", 150, 146], ["cactus", 48, 69]][i * 7 % 3]
+			Sprites.draw(self, ART + k[0] + ".png", Rect2(x - k[1] / 2.0, GROUND + 6 - k[2] + o.y, k[1], k[2]), Color("5e2a52"))
+	draw_rect(Rect2(0, GROUND + 1, PW, 60), Color("4a2748"))
+	for i in 6:
+		var x := sx(i * 800.0 + 400.0) - 400.0
+		if x < PW and x > -801:
+			Sprites.draw(self, ART + "ground.png", Rect2(x + o.x, GROUND - 14 + o.y, 801, 71), Color("b0688a"))
 	for h in humans:
-		if not h["carried"]:
-			h["stick"].draw_on(self, Color("aaffaa"), 2.5)
-	for r in ragdolls:
-		r["stick"].draw_on(self, Color("ffcc88"), 2.5)
-	for l in landers:
-		var sp: Vector2 = l["pos"] - Vector2(cam, 0)
-		if sp.x > -40 and sp.x < PW + 40:
-			draw_circle(sp, 12.0, Color(palette.get("block", "ff4444")))
-			draw_arc(sp, 16.0, 0, TAU, 16, Color("ffaaaa"), 2.0)
-	for b in bullets:
-		var bp: Vector2 = b["pos"] - Vector2(cam, 0)
-		draw_circle(bp, 3.0, Color("ffff88"))
-	if not finished:
-		var ship_col: Color = Color(palette.get("player", "ffee00")) if invuln <= 0.0 or int(Time.get_ticks_msec() / 100.0) % 2 == 0 else Color("666644")
-		var spos := Vector2(sx - cam, sy)
-		draw_colored_polygon([spos + Vector2(facing * 20, 0), spos + Vector2(-facing * 14, -9), spos + Vector2(-facing * 8, 0), spos + Vector2(-facing * 14, 9)], ship_col)
-		player_stick.draw_on(self, Color("ffffff"), 3.0)
-	var txt: Color = Color(palette.get("pellet", "ffffff"))
-	draw_string(font, Vector2(16, 30), "Defender  Vies %d  Landers %d  Sauves %d  Perdus %d" % [lives, landers_left, rescued, lost], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, txt)
-	draw_string(font, Vector2(16, 52), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	var rx := 80.0
-	var ry := PH - 24.0
-	draw_rect(Rect2(rx - 6, ry - 8, (WORLD - 160) / PW * PW / 6.0 + 12, 16), Color("0a1a0a"))
-	var scale := (PW - 160.0) / WORLD
-	for l in landers:
-		draw_circle(Vector2(rx + l["pos"].x * scale, ry), 2.5, Color("ff5555"))
+		var p := Vector2(sx(h.x), h.y) + o
+		if p.x > -40 and p.x < PW + 40:
+			draw_set_transform(p - Vector2(0, 44 * 0.42), 0.0, Vector2(0.42, 0.42))
+			h.man.pos = Vector2.ZERO
+			h.man.draw_on(self, Color("9dff9d"), 6.0)
+			draw_set_transform(Vector2.ZERO)
+	for e in foes:
+		var p := Vector2(sx(e.p.x), e.p.y) + o
+		if p.x < -60 or p.x > PW + 60:
+			continue
+		if e.human != null and e.human.st == "held":
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 14), p + Vector2(8, 14), p + Vector2(24, 62), p + Vector2(-24, 62)]), Color(0.5, 1.0, 0.6, 0.22 + 0.1 * sin(t * 15.0)))
+		Sprites.draw_rotated(self, ART + ("mutant" if e.mut else "lander") + ".png", p, sin(e.t * (16.0 if e.mut else 2.5)) * 0.15, 0.6)
+	for l in lasers:
+		var x := sx(l.p.x)
+		draw_line(Vector2(x - signf(l.v) * 90, l.p.y), Vector2(x, l.p.y), Color(0.4, 1, 0.5, 0.35), 5.0)
+		Sprites.draw_rotated(self, ART + "laser.png", Vector2(x, l.p.y) + o, PI / 2, 0.9)
+	for s in shots:
+		Sprites.draw_rotated(self, ART + "shot.png", Vector2(sx(s.p.x), s.p.y) + o, t * 6.0, 0.5)
+	if hits > 0 and (invuln <= 0.0 or fmod(invuln, 0.2) < 0.12):
+		var p := Vector2(sx(pos.x), pos.y) + o
+		var burn := absf(vx) / 430.0
+		if burn > 0.05:
+			for k in [-9, 9]:
+				Sprites.draw_rotated(self, ART + "flame.png", p + Vector2(-facing * (34 + burn * 8), k), facing * PI / 2, 0.6 + burn * 0.7 + 0.15 * sin(t * 40.0))
+		draw_set_transform_matrix(Transform2D(-facing * PI / 2, Vector2(0.62, 0.62), 0.0, p))
+		var tex := Sprites.tex(ART + "ship.png")
+		draw_texture(tex, -tex.get_size() / 2)
+		draw_set_transform(Vector2.ZERO)
+	fx.draw(self, Vector2(480.0 - cam, 0) + o)
+	if flash > 0.0:
+		draw_rect(Rect2(0, 0, PW, PH), Color(1, 1, 0.9, flash * 2.0))
+	_draw_hud()
+
+func _draw_hud() -> void:
+	draw_rect(Rect2(0, 0, PW, 58), Color(0.05, 0.02, 0.12, 0.8))
+	for i in hits:
+		Sprites.draw_rotated(self, ART + "ship.png", Vector2(30 + i * 40, 20), PI, 0.32)
+	for i in bombs:
+		Sprites.draw_rotated(self, ART + "shot.png", Vector2(26 + i * 26, 44), 0.0, 0.45, Color(0.6, 1.4, 1.6))
+	var r := Rect2(260, 8, 480, 42)
+	draw_rect(r, Color(0.1, 0.05, 0.22))
+	draw_rect(r, Color("8a5cff"), false, 2.0)
+	var k := r.size.x / WORLD
+	draw_rect(Rect2(r.get_center().x - 480 * k, 8, 960 * k, 42), Color(1, 1, 1, 0.12))
+	# Le radar est centré sur la caméra : ce qui est à gauche se voit à gauche.
+	var at := func(p: Vector2) -> Vector2: return Vector2(r.get_center().x + dx(cam, p.x) * k, 11 + (p.y - TOP) / (GROUND - TOP) * 36)
 	for h in humans:
-		draw_circle(Vector2(rx + h["x"] * scale, ry), 2.0, Color("aaffaa"))
-	draw_circle(Vector2(rx + sx * scale, ry), 3.0, Color("ffee00"))
-	draw_string(font, Vector2(PW - 300, PH - 12), "Fleches voler  Entree tirer  X hyperspace", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+		draw_circle(at.call(Vector2(h.x, h.y)), 2, Color("9dff9d"))
+	for e in foes:
+		draw_circle(at.call(e.p), 3.5 if e.human != null and e.human.st == "held" and fmod(t, 0.3) < 0.15 else 2.8, Color("ff5577") if e.mut else Color("ffcc33"))
+	draw_circle(at.call(pos), 3, Color.WHITE)
+	var fr := SaveSystem.lang == "fr"
+	UiTheme.text(self, Vector2(PW - 14, 24), ("ENNEMIS %d" if fr else "FOES %d") % (foes.size() + to_spawn), 12, Color("ffcc33"), 1)
+	UiTheme.text(self, Vector2(PW - 14, 46), ("HUMAINS %d" if fr else "HUMANS %d") % humans.size(), 12, Color("9dff9d"), 1)
