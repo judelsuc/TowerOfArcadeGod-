@@ -13,8 +13,9 @@ func new_run(seed_value: int) -> void:
 	picks.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed
+	var styles := GameInfo.repaired_ids()
 	for i in RUN_LENGTH:
-		var style_id: int = rng.randi_range(0, TOTAL_STYLES - 1)
+		var style_id: int = styles[rng.randi_range(0, styles.size() - 1)]
 		var level_seed: int = rng.randi_range(0, SEEDS_PER_STYLE - 1)
 		picks.append({"style_id": style_id, "seed": level_seed, "floor": i + 1})
 	current_index = 0

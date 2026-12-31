@@ -13,8 +13,8 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 	data.floor = floor
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:%d:%d" % [style_id, level_seed, floor])
-	var maze_cols := 15 + 2 * rng.randi_range(0, 13)
-	var maze_rows := 9 + 2 * rng.randi_range(0, 6)
+	var maze_cols := 19 + 4 * rng.randi_range(0, 1)
+	var maze_rows := 11 + 4 * rng.randi_range(0, 1)
 	var tunnels: Array = []
 	for i in rng.randi_range(0, 2):
 		tunnels.append(int(lerp(2.0, maze_rows - 3.0, rng.randf())))
@@ -144,7 +144,7 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"tu_wave": 10 + rng.randi_range(0, 8),
 		"tu_time": 100.0 + rng.randf() * 40.0,
 		"dk_time": 100.0 + rng.randf() * 50.0,
-		"fl_target": 8 + rng.randi_range(0, 8),
+		"fl_target": 12 + rng.randi_range(0, 8),
 		"jp_target": 150 + rng.randi_range(0, 200),
 		"jp_credits": 8 + rng.randi_range(0, 6),
 		"hl_time": 80.0 + rng.randf() * 40.0,
