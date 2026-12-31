@@ -27,7 +27,7 @@ func setup(level_data: LevelData) -> void:
 	challenge_label.text = data.challenge
 	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	challenge_label.add_theme_color_override("font_color", Color(palette.get("wall", "00ffff")).lightened(0.4))
-	var anecdote_label := _make_label(Vector2(100, 250), Vector2(760, 110), 12)
+	var anecdote_label := _make_label(Vector2(90, 245), Vector2(780, 112), 14)
 	anecdote_label.text = data.anecdote
 	anecdote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	anecdote_label.add_theme_color_override("font_color", Color(palette.get("pellet", "ffffff")))
