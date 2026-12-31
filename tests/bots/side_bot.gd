@@ -18,6 +18,10 @@ var choice := {"d": 1, "j": 0}
 func hit(s: Dictionary, _t: float) -> bool:
 	return s.pos.y > 640.0
 
+## Règles propres au jeu après chaque pas (grimper à un mur...). r : résultat de slide().
+func extra(_s: Dictionary, _r: Dictionary) -> void:
+	pass
+
 func value(s: Dictionary) -> float:
 	return -absf(goal.x - s.pos.x)
 
@@ -30,6 +34,7 @@ func simulate(d: int, j: int, wait := 0) -> float:
 	var dt := 1.0 / 60.0
 	var s := {"pos": g.feet, "vel": g.vel, "ground": g.on_ground, "d": d, "j": j}
 	var i := 0
+	var v := 0.0
 	while i < horizon or (not s.ground and i < horizon + 50):
 		var acc: float = (3200.0 if s.ground else 2000.0) * dt
 		s.vel.x = move_toward(s.vel.x, steer(s.d, s.pos.x) * run_speed, acc)
@@ -42,12 +47,15 @@ func simulate(d: int, j: int, wait := 0) -> float:
 		s.pos = r.pos
 		s.vel = r.vel
 		s.ground = r.ground
+		extra(s, r)
 		if s.ground and (i > wait + 1 and j > 0 or not g.on_ground):
 			s.d = 0  # après la réception, on suppose un arrêt : le plan suivant décidera
 		i += 1
 		if hit(s, i * dt):
 			return -100000.0 + i * 10.0
-	return value(s) - maxi(0, i - horizon) * run_speed / 60.0 - (3.0 if j > 0 else 0.0) - wait * 0.05 - (1.0 if d == 0 else 0.0)
+		if i == horizon:
+			v = value(s)
+	return v - (3.0 if j > 0 else 0.0) - wait * 0.05 - (1.0 if d == 0 else 0.0)
 
 func play_side(f: int) -> void:
 	if f % think == 0 or (g.on_ground and choice.j > 0):
