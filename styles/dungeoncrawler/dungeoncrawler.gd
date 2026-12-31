@@ -241,7 +241,7 @@ func _pick() -> void:
 		match i.kind:
 			"potion":
 				potions += 1
-				_say("Une potion (X pour la boire)" if fr else "A potion (X to drink)")
+				_say("Une potion de plus" if fr else "One more potion")
 			"sword":
 				atk += 1
 				_say("Meilleure épée : force +1" if fr else "Better sword: strength +1")
