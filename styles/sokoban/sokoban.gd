@@ -12,6 +12,8 @@ const INFO := {
 
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const KEYS := {"ui_left": Vector2i.LEFT, "ui_right": Vector2i.RIGHT, "ui_up": Vector2i.UP, "ui_down": Vector2i.DOWN}
+const Kit := preload("res://styles/kit.gd")
+const ART := "res://assets/sprites/sokoban/"
 const REPEAT_FIRST := 0.24
 const REPEAT := 0.13
 
@@ -32,7 +34,8 @@ var max_moves := 80
 var hold_dir := Vector2i.ZERO
 var hold_t := 0.0
 var anim_t := 0.0
-var man := StickMan.new()
+var face := Vector2i.DOWN
+var fx := Fx.new()
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
@@ -183,11 +186,7 @@ func _physics_process(delta: float) -> void:
 		box_anim[b] = box_anim[b].move_toward(_center(b), cell * delta / 0.11)
 		if box_anim[b] == _center(b):
 			box_anim.erase(b)
-	if player_pos == _center(player_cell):
-		man.play("win" if finished and _all_on_targets() else "idle")
-	else:
-		man.play("walk")
-	man.update(delta)
+	fx.update(delta)
 	queue_redraw()
 	if finished:
 		return
@@ -222,8 +221,7 @@ func _undo() -> void:
 func _try_move(d: Vector2i) -> void:
 	if finished:
 		return
-	if d.x != 0:
-		man.facing = d.x
+	face = d
 	var to := player_cell + d
 	if _is_wall(to) or (boxes.has(to) and (_is_wall(to + d) or boxes.has(to + d))):
 		return
@@ -232,6 +230,10 @@ func _try_move(d: Vector2i) -> void:
 		boxes.erase(to)
 		boxes[to + d] = true
 		box_anim[to + d] = _center(to)
+		fx.puff(_center(to) + Vector2(0, cell * 0.4), Color(0.9, 0.85, 0.7, 0.5), 3)
+		if targets.has(to + d):
+			fx.ring(_center(to + d), Color("7dffa0"), cell * 0.9)
+			fx.burst(_center(to + d), Color("7dffa0"), 14, 180.0, 4.0, 0.0)
 	player_cell = to
 	moves += 1
 	if _all_on_targets():
@@ -243,46 +245,53 @@ func _try_move(d: Vector2i) -> void:
 		level_lost.emit()
 
 func _all_on_targets() -> bool:
-	return boxes.keys().all(func(b): return targets.has(b))
+	return _placed() == boxes.size()
 
-func _draw_man(feet: Vector2, h: float, color: Color) -> void:
-	draw_set_transform(feet, 0.0, Vector2.ONE * h / 94.0)
-	man.pos = Vector2(0, -44)
-	man.draw_on(self, color, 12.0)
-	draw_set_transform(Vector2.ZERO)
+func _placed() -> int:
+	return boxes.keys().filter(func(b): return targets.has(b)).size()
+
+func _img(name: String, center: Vector2, size: float, tint := Color.WHITE) -> void:
+	Kit.sprite(self, ART + name + ".png", center, Vector2(size, size), false, tint)
 
 func _draw() -> void:
-	var brick := Color(0.55, 0.24, 0.16)
-	var mortar := Color(0.36, 0.2, 0.15)
-	draw_rect(Rect2(0, 0, 960, 540), Color(0.09, 0.07, 0.05))
+	draw_set_transform(fx.offset)
+	# Pelouse autour de l'entrepôt.
+	for y in range(-1, 540 / cell + 2):
+		for x in range(-1, 960 / cell + 2):
+			_img("ground_05", Vector2(x, y) * cell + Vector2(fposmod(origin.x, cell), fposmod(origin.y, cell)) + Vector2.ONE * cell / 2.0, cell + 1, Color(0.62, 0.78, 0.72))
+	draw_rect(Rect2(origin + Vector2(10, 14), Vector2(cols, rows) * cell), Color(0, 0.05, 0.05, 0.35))
 	for y in rows:
 		for x in cols:
-			var r := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell))
-			if not grid[y][x]:
-				draw_rect(r, Color("3a3128") if (x + y) % 2 == 0 else Color("352c24"))
-				continue
-			draw_rect(r, mortar)
-			var h := cell / 3.0
-			for i in 3:
-				var cut := cell * (0.5 if i % 2 == 0 else 0.25)
-				draw_rect(Rect2(r.position + Vector2(1, i * h + 1), Vector2(cut - 2, h - 2)), brick)
-				draw_rect(Rect2(r.position + Vector2(cut + 1, i * h + 1), Vector2(cell - cut - 2, h - 2)), brick)
+			var c := Vector2i(x, y)
+			if grid[y][x]:
+				var front: bool = y + 1 < rows and not grid[y + 1][x]
+				_img("block_01" if front else "block_05", _center(c), cell)
+			else:
+				_img("ground_03" if targets.has(c) else "ground_06", _center(c), cell + 1, Color(0.8, 0.84, 0.95) if (x + y) % 2 == 0 else Color(0.74, 0.78, 0.9))
+				if grid[y - 1][x]:
+					draw_rect(Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell * 0.18)), Color(0, 0, 0.05, 0.3))
+				if grid[y][x - 1]:
+					draw_rect(Rect2(origin + Vector2(x, y) * cell, Vector2(cell * 0.1, cell)), Color(0, 0, 0.05, 0.2))
 	for t in targets:
-		draw_arc(_center(t), cell * 0.24, 0, TAU, 24, Color("ffd23f"), 3.0)
-		draw_circle(_center(t), cell * 0.1, Color("ffd23f"))
+		Kit.glow(self, _center(t), cell * 0.6, Color(1.0, 0.75, 0.3, 0.5 + 0.25 * sin(anim_t * 4.0)))
+		_img("environment_02", _center(t), cell)
 	for b in boxes:
-		var ok: bool = targets.has(b)
-		var dark := Color("1f7a3a") if ok else Color("7a4f22")
-		var r := Rect2(box_anim.get(b, _center(b)) - Vector2.ONE * cell * 0.42, Vector2.ONE * cell * 0.84)
-		draw_rect(r, dark)
-		draw_rect(r.grow(-cell * 0.08), Color("4cc26a") if ok else Color("c08a48"))
-		draw_line(r.position + Vector2.ONE * cell * 0.08, r.end - Vector2.ONE * cell * 0.08, dark, 4.0)
-		draw_line(Vector2(r.end.x, r.position.y) + Vector2(-1, 1) * cell * 0.08, Vector2(r.position.x, r.end.y) + Vector2(1, -1) * cell * 0.08, dark, 4.0)
-	_draw_man(player_pos + Vector2(0, cell * 0.44), cell * 0.86, Color("ffee55"))
-	var font := UiTheme.font()
+		var p: Vector2 = box_anim.get(b, _center(b))
+		draw_rect(Rect2(p - Vector2(0.42, 0.36) * cell, Vector2(0.92, 0.92) * cell), Color(0, 0, 0.05, 0.3))
+		_img("crate_45" if targets.has(b) else "crate_42", p, cell * 0.94)
+	# Le magasinier : trois images par direction.
+	var frames: Array = {Vector2i.DOWN: ["01", "23", "24"], Vector2i.UP: ["02", "03", "04"], Vector2i.RIGHT: ["11", "12", "13"], Vector2i.LEFT: ["14", "15", "16"]}[face]
+	var i := 0
+	if player_pos != _center(player_cell):
+		i = 1 + int(anim_t * 10.0) % 2
+	Kit.glow(self, player_pos + Vector2(0, cell * 0.38), cell * 0.4, Color(0, 0, 0, 0.6))
+	var hop := absf(sin(anim_t * 9.0)) * cell * 0.15 if finished and _all_on_targets() else 0.0
+	_img("player_" + frames[i], player_pos - Vector2(0, cell * 0.08 + hop), cell * 1.0)
+	fx.draw(self)
+	draw_set_transform(Vector2.ZERO)
 	var left := max_moves - moves
 	var fr := SaveSystem.lang == "fr"
-	draw_string(font, Vector2(14, 30), "Coups" if fr else "Moves", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_string(font, Vector2(14, 54), str(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ff6655") if left < 15 else Color("ffd23f"))
-	draw_string(font, Vector2(14, 90), "Caisses" if fr else "Crates", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_string(font, Vector2(14, 114), "%d/%d" % [boxes.keys().filter(func(b): return targets.has(b)).size(), targets.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("4cc26a"))
+	UiTheme.text(self, Vector2(16, 34), "Coups" if fr else "Moves", 12)
+	UiTheme.text(self, Vector2(16, 62), str(left), 22, Color("ff8877") if left < 15 else Color("ffd23f"))
+	_img("crate_45", Vector2(32, 98), 34)
+	UiTheme.text(self, Vector2(56, 106), "%d/%d" % [_placed(), targets.size()], 16)
