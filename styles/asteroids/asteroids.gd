@@ -1,132 +1,292 @@
 extends StyleBase
 
+const INFO := {
+	"title": "Asteroids",
+	"fr": "← → : tourner   Haut (flèches) : pousser   Espace : tirer   Maj : hyperespace",
+	"en": "← →: turn   Up (arrows): thrust   Space: shoot   Shift: hyperspace",
+	"goal_fr": "Pulvérise tous les astéroïdes : les gros se brisent en deux, puis encore en deux.",
+	"goal_en": "Blast every asteroid: big ones break in two, then in two again.",
+}
+
+const WAVES := 3
+const PW := 960.0
+const PH := 540.0
+const RADII := [0.0, 15.0, 28.0, 50.0]  ## rayon par taille 1, 2, 3
+const SPEEDS := [0.0, 105.0, 75.0, 48.0]
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
-
-const PW := 960.0
-const PH := 540.0
-
-var man: StickMan = null
-var ship := {"pos": Vector2(PW / 2, PH / 2), "vel": Vector2(), "ang": -PI / 2}
-var asteroids: Array = []
-var bullets: Array = []
-var lives := 3
-var invuln := 0.0
+var fx := Fx.new()
+var pos := Vector2(PW / 2, PH / 2)
+var vel := Vector2.ZERO
+var ang := -PI / 2
+var thrust := false
+var hits := 3
+var invuln := 2.0
 var fire_cd := 0.0
-var time_left := 100.0
-var target := 12
-var destroyed := 0
+var hyper_cd := 0.0
+var rocks: Array = []  ## {"p","v","size","pts","rot","spin","hue"}
+var bullets: Array = []
+var debris: Array = []
+var ufo := {}
+var ufo_t := 9.0
+var wave := 0
+var wave_t := 0.0
+var big := 3
+var trail: Array = []
+var stars: Array = []
+var t := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 8282
 	palette = data.params.get("palette", {})
-	target = data.params.get("ast_target", 12)
-	time_left = data.params.get("ast_time", 100.0)
-	man = StickMan.new()
-	ship = {"pos": Vector2(PW / 2, PH / 2), "vel": Vector2(), "ang": -PI / 2}
-	asteroids.clear()
-	for i in 5:
-		asteroids.append(_mk_asteroid(Vector2(rng.randf_range(60, PW - 60), rng.randf_range(60, PH - 60)), 40))
-	bullets.clear()
-	lives = 3
-	invuln = 0.0
-	fire_cd = 0.0
-	destroyed = 0
-	finished = false
+	hits = data.params.get("player_hits", 3)
+	# Mélange additif : les traits superposés brillent comme sur un écran vectoriel.
+	var glow := CanvasItemMaterial.new()
+	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	material = glow
+	big = 3 if data.params.get("ast_target", 12) < 15 else 4
+	_next_wave()
+	for i in 110:
+		stars.append(Vector3(rng.randf() * PW, rng.randf() * PH, rng.randf_range(0.5, 1.8)))
 
-func _mk_asteroid(p: Vector2, r: float) -> Dictionary:
-	return {"pos": p, "vel": Vector2(rng.randf_range(-70, 70), rng.randf_range(-70, 70)), "r": r, "rot": rng.randf() * TAU, "vr": rng.randf_range(-1.5, 1.5)}
+func _next_wave() -> void:
+	wave += 1
+	wave_t = 1.8
+	var turn := rng.randf() * TAU
+	for i in big + wave - 1:
+		# Toujours loin du vaisseau ; sur un cercle plus petit que l'écran, donc aussi loin par l'autre bord.
+		_rock(pos + Vector2.from_angle(turn + i * TAU / (big + wave - 1)) * Vector2(360, 230), 3)
+
+func _rock(p: Vector2, size: int) -> void:
+	var pts := PackedVector2Array()
+	for i in 11:
+		pts.append(Vector2.from_angle(i * TAU / 11) * RADII[size] * rng.randf_range(0.78, 1.14))
+	rocks.append({"p": _wrap(p), "v": Vector2.from_angle(rng.randf() * TAU) * SPEEDS[size] * rng.randf_range(0.7, 1.3),
+		"size": size, "pts": pts, "rot": 0.0, "spin": rng.randf_range(-1.2, 1.2), "hue": [0.0, 0.92, 0.8, 0.72][size]})
 
 func _wrap(p: Vector2) -> Vector2:
 	return Vector2(fposmod(p.x, PW), fposmod(p.y, PH))
 
-func _process(delta: float) -> void:
+## Écart le plus court sur l'écran qui boucle.
+func gap(a: Vector2, b: Vector2) -> Vector2:
+	return Vector2(wrapf(b.x - a.x, -PW / 2, PW / 2), wrapf(b.y - a.y, -PH / 2, PH / 2))
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	fx.update(delta)
+	for d in debris:
+		d.p += d.v * delta
+		d.a += d.w * delta
+		d.t -= delta
+	debris = debris.filter(func(d): return d.t > 0.0)
+	for r in rocks:
+		r.p = _wrap(r.p + r.v * delta)
+		r.rot += r.spin * delta
+	queue_redraw()
 	if finished:
 		return
-	time_left -= delta
-	invuln = max(0.0, invuln - delta)
-	fire_cd = max(0.0, fire_cd - delta)
-	if time_left <= 0:
+	invuln = maxf(0.0, invuln - delta)
+	fire_cd -= delta
+	hyper_cd -= delta
+	ang += Input.get_axis("ui_left", "ui_right") * 3.9 * delta
+	thrust = Input.is_action_pressed("ui_up")
+	if thrust:
+		vel += Vector2.from_angle(ang) * 340.0 * delta
+		trail.append({"p": pos - Vector2.from_angle(ang) * 14.0, "t": 0.5})
+	vel = (vel * pow(0.62, delta)).limit_length(360.0)
+	pos = _wrap(pos + vel * delta)
+	for q in trail:
+		q.t -= delta
+	trail = trail.filter(func(q): return q.t > 0.0)
+	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and bullets.size() < 5:
+		fire_cd = 0.2
+		bullets.append({"p": pos + Vector2.from_angle(ang) * 20.0, "v": Vector2.from_angle(ang) * 560.0 + vel * 0.5, "t": 0.95, "foe": false})
+	if Input.is_action_just_pressed("btn_c") and hyper_cd <= 0.0:
+		_hyperspace()
+	_ufo(delta)
+	_bullets(delta)
+	_collide()
+	wave_t -= delta
+	if rocks.is_empty() and not finished and wave < WAVES:
+		_next_wave()
+	elif rocks.is_empty() and not finished:
+		finished = true
+		GameManager.add_score(200 + hits * 30)
+		level_won.emit()
+
+func _hyperspace() -> void:
+	hyper_cd = 2.0
+	fx.ring(pos, Color("66ffff"), 70.0)
+	# Réapparaît à l'endroit le plus dégagé parmi quelques-uns.
+	var best := -1.0
+	var from := pos
+	for i in 6:
+		var p := Vector2(rng.randf_range(80, PW - 80), rng.randf_range(80, PH - 80))
+		var room := INF
+		for r in rocks:
+			room = minf(room, gap(p, r.p).length() - RADII[r.size])
+		if room > best and p.distance_to(from) > 100.0:
+			best = room
+			pos = p
+	vel = Vector2.ZERO
+	invuln = maxf(invuln, 0.6)
+	fx.ring(pos, Color("66ffff"), 70.0)
+
+func _ufo(delta: float) -> void:
+	if ufo.is_empty():
+		ufo_t -= delta
+		if ufo_t <= 0.0:
+			ufo_t = 16.0
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			ufo = {"p": Vector2(480 - side * 500, rng.randf_range(80, 460)), "vx": side * 105.0, "t": 0.0, "cd": 1.2}
+		return
+	ufo.t += delta
+	ufo.p += Vector2(ufo.vx, sin(ufo.t * 1.7) * 80.0) * delta
+	ufo.cd -= delta
+	if ufo.cd <= 0.0:
+		ufo.cd = 1.7
+		var a := gap(ufo.p, pos).angle() + rng.randf_range(-0.3, 0.3)
+		bullets.append({"p": ufo.p, "v": Vector2.from_angle(a) * 230.0, "t": 2.2, "foe": true})
+	if absf(ufo.p.x - 480) > 520:
+		ufo = {}
+
+func _bullets(delta: float) -> void:
+	for b in bullets:
+		b.p = _wrap(b.p + b.v * delta)
+		b.t -= delta
+		if b.foe:
+			if invuln <= 0.0 and gap(b.p, pos).length() < 15.0:
+				b.t = 0.0
+				_hurt()
+			continue
+		if not ufo.is_empty() and gap(b.p, ufo.p).length() < 26.0:
+			b.t = 0.0
+			fx.boom(ufo.p, 1.2)
+			fx.popup(ufo.p, "+20")
+			GameManager.add_score(20)
+			ufo = {}
+			continue
+		for r in rocks:
+			if gap(b.p, r.p).length() < RADII[r.size] + 4.0:
+				b.t = 0.0
+				_break(r)
+				break
+	bullets = bullets.filter(func(b): return b.t > 0.0)
+
+func _break(r: Dictionary) -> void:
+	rocks.erase(r)
+	var pts: int = [0, 4, 3, 2][r.size]
+	GameManager.add_score(pts)
+	fx.popup(r.p, "+%d" % pts)
+	fx.shake(2.0 * r.size)
+	fx.ring(r.p, Color.from_hsv(r.hue, 0.6, 1.0), RADII[r.size] * 1.6)
+	for i in 5 + r.size * 3:
+		_shard(r.p, Color.from_hsv(r.hue, 0.6, 1.0), 8.0 + r.size * 4.0)
+	if r.size > 1:
+		for i in 2:
+			_rock(r.p, r.size - 1)
+
+func _shard(p: Vector2, c: Color, size: float) -> void:
+	debris.append({"p": p, "v": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40, 190), "a": rng.randf() * TAU, "w": rng.randf_range(-6, 6), "t": rng.randf_range(0.4, 1.0), "l": size * rng.randf_range(0.5, 1.0), "c": c})
+
+func _collide() -> void:
+	if invuln > 0.0:
+		return
+	for r in rocks:
+		if gap(pos, r.p).length() < RADII[r.size] + 9.0:
+			_break(r)
+			_hurt()
+			return
+	if not ufo.is_empty() and gap(pos, ufo.p).length() < 30.0:
+		_hurt()
+
+func _hurt() -> void:
+	if finished:
+		return
+	hits -= 1
+	invuln = 2.6
+	fx.shake(12.0)
+	for i in 14:
+		_shard(pos, Color("ffe066"), 18.0)
+	fx.ring(pos, Color("ffe066"), 90.0)
+	if hits <= 0:
 		finished = true
 		level_lost.emit()
-		return
-	if Input.is_action_pressed("ui_left"):
-		ship.ang -= 3.2 * delta
-	if Input.is_action_pressed("ui_right"):
-		ship.ang += 3.2 * delta
-	if Input.is_action_pressed("ui_up"):
-		ship.vel += Vector2(cos(ship.ang), sin(ship.ang)) * 320 * delta
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
-		fire_cd = 0.22
-		bullets.append({"pos": ship.pos + Vector2(cos(ship.ang), sin(ship.ang)) * 20, "vel": Vector2(cos(ship.ang), sin(ship.ang)) * 520 + ship.vel})
-	ship.vel *= 0.995
-	ship.pos = _wrap(ship.pos + ship.vel * delta)
-	man.pos = ship.pos
-	man.facing = 1 if cos(ship.ang) >= 0 else -1
-	man.set_pose(StickMan.IDLE)
-	man.update(delta)
-	for a in asteroids:
-		a.pos = _wrap(a.pos + a.vel * delta)
-		a.rot += a.vr * delta
-	var keep: Array = []
-	for b in bullets:
-		b.pos = _wrap(b.pos + b.vel * delta)
-		var dead := false
-		for a in asteroids:
-			if a.pos.distance_to(b.pos) < a.r:
-				dead = true
-				destroyed += 1
-				GameManager.add_score(20)
-				if a.r > 16:
-					asteroids.append(_mk_asteroid(a.pos, a.r / 2))
-					asteroids.append(_mk_asteroid(a.pos, a.r / 2))
-				a.dead = true
-				break
-		if not dead:
-			keep.append(b)
-	bullets = keep
-	asteroids = asteroids.filter(func(a): return not a.get("dead", false))
-	if invuln <= 0:
-		for a in asteroids:
-			if a.pos.distance_to(ship.pos) < a.r + 12:
-				lives -= 1
-				invuln = 2.0
-				a.dead = true
-				destroyed += 1
-				if lives <= 0:
-					finished = true
-					man.start_ragdoll(PH - 6, Vector2(0, -300))
-					man.update(0.5)
-					level_lost.emit()
-					return
-	if destroyed >= target:
-		finished = true
-		GameManager.add_score(200 + lives * 50)
-		level_won.emit()
-		return
-	queue_redraw()
+
+## Trait lumineux : un halo large et doux, un cœur clair.
+func _neon(pts: PackedVector2Array, c: Color, w := 2.0) -> void:
+	draw_polyline(pts, Color(c, 0.10), w * 7.0)
+	draw_polyline(pts, Color(c, 0.22), w * 3.5)
+	draw_polyline(pts, Color(c.lightened(0.35), 0.95), w, true)
+
+func _closed(shape: PackedVector2Array, xf: Transform2D) -> PackedVector2Array:
+	var out := xf * shape
+	out.append(out[0])
+	return out
+
+## Dessine aussi l'image de l'autre côté de l'écran quand l'objet est à cheval sur un bord.
+func _copies(p: Vector2, r: float) -> Array:
+	var out := [p]
+	if p.x < r: out.append(p + Vector2(PW, 0))
+	if p.x > PW - r: out.append(p - Vector2(PW, 0))
+	for q in out.duplicate():
+		if p.y < r: out.append(q + Vector2(0, PH))
+		if p.y > PH - r: out.append(q - Vector2(0, PH))
+	return out
 
 func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "050510"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for i in 70:
-		draw_circle(Vector2(fposmod(i * 113.7, PW), fposmod(i * 67.9, PH)), 1.2, Color("556688"))
-	for a in asteroids:
-		var pts := PackedVector2Array()
-		for i in 9:
-			var an = a.rot + i * TAU / 9
-			var rr = a.r * (0.7 + 0.3 * sin(i * 2.7 + a.rot * 3))
-			pts.append(a.pos + Vector2(cos(an), sin(an)) * rr)
-		draw_polyline(pts + PackedVector2Array([pts[0]]), Color("aaaaaa"), 2.0)
+	draw_rect(Rect2(0, 0, PW, PH), Color("05040f"))
+	for b in [[Vector2(230, 170), Color(0.25, 0.05, 0.4)], [Vector2(740, 370), Color(0.0, 0.18, 0.35)], [Vector2(560, 120), Color(0.3, 0.02, 0.18)]]:
+		for k in 24:
+			draw_circle(b[0], 260.0 - k * 10.5, Color(b[1], 0.026))
+	for s in stars:
+		draw_circle(Vector2(s.x, s.y), s.z, Color(0.7, 0.8, 1.0, 0.25 + 0.4 * absf(sin(t * s.z + s.x))))
+	var grid := Color(0.2, 0.35, 0.9, 0.05)
+	for x in 17:
+		draw_line(Vector2(x * 60, 0), Vector2(x * 60, PH), grid)
+	for y in 10:
+		draw_line(Vector2(0, y * 60), Vector2(PW, y * 60), grid)
+	var o := fx.offset
+	for r in rocks:
+		var c := Color.from_hsv(r.hue, 0.65, 1.0)
+		for p in _copies(r.p, 60.0):
+			var shape := _closed(r.pts, Transform2D(r.rot, p + o))
+			draw_colored_polygon(shape.slice(0, -1), Color(c, 0.13))
+			_neon(shape, c)
+			# Arêtes intérieures, pour le relief.
+			var inner := PackedVector2Array([shape[1], p + o + (shape[3] - p - o) * 0.35, shape[6]])
+			draw_polyline(inner, Color(c, 0.35), 1.5, true)
+	if not ufo.is_empty():
+		var xf := Transform2D(sin(ufo.t * 2) * 0.1, ufo.p + o)
+		_neon(_closed(PackedVector2Array([Vector2(-28, 2), Vector2(-12, -8), Vector2(12, -8), Vector2(28, 2), Vector2(12, 11), Vector2(-12, 11)]), xf), Color("66ff88"))
+		_neon(xf * PackedVector2Array([Vector2(-12, -8), Vector2(-7, -18), Vector2(7, -18), Vector2(12, -8)]), Color("66ff88"))
+		_neon(xf * PackedVector2Array([Vector2(-28, 2), Vector2(28, 2)]), Color("66ff88"), 1.5)
 	for b in bullets:
-		draw_circle(b.pos, 3, Color("ffee00"))
-	var f := Vector2(cos(ship.ang), sin(ship.ang))
-	var s = ship.pos
-	draw_line(s + f * 18, s + Vector2(-f.y, f.x) * 10, Color(palette.get("player", "ffee00")), 3.0)
-	draw_line(s + f * 18, s - Vector2(-f.y, f.x) * 10, Color(palette.get("player", "ffee00")), 3.0)
-	draw_line(s - Vector2(-f.y, f.x) * 10, s - f * 12, Color(palette.get("player", "ffee00")), 3.0)
-	draw_line(s - f * 12, s + Vector2(-f.y, f.x) * 10, Color(palette.get("player", "ffee00")), 3.0)
-	var font := UiTheme.font()
-	draw_string(font, Vector2(16, 28), "Détruits: %d/%d   Vies: %d   Temps: %d   Fleches=voler/ tourner  Entree=tir" % [destroyed, target, lives, int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+		var c := Color("ff6655") if b.foe else Color("88f6ff")
+		draw_circle(b.p + o, 10, Color(c, 0.18))
+		_neon(PackedVector2Array([b.p + o, b.p + o - b.v.normalized() * 13.0]), c, 3.0)
+	for q in trail:
+		draw_circle(q.p + o, 9.0 * q.t + 1, Color(1.0, 0.5, 0.2, q.t * 0.6))
+	if hits > 0 and (invuln <= 0.0 or fmod(invuln, 0.24) < 0.15):
+		var xf := Transform2D(ang, pos + o)
+		var hull := _closed(PackedVector2Array([Vector2(20, 0), Vector2(-14, 12), Vector2(-8, 0), Vector2(-14, -12)]), xf)
+		draw_colored_polygon(hull.slice(0, -1), Color(0.3, 0.9, 1.0, 0.2))
+		_neon(hull, Color("5fe8ff"), 2.4)
+		if thrust and not finished:
+			_neon(xf * PackedVector2Array([Vector2(-11, 6), Vector2(-24 - 8 * sin(t * 60.0), 0), Vector2(-11, -6)]), Color("ff9a3c"), 2.4)
+	for d in debris:
+		var v = Vector2.from_angle(d.a) * d.l * 0.5
+		draw_line(d.p - v + o, d.p + v + o, Color(d.c, minf(1.0, d.t * 2.0)), 2.0, true)
+	fx.draw(self, o)
+	for i in hits:
+		_neon(_closed(PackedVector2Array([Vector2(12, 0), Vector2(-9, 8), Vector2(-5, 0), Vector2(-9, -8)]), Transform2D(-PI / 2, Vector2(28 + i * 30, 26))), Color("5fe8ff"), 1.6)
+	draw_string(UiTheme.font(), Vector2(0, 32), ("ROCHERS %d" if SaveSystem.lang == "fr" else "ROCKS %d") % rocks.size(), HORIZONTAL_ALIGNMENT_RIGHT, PW - 20, 14, Color("d9a6ff"))
+	var label := ("VAGUE %d/%d" if SaveSystem.lang == "fr" else "WAVE %d/%d") % [wave, WAVES]
+	draw_string(UiTheme.font(), Vector2(0, 32), label, HORIZONTAL_ALIGNMENT_CENTER, PW, 14, Color("5fe8ff"))
+	if wave_t > 0.0:
+		draw_string(UiTheme.font(), Vector2(0, 170), label, HORIZONTAL_ALIGNMENT_CENTER, PW, 24, Color(0.4, 0.95, 1.0, minf(1.0, wave_t)))
+	if hyper_cd > 0.0:
+		draw_arc(pos + o, 28, -PI / 2, -PI / 2 + TAU * (1.0 - hyper_cd / 2.0), 24, Color(0.4, 1, 1, 0.3), 2.0)

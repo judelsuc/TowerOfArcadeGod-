@@ -1,0 +1,28 @@
+extends "res://tests/bots/_dodge.gd"
+## Suit une cible à vitesse humaine, clic maintenu ; abat les boules proches, vire si trop près.
+
+var cur := Vector2(480, 240)
+
+func tick(f: int) -> void:
+	info = "hp %d sect %d boss %s" % [g.hp, g.sector, g.foes.size()]
+	if f % 3:
+		return
+	var goal = null
+	var near := 99.0
+	for b in g.balls:
+		if b.p.z < near and b.p.z < 45.0 and absf(b.p.x) < b.p.z * 0.8:
+			near = b.p.z
+			goal = g.proj(b.p)
+	if goal == null:
+		for e in g.foes:
+			var p: Vector2 = g.proj(e.p)
+			if Rect2(40, 30, 880, 370).has_point(p) and (goal == null or p.distance_to(cur) < goal.distance_to(cur)):
+				goal = p
+	axis_x(1 if near < 25.0 else 0)
+	if goal == null or g.jam or g.heat > 0.9:
+		button(false)
+		return
+	cur = cur.move_toward(goal, 40.0)
+	move_mouse(at(cur))
+	if mouse_down != (cur.distance_to(goal) < 60.0):
+		button(not mouse_down)
