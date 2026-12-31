@@ -1,257 +1,280 @@
 extends StyleBase
+## Danse à quatre flèches (Dance Dance Revolution) : les flèches montent, on appuie quand elles sont sur la cible.
+## La batterie et la mélodie sont fabriquées ici : le son tombe exactement sur les notes.
 
-var man := StickMan.new()
+const Deco := preload("res://styles/fighting/deco.gd")
+const INFO := {
+	"title": "Dance Floor",
+	"fr": "Flèches : danser quand la flèche arrive sur la cible",
+	"en": "Arrows: dance when the arrow reaches its target",
+	"goal_fr": "Suis le rythme jusqu'à la fin du morceau sans vider la jauge d'ambiance.",
+	"goal_en": "Keep the beat until the song ends without emptying the groove gauge.",
+}
+const PW := 960.0
+const PH := 540.0
+const LANES := ["ui_left", "ui_down", "ui_up", "ui_right"]
+const ROT := [PI, PI / 2, -PI / 2, 0.0]
+const COLORS := ["ff4f9a", "3fb7ff", "5fe36b", "ffb03a"]
+const LANE_X := 610.0
+const LANE_W := 82.0
+const HIT_Y := 110.0
+const SCROLL := 260.0
+const PERFECT := 0.06
+const GOOD := 0.15
+const MIX := 22050
+const SCALE_NOTES := [0, 3, 5, 7, 10, 12, 15]
+const POSES := [
+	[0.0, -0.18, 0.0, 1.3, 0.2, -1.7, -1.2, 2.5, 0.5, -2.2, -0.3],
+	[0.0, 0.12, 0.0, 2.2, -1.6, -2.2, 1.6, 2.2, 1.2, -2.2, -1.2],
+	[0.0, 0.0, 0.0, 0.5, -0.5, -0.5, 0.5, 2.7, 0.2, -2.7, -0.2],
+	[0.0, 0.18, 0.0, 1.7, 1.2, -1.3, -0.2, 2.2, 0.3, -2.5, -0.5],
+]
+
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
-
-var bpm := 100.0
-var beat := 0.6
-var anim_type := "bounce"
-var song_time := 0.0
-var count_in := 4
-var total_beats := 12
-var beats: Array = []
-var judgments: Array = []
-var current_judgment := ""
-var judgment_timer := 0.0
+var man := StickMan.new()
+var fx := Fx.new()
+var bpm := 110.0
+var beat := 0.55
+var song := 0.0
+var song_end := 30.0
+var notes: Array = []        # {t, lane, state} ; state : "", "hit", "miss"
+var groove := 50.0
 var combo := 0
-var best_combo := 0
-var hit_count := 0
-var perfect_count := 0
-var mood_timer := 0.0
-var result_timer := 0.0
-var results_shown := false
-var started := false
-
-const PW := 960.0
-const PH := 540.0
-const CX := 480.0
-const CY := 270.0
-const SUPER_WINDOW := 0.07
-const OK_WINDOW := 0.14
-const MISS_WINDOW := 0.22
-const ANIMS := ["bounce", "gear", "pendulum", "pulse", "march", "blink"]
+var best := 0
+var counts := {"perfect": 0, "good": 0, "miss": 0}
+var word := ""
+var word_col := Color.WHITE
+var word_t := 0.0
+var press_t := [0.0, 0.0, 0.0, 0.0]
+var next_tick := 0
+var kick: AudioStreamPlayer
+var hat: AudioStreamPlayer
+var lead: AudioStreamPlayer
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 4242
 	palette = data.params.get("palette", {})
-	bpm = data.params.get("rhythm_bpm", 100.0)
+	bpm = clampf(data.params.get("rhythm_bpm", 110.0), 90.0, 140.0)
 	beat = 60.0 / bpm
-	total_beats = data.params.get("rhythm_beats", 12)
-	anim_type = ANIMS[data.seed % ANIMS.size()]
-	man.pos = Vector2(140, 470)
-	man.facing = 1
-	beats.clear()
-	var t := beat * float(count_in)
-	for i in total_beats:
-		beats.append({"time": t, "judged": false, "result": ""})
-		t += beat
-	started = false
-	song_time = 0.0
+	var beats: int = 36 + int(data.params.get("rhythm_beats", 12))
+	var last := -1
+	for i in beats:
+		var strong := i % 4 == 0
+		if strong or rng.randf() < 0.75:
+			last = _add(4 + i, last)
+			# croches seulement quand le morceau est lent, et jamais au début
+			if i > 8 and bpm < 118.0 and rng.randf() < 0.22:
+				last = _add(4.5 + i, last)
+	song_end = (beats + 5) * beat
+	man.pos = Vector2(280, 376)
+	MusicManager.stop_music()
+	kick = _voice(_sound(0.16, func(t: float) -> float: return sin(TAU * (52.0 * t + 9.0 * (1.0 - exp(-t * 32.0)))) * exp(-t * 16.0)), -4.0)
+	hat = _voice(_sound(0.05, func(t: float) -> float: return randf_range(-1, 1) * exp(-t * 90.0)), -16.0)
+	lead = _voice(_sound(0.3, func(t: float) -> float: return (signf(sin(TAU * 330.0 * t)) * 0.35 + sin(TAU * 330.0 * t) * 0.5) * exp(-t * 9.0)), -9.0)
+
+func _add(at: float, last: int) -> int:
+	var lane := rng.randi_range(0, 3)
+	if lane == last:
+		lane = (lane + rng.randi_range(1, 3)) % 4
+	notes.append({"t": at * beat, "lane": lane, "state": "", "tone": SCALE_NOTES[rng.randi_range(0, 6)]})
+	return lane
+
+func _sound(length: float, wave: Callable) -> AudioStreamWAV:
+	var bytes := PackedByteArray()
+	var n := int(length * MIX)
+	bytes.resize(n * 2)
+	for i in n:
+		bytes.encode_s16(i * 2, int(clampf(wave.call(float(i) / MIX), -1.0, 1.0) * 30000.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = MIX
+	s.data = bytes
+	return s
+
+func _voice(s: AudioStreamWAV, db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.volume_db = db
+	p.max_polyphony = 4
+	add_child(p)
+	return p
+
+func lane_pos(lane: int) -> Vector2:
+	return Vector2(LANE_X + (lane - 1.5) * LANE_W, HIT_Y)
 
 func _physics_process(delta: float) -> void:
-	if finished:
-		if results_shown:
-			result_timer -= delta
-			if result_timer <= 0.0:
-				finished = false
-				_evaluate()
-				return
-		man.update(delta)
-		queue_redraw()
-		return
-	judgment_timer = max(0.0, judgment_timer - delta)
-	mood_timer = max(0.0, mood_timer - delta)
-	if not started:
-		song_time += delta
-		if song_time >= beat * float(count_in):
-			started = true
-			song_time = beat * float(count_in)
-		queue_redraw()
-		return
-	song_time += delta
-	for b in beats:
-		if not b.judged and song_time > b.time + MISS_WINDOW:
-			b.judged = true
-			b.result = "miss"
-			_register_judgment("miss")
-	if Input.is_action_just_pressed("ui_accept"):
-		_try_hit()
-	if song_time >= beats[beats.size() - 1].time + beat * 2.0:
-		finished = true
-		results_shown = true
-		result_timer = 1.4
-	man.update(delta)
 	queue_redraw()
-
-func _phase() -> float:
-	return fposmod(song_time, beat) / beat
-
-func _try_hit() -> void:
-	var best_idx := -1
-	var best_diff := 999.0
-	for i in beats.size():
-		var b: Dictionary = beats[i]
-		if b.judged:
-			continue
-		var diff = abs(song_time - b.time)
-		if diff < best_diff:
-			best_diff = diff
-			best_idx = i
-	if best_idx < 0:
+	fx.update(delta)
+	man.update(delta)
+	word_t = maxf(0.0, word_t - delta)
+	for i in 4:
+		press_t[i] = maxf(0.0, press_t[i] - delta)
+	if finished:
 		return
-	var b: Dictionary = beats[best_idx]
-	if best_diff <= SUPER_WINDOW:
-		b.judged = true
-		b.result = "super"
-		_register_judgment("super")
-	elif best_diff <= OK_WINDOW:
-		b.judged = true
-		b.result = "ok"
-		_register_judgment("ok")
-	elif best_diff <= MISS_WINDOW:
-		b.judged = true
-		b.result = "miss"
-		_register_judgment("miss")
-	else:
-		_register_judgment("early")
-
-func _register_judgment(result: String) -> void:
-	judgments.append(result)
-	match result:
-		"super":
-			combo += 1
-			perfect_count += 1
-			hit_count += 1
-			current_judgment = "SUPER!"
-			GameManager.add_score(30 + combo * 2)
-			man.set_pose(StickMan.WIN)
-		"ok":
-			combo += 1
-			hit_count += 1
-			current_judgment = "OK"
-			GameManager.add_score(15 + combo)
-			man.set_pose(StickMan.WALK_A)
-		"miss":
-			combo = 0
-			current_judgment = "MISS..."
-			man.set_pose(StickMan.HIT)
-		"early":
-			combo = 0
-			current_judgment = "TOO EARLY!"
-			man.set_pose(StickMan.HIT)
-	best_combo = max(best_combo, combo)
-	judgment_timer = 0.8
-	mood_timer = 0.5
-
-func _evaluate() -> void:
-	var accuracy = float(hit_count) / max(1, total_beats)
-	var perfect_ratio = float(perfect_count) / max(1, total_beats)
-	if accuracy >= 0.6 and perfect_ratio >= 0.25:
-		GameManager.add_score(500 + int(accuracy * 500))
-		level_won.emit()
-	else:
+	song += delta
+	while next_tick * beat * 0.5 <= song:
+		if next_tick % 2 == 0:
+			kick.play()
+		else:
+			hat.play()
+		next_tick += 1
+	for i in 4:
+		if Input.is_action_just_pressed(LANES[i]):
+			_press(i)
+	for n in notes:
+		if n.state == "" and song > n.t + GOOD:
+			n.state = "miss"
+			_judge("miss", n.lane)
+	if groove <= 0.0:
+		finished = true
+		man.set_pose(StickMan.HIT)
 		level_lost.emit()
+	elif song >= song_end:
+		finished = true
+		man.set_pose(StickMan.WIN)
+		GameManager.add_score(150 + int(groove))
+		level_won.emit()
 
-func _draw_anim(phase: float, wall_col: Color, pellet_col: Color, player_col: Color, note_col: Color) -> void:
-	var flash := 1.0 - phase
-	match anim_type:
-		"bounce":
-			var floor_y := 440.0
-			var h := 260.0
-			var y = floor_y - abs(sin(phase * PI)) * h
-			draw_line(Vector2(200, floor_y), Vector2(760, floor_y), wall_col, 4.0)
-			draw_circle(Vector2(CX, y), 22, player_col)
-			draw_circle(Vector2(CX, y), 22 + flash * 10, Color(player_col.r, player_col.g, player_col.b, flash * 0.5))
-			draw_circle(Vector2(CX, floor_y), 6 + flash * 20, Color(pellet_col.r, pellet_col.g, pellet_col.b, flash * 0.6))
-		"gear":
-			var rot := phase * TAU
-			var r := 90.0
-			for i in 12:
-				var a := rot + i * TAU / 12.0
-				var p1 := Vector2(CX, CY) + Vector2(cos(a), sin(a)) * r
-				var p2 := Vector2(CX, CY) + Vector2(cos(a), sin(a)) * (r + 18)
-				draw_line(p1, p2, wall_col, 8.0)
-			draw_arc(Vector2(CX, CY), r, 0, TAU, 48, wall_col, 6.0)
-			draw_circle(Vector2(CX, CY), r * 0.35, Color(0, 0, 0, 0.4))
-			var marker := Vector2(CX, CY) + Vector2(cos(rot - PI / 2), sin(rot - PI / 2)) * (r + 30)
-			draw_circle(marker, 10 + flash * 8, player_col)
-		"pendulum":
-			var max_a := 1.1
-			var a := sin(phase * TAU) * max_a
-			var len := 240.0
-			var pivot := Vector2(CX, 80)
-			var bob := pivot + Vector2(sin(a), cos(a)) * len
-			draw_line(pivot, bob, wall_col, 5.0)
-			draw_circle(bob, 26, player_col)
-			draw_circle(pivot, 8, pellet_col)
-			draw_arc(pivot, len + 20, -max_a, max_a, 32, Color(pellet_col.r, pellet_col.g, pellet_col.b, 0.25), 2.0)
-		"pulse":
-			var r := 70.0 * (1.0 + 0.35 * (0.5 + 0.5 * cos(phase * TAU)))
-			draw_circle(Vector2(CX, CY), r, Color(player_col.r, player_col.g, player_col.b, 0.7))
-			draw_arc(Vector2(CX, CY), r, 0, TAU, 48, pellet_col, 4.0)
-			draw_circle(Vector2(CX, CY), r + flash * 24, Color(pellet_col.r, pellet_col.g, pellet_col.b, flash * 0.4))
-		"march":
-			man.pos = Vector2(CX, 440)
-			var step := phase < 0.5
-			man.set_pose(StickMan.WALK_A if step else StickMan.WALK_B)
-			man.facing = 1
-			draw_line(Vector2(200, 440), Vector2(760, 440), wall_col, 4.0)
-			draw_circle(Vector2(CX + (40 if step else -40), 440), 6 + flash * 16, Color(pellet_col.r, pellet_col.g, pellet_col.b, flash * 0.6))
-		"blink":
-			var on := phase < 0.5
-			var c := player_col if on else Color(player_col.r, player_col.g, player_col.b, 0.15)
-			draw_circle(Vector2(CX, CY), 70, c)
-			draw_arc(Vector2(CX, CY), 70, 0, TAU, 48, pellet_col, 4.0)
-			if phase >= 0.5:
-				draw_circle(Vector2(CX, CY), 70 + flash * 20, Color(pellet_col.r, pellet_col.g, pellet_col.b, flash * 0.4))
+func _press(lane: int) -> void:
+	press_t[lane] = 0.12
+	man.set_pose(POSES[lane])
+	for n in notes:
+		if n.state != "" or n.lane != lane:
+			continue
+		var gap := absf(song - n.t)
+		if gap <= GOOD:
+			n.state = "hit"
+			lead.pitch_scale = pow(2.0, n.tone / 12.0)
+			lead.play()
+			_judge("perfect" if gap <= PERFECT else "good", lane)
+			return
+		break
+	# appuyer au hasard coûte un peu d'ambiance
+	groove -= 2.0
+	combo = 0
+
+func _judge(what: String, lane: int) -> void:
+	counts[what] += 1
+	word_t = 0.6
+	var fr := SaveSystem.lang == "fr"
+	if what == "miss":
+		groove -= 7.0
+		combo = 0
+		word = "RATÉ" if fr else "MISS"
+		word_col = Color("ff5a5a")
+		return
+	combo += 1
+	best = maxi(best, combo)
+	groove = minf(100.0, groove + (3.0 if what == "perfect" else 1.5))
+	word = "PARFAIT !" if fr and what == "perfect" else ("PERFECT!" if what == "perfect" else ("BIEN" if fr else "GOOD"))
+	word_col = Color("ffe66b") if what == "perfect" else Color("8df59a")
+	GameManager.add_score(6 if what == "perfect" else 3)
+	fx.ring(lane_pos(lane), Color(COLORS[lane]), 60.0)
+	fx.burst(lane_pos(lane), Color(COLORS[lane]), 14 if what == "perfect" else 6, 240.0, 5.0, 200.0)
+	if combo % 10 == 0:
+		fx.popup(Vector2(280, 130), "COMBO x%d" % combo, Color("ffe66b"), 22)
+
+func _arrow(p: Vector2, lane: int, size: float, col: Color, ink: Color) -> void:
+	var pts := PackedVector2Array()
+	for q in [Vector2(1, 0), Vector2(0.05, -0.95), Vector2(0.05, -0.42), Vector2(-0.95, -0.42), Vector2(-0.95, 0.42), Vector2(0.05, 0.42), Vector2(0.05, 0.95)]:
+		pts.append(p + (q * size).rotated(ROT[lane]))
+	draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	draw_polyline(pts, ink, 4.0, true)
 
 func _draw() -> void:
-	var bg := Color(palette.get("background", "0d0518"))
-	var wall_col := Color(palette.get("wall", "ff44cc"))
-	var pellet_col := Color(palette.get("pellet", "ffffff"))
-	var player_col := Color(palette.get("player", "ffee00"))
-	var ghosts_arr: Array = palette.get("ghosts", [])
-	var note_col := Color(ghosts_arr[1]) if ghosts_arr.size() > 1 else Color("44ffee")
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	draw_rect(Rect2(0, 60, PW, 4), wall_col)
-	draw_rect(Rect2(0, PH - 80, PW, 4), wall_col)
-	var phase := _phase()
-	_draw_anim(phase, wall_col, pellet_col, player_col, note_col)
-	var remaining := count_in - int(song_time / beat) if not started else 0
-	if not started:
-		var count_text := str(max(1, remaining)) if remaining > 0 else "GO!"
-		draw_string(ThemeDB.fallback_font, Vector2(CX - 30, 130), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, pellet_col)
-	else:
-		for b in beats:
-			if b.judged:
-				continue
-			var dt = b.time - song_time
-			if dt < -MISS_WINDOW or dt > beat * 1.5:
-				continue
-			var x = CX + dt * 300.0
-			draw_circle(Vector2(x, 100), 8, note_col)
-	var beat_pulse := 1.0 - phase
-	draw_circle(Vector2(PW - 60, 90), 8 + beat_pulse * 6, Color(player_col.r, player_col.g, player_col.b, 0.4 + beat_pulse * 0.6))
-	if judgment_timer > 0.0:
-		var jcol := Color("66ff66") if current_judgment == "SUPER!" else Color("ffee66") if current_judgment == "OK" else Color("ff5555")
-		var scale := 1.0 + judgment_timer * 0.5
-		draw_string(ThemeDB.fallback_font, Vector2(CX - 70, 180), current_judgment, HORIZONTAL_ALIGNMENT_LEFT, -1, int(24 * scale), jcol)
-	var hud := "Combo x%d  |  %d/%d" % [combo, hit_count, total_beats]
-	draw_string(ThemeDB.fallback_font, Vector2(20, 40), hud, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, pellet_col)
-	draw_string(ThemeDB.fallback_font, Vector2(PW - 170, 40), "♪ %d BPM — %s" % [int(bpm), anim_type], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, wall_col)
-	var acc = float(hit_count) / max(1, total_beats)
-	draw_rect(Rect2(30, 500, 300, 10), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(30, 500, 300 * acc, 10), player_col)
-	draw_string(ThemeDB.fallback_font, Vector2(30, 528), "Précision / Accuracy", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, pellet_col)
-	if anim_type != "march":
-		man.draw_on(self, player_col)
-	else:
-		man.draw_on(self, player_col)
-	if finished and results_shown:
-		draw_rect(Rect2(CX - 180, 200, 360, 100), Color(0, 0, 0, 0.75))
-		var acc_pct := int(acc * 100)
-		draw_string(ThemeDB.fallback_font, Vector2(CX - 160, 240), "RÉSULTAT / RESULT", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, pellet_col)
-		draw_string(ThemeDB.fallback_font, Vector2(CX - 160, 275), "%d%%  |  Combo max x%d" % [acc_pct, best_combo], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, player_col)
+	var pulse := exp(-fposmod(song, beat) / beat * 4.0)
+	var hue := fposmod(0.72 + song * 0.015, 1.0)
+	Deco.grad(self, Rect2(0, 0, PW, 400), Color.from_hsv(hue, 0.75, 0.16), Color.from_hsv(hue + 0.12, 0.7, 0.42))
+	_draw_stage(pulse, hue)
+	draw_set_transform(Vector2(280, 420) * -0.9, 0.0, Vector2(1.9, 1.9))
+	man.pos = Vector2(280, 376 + pulse * 3.0)
+	man.draw_on(self, Color(palette.get("player", "ffee00")), 5.0)
+	draw_set_transform(Vector2.ZERO)
+	_draw_crowd(pulse)
+	_draw_lanes(pulse)
+	fx.draw(self)
+	var fr := SaveSystem.lang == "fr"
+	UiTheme.text(self, Vector2(30, 34), "AMBIANCE" if fr else "GROOVE", 12)
+	UiTheme.bar(self, Rect2(30, 44, 300, 18), groove / 100.0, Color("ff4f6a") if groove < 25.0 else Color("5fe3c0"))
+	UiTheme.text(self, Vector2(30, 90), "Combo %d" % combo, 14, Color("ffe66b"))
+	UiTheme.bar(self, Rect2(LANE_X - 164, 14, 328, 8), song / song_end, Color("c9a6ff"))
+	if song < beat * 4.0:
+		UiTheme.text(self, Vector2(280, 200), str(clampi(4 - int(song / beat), 1, 4)), 48, Color.WHITE, 0)
+	elif word_t > 0.0:
+		UiTheme.text(self, Vector2(280, 190 - word_t * 20.0), word, 26, word_col, 0)
+
+func _draw_stage(pulse: float, hue: float) -> void:
+	# projecteurs qui balaient
+	for i in 5:
+		var a := sin(song * 0.9 + i * 1.3) * 0.5
+		var from := Vector2(60 + i * 120, 0)
+		var dir := Vector2(sin(a), cos(a))
+		var side := Vector2(dir.y, -dir.x)
+		draw_polygon(PackedVector2Array([from - side * 6, from + side * 6, from + dir * 430 + side * 70, from + dir * 430 - side * 70]),
+			PackedColorArray([Color.from_hsv(hue + i * 0.17, 0.4, 1, 0.5), Color.from_hsv(hue + i * 0.17, 0.4, 1, 0.5), Color(1, 1, 1, 0), Color(1, 1, 1, 0)]))
+	# égaliseur
+	for i in 22:
+		var h := 40.0 + 90.0 * absf(sin(song * 5.0 + i * 1.9)) * (0.5 + pulse * 0.5)
+		Deco.grad(self, Rect2(20 + i * 25, 390 - h, 19, h), Color.from_hsv(hue + i * 0.03, 0.6, 1.0, 0.55), Color.from_hsv(hue + i * 0.03, 0.8, 0.5, 0.2))
+	# boule à facettes
+	Deco.glow(self, Vector2(280, 66), 70 + pulse * 20, Color(1, 1, 1, 0.35))
+	draw_line(Vector2(280, 0), Vector2(280, 40), Color("9999bb"), 3.0)
+	Deco.ball(self, Vector2(280, 66), Vector2(28, 28), Color("b9c4e6"))
+	for i in 5:
+		for k in 5:
+			var q := Vector2((k - 2) * 10 + sin(song * 2.0) * 3.0, (i - 2) * 10)
+			if q.length() < 25.0:
+				draw_rect(Rect2(Vector2(278, 64) + q, Vector2(6, 6)), Color(1, 1, 1, 0.25 + 0.6 * absf(sin(song * 6.0 + i * 3 + k * 5))))
+	# enceintes
+	for x in [50.0, 510.0]:
+		var y := 262.0
+		Deco.box(self, Rect2(x - 40, y, 80, 150), Color("2a2438"), 8)
+		for c in [[y + 40.0, 20.0], [y + 102.0, 31.0]]:
+			draw_circle(Vector2(x, c[0]), c[1] + 2, Color("14101f"))
+			draw_circle(Vector2(x, c[0]), c[1] - 4 + pulse * 4, Color("5b5075"))
+			draw_circle(Vector2(x, c[0]), c[1] * 0.35 + pulse * 2, Color("c0b4e0"))
+	# piste lumineuse en perspective
+	for r in 4:
+		var y0 := 400.0 + r * r * 9.0 + r * 8.0
+		var y1 := 400.0 + (r + 1) * (r + 1) * 9.0 + (r + 1) * 8.0
+		var w0 := 62.0 + r * 12.0
+		var w1 := 62.0 + (r + 1) * 12.0
+		for k in range(-5, 13):
+			var on := int(song / beat) + r * 3 + k * 5
+			var col := Color.from_hsv(fposmod(hue + on * 0.21, 1.0), 0.65, 0.45 + (0.5 * pulse if posmod(on, 3) == 0 else 0.0))
+			draw_colored_polygon(PackedVector2Array([Vector2(280 + k * w0, y0), Vector2(280 + (k + 1) * w0 - 3, y0), Vector2(280 + (k + 1) * w1 - 3, y1 - 3), Vector2(280 + k * w1, y1 - 3)]), col)
+	draw_colored_polygon(Deco.oval(Vector2(284, 424), Vector2(56, 10)), Color(0, 0, 0, 0.45))
+
+func _draw_crowd(pulse: float) -> void:
+	for i in 20:
+		var up := 10.0 * absf(sin(song / beat * PI + (i % 3) * 0.7))
+		var p := Vector2(i * 50 + (i % 2) * 14, 536 - up)
+		var c := Color("140f22")
+		draw_circle(p, 21, c)
+		draw_circle(p + Vector2(0, 32), 32, c)
+		if i % 3 == 0:
+			draw_line(p + Vector2(18, 18), p + Vector2(28, -26 - pulse * 8), c, 9.0)
+			draw_line(p + Vector2(-18, 18), p + Vector2(-28, -26 - pulse * 8), c, 9.0)
+
+func _draw_lanes(pulse: float) -> void:
+	Deco.box(self, Rect2(LANE_X - 2 * LANE_W - 10, -20, 4 * LANE_W + 20, PH + 40), Color(0.04, 0.03, 0.1, 0.78), 12, Color(1, 1, 1, 0.5), 3)
+	for i in 4:
+		var p := lane_pos(i)
+		var col := Color(COLORS[i])
+		if press_t[i] > 0.0:
+			Deco.grad(self, Rect2(p.x - LANE_W / 2 + 3, HIT_Y, LANE_W - 6, 430), Color(col, 0.55), Color(col, 0.0))
+		_arrow(p, i, 33.0 + pulse * 3.0 - press_t[i] * 40.0, Color(0.25, 0.25, 0.35, 0.9) if press_t[i] <= 0.0 else col.lightened(0.5), Color.WHITE)
+	for n in notes:
+		var y: float = HIT_Y + (n.t - song) * SCROLL
+		if n.state == "hit" or y > PH + 40 or y < -40:
+			continue
+		var col := Color(COLORS[n.lane])
+		if n.state == "miss":
+			col = Color(0.4, 0.4, 0.45, 0.5)
+		var p := Vector2(lane_pos(n.lane).x, y)
+		_arrow(p, n.lane, 33.0, col, Color("1b1426"))
+		_arrow(p, n.lane, 16.0, col.lightened(0.55), Color(1, 1, 1, 0.0))
