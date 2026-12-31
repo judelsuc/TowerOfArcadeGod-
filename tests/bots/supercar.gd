@@ -19,7 +19,7 @@ func tick(_f: int) -> void:
 	var i: int = (p.i + 8) % g.N
 	var diff := wrapf((g.line[i] + g.norm[i] * lane - p.p).angle() - p.a, -PI, PI)
 	axis_x(signf(diff) if absf(diff) > 0.06 else 0.0)
-	hold("up", absf(diff) < 0.9)
+	hold("up", absf(diff) < 0.9 or p.v < 120.0)
 	hold("down", absf(diff) > 1.1 and p.v > 200.0)
 	hold("c", p.fuel > 0.3 and absf(diff) < 0.12 and g.vlim[p.i] > 0.95)
 	for c in g.cars:

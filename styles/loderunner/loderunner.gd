@@ -416,12 +416,7 @@ func _draw() -> void:
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
-	for i in 3:
-		var h := Vector2(940 - i * 26, 16)
-		var col := Color("ff4d5e") if i < lives else Color("3a3550")
-		draw_circle(h + Vector2(-4, -2), 5.5, col)
-		draw_circle(h + Vector2(4, -2), 5.5, col)
-		draw_colored_polygon([h + Vector2(-9, 1), h + Vector2(9, 1), h + Vector2(0, 11)], col)
+	Kit.hearts(self, Vector2(888, 16), lives)
 	if exit_open:
 		UiTheme.text(self, Vector2(480, 22), "Monte à l'échelle dorée !" if fr else "Climb the golden ladder!", 13, Color("ffd23f"), 0)
 	else:

@@ -59,3 +59,14 @@ static func terrain(kind: String, t: bool, b: bool, l: bool, r: bool) -> String:
 		return "terrain_%s_horizontal_%s.png" % [kind, "left" if l else ("right" if r else "middle")]
 	var s := ("_top" if t else ("_bottom" if b else "")) + ("_left" if l else ("_right" if r else ""))
 	return "terrain_%s_block%s.png" % [kind, s if s else "_center"]
+
+## Vies restantes en cœurs, de gauche à droite depuis at.
+static func hearts(c: CanvasItem, at: Vector2, lives: int, of := 3) -> void:
+	for i in of:
+		var h := at + Vector2(i * 26, 0)
+		for ring in 2:
+			var col := Color("1a1226") if ring == 0 else (Color("ff4d5e") if i < lives else Color("5a5068"))
+			var k := 1.3 if ring == 0 else 1.0
+			c.draw_circle(h + Vector2(-4, -2), 5.5 * k, col)
+			c.draw_circle(h + Vector2(4, -2), 5.5 * k, col)
+			c.draw_colored_polygon([h + Vector2(-9, 0) * k, h + Vector2(9, 0) * k, h + Vector2(0, 11) * k], col)

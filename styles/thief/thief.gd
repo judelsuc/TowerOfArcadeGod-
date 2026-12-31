@@ -46,7 +46,7 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 777
 	cs = 56.0
-	time_left = data.params.get("th_time", 125.0) + 40.0
+	time_left = data.params.get("th_time", 125.0) + 90.0
 	target = clampi(data.params.get("th_target", 5), 3, 7)
 	_generate()
 	follow(pos)
@@ -158,7 +158,7 @@ func _update_guard(g: Dictionary, delta: float) -> void:
 		g.see = maxf(0.0, g.see - delta * 0.7)
 	var dir := Vector2.ZERO
 	if g.mode == "chase":
-		speed = 158.0
+		speed = 145.0
 		g.lost -= delta
 		if safe_t > 0.0 or g.lost <= 0.0:
 			g.wait = 1.6

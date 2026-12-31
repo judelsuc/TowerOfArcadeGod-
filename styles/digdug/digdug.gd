@@ -46,6 +46,8 @@ var total := 0
 var fx := Fx.new()
 var anim_t := 0.0
 var man := StickMan.new()
+var lives := 3
+var safe_t := 0.0  # intouchable après une prise
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -73,7 +75,7 @@ func _generate(n: int) -> void:
 		for k in 4:
 			open[start + (Vector2i(k, 0) if across else Vector2i(0, k))] = true
 		var c := start + (Vector2i(1, 0) if across else Vector2i(0, 1))
-		enemies.append({"cell": c, "from": c, "t": 1.0, "dir": Vector2i.RIGHT if across else Vector2i.DOWN, "kind": "fygar" if i % 3 == 1 else "pooka", "air": 0.0, "ghost": false, "ghost_t": rng.randf_range(6.0, 14.0) + i * 1.5, "fire": -rng.randf_range(2.0, 4.0), "face": 1})
+		enemies.append({"cell": c, "home": c, "from": c, "t": 1.0, "dir": Vector2i.RIGHT if across else Vector2i.DOWN, "kind": "fygar" if i % 3 == 1 else "pooka", "air": 0.0, "ghost": false, "ghost_t": rng.randf_range(6.0, 14.0) + i * 1.5, "fire": -rng.randf_range(2.0, 4.0), "face": 1})
 	total = n
 	while rocks.size() < 5:
 		var c := Vector2i(rng.randi_range(1, COLS - 2), rng.randi_range(2, ROWS - 4))
@@ -103,6 +105,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if finished:
 		return
+	safe_t = maxf(0.0, safe_t - delta)
 	_update_player(delta)
 	for e in enemies:
 		_update_enemy(e, delta)
@@ -111,10 +114,10 @@ func _physics_process(delta: float) -> void:
 		return
 	for e in enemies:
 		if e.air <= 0.0 and pos_of(e).distance_to(pos_of(player)) < CELL * 0.6:
-			_end(false)
+			_caught()
 			return
 		if e.fire > 0.0 and cell_at(player) in fire_cells(e):
-			_end(false)
+			_caught()
 			return
 	if enemies.is_empty():
 		_end(true)
@@ -306,8 +309,8 @@ func _update_rocks(delta: float) -> void:
 					if pos_of(e).distance_to(p) < CELL * 0.8 and not e.ghost:
 						r["hits"] = r.get("hits", 0) + 1
 						_kill(e, 250 * r.hits)
-				if pos_of(player).distance_to(p) < CELL * 0.7:
-					_end(false)
+				if pos_of(player).distance_to(p) < CELL * 0.7 and safe_t <= 0.0:
+					_caught()
 					return
 				var below := Vector2i(r.cell.x, int(r.y) + 1)
 				if not open.has(below) or rock_at(below):
@@ -320,6 +323,31 @@ func _update_rocks(delta: float) -> void:
 				r.t += delta
 				if r.t > 0.6:
 					rocks.erase(r)
+
+## On repart du milieu ; les monstres restants rentrent chez eux.
+func _caught() -> void:
+	if safe_t > 0.0:
+		return
+	lives -= 1
+	if lives <= 0:
+		_end(false)
+		return
+	fx.shake(8.0)
+	fx.burst(pos_of(player), Color("ff5a5a"), 20)
+	var mid := Vector2i(COLS / 2, ROWS / 2)
+	player.cell = mid
+	player.from = mid
+	player.t = 1.0
+	safe_t = 2.5
+	hose = {}
+	hose_t = 0.0
+	for e in enemies:
+		e.cell = e.home
+		e.from = e.home
+		e.t = 1.0
+		e.ghost = false
+		e.ghost_t = rng.randf_range(6.0, 14.0)
+		e.fire = -rng.randf_range(2.0, 4.0)
 
 func _end(victory: bool) -> void:
 	finished = true
@@ -394,11 +422,13 @@ func _draw() -> void:
 		draw_line(pp, tip, Color("7fd8ff"), 3.0)
 		draw_circle(tip, 6, Color("20242e"))
 		draw_circle(tip, 4, Color.WHITE)
-	Kit.hero(self, man, pp + Vector2(0, CELL * 0.48), CELL * 1.0, Color.WHITE, Color("2e7bff"), 8.0, fx.offset)
+	if safe_t <= 0.0 or fposmod(safe_t, 0.2) < 0.12:
+		Kit.hero(self, man, pp + Vector2(0, CELL * 0.48), CELL * 1.0, Color.WHITE, Color("2e7bff"), 8.0, fx.offset)
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	_img("slime_fire_rest", Vector2(24, 20), 34)
 	UiTheme.text(self, Vector2(46, 28), "%d/%d" % [enemies.size(), total], 14)
+	Kit.hearts(self, Vector2(888, 20), lives)
 
 func _draw_enemy(e: Dictionary) -> void:
 	var p := pos_of(e)

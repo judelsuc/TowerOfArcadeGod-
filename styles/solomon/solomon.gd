@@ -43,6 +43,9 @@ var time_left := 100.0
 var time_max := 100.0
 var anim_t := 0.0
 var man := StickMan.new()
+var lives := 3
+var safe_t := 0.0  # intouchable après un coup
+var home := Vector2i.ZERO
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -72,6 +75,7 @@ func _generate(n_gems: int, n_enemies: int) -> void:
 				grid[y][x] = ORANGE if rng.randf() < 0.3 else STONE
 	var left := rng.randf() < 0.5
 	var start := Vector2i(1 if left else COLS - 2, ROWS - 2)
+	home = start
 	face = 1 if left else -1
 	feet = Vector2((start.x + 0.5) * CELL, (start.y + 1) * CELL)
 	key = _spot([start], 9.0, 5)
@@ -126,6 +130,7 @@ func _physics_process(delta: float) -> void:
 	if time_left <= 0.0:
 		_end(false)
 		return
+	safe_t = maxf(0.0, safe_t - delta)
 	_move_player(delta)
 	if Input.is_action_just_pressed("ui_accept"):
 		_cast()
@@ -145,8 +150,8 @@ func _physics_process(delta: float) -> void:
 	for e in enemies.duplicate():
 		_move_enemy(e, delta)
 		var gap: Vector2 = (e.pos - feet + Vector2(0, BODY_H / 2)).abs()
-		if not finished and e in enemies and gap.x < 26 and gap.y < 34:
-			_end(false)
+		if not finished and safe_t <= 0.0 and e in enemies and gap.x < 26 and gap.y < 34:
+			_caught()
 
 func _move_player(delta: float) -> void:
 	var dx := Input.get_axis("ui_left", "ui_right")
@@ -240,6 +245,19 @@ func _move_enemy(e: Dictionary, delta: float) -> void:
 	else:
 		e.pos.x += e.dir * delta * (55.0 if e.kind == "goblin" else 80.0)
 
+## Retour au départ ; la clé et les gemmes restent acquises.
+func _caught() -> void:
+	lives -= 1
+	if lives <= 0:
+		_end(false)
+		return
+	fx.shake(8.0)
+	fx.burst(ORIGIN + feet - Vector2(0, 20), Color("ff5a5a"), 20)
+	grid[home.y][home.x] = EMPTY
+	feet = Vector2((home.x + 0.5) * CELL, (home.y + 1) * CELL)
+	vel = Vector2.ZERO
+	safe_t = 2.5
+
 func _end(victory: bool) -> void:
 	finished = true
 	if victory:
@@ -322,12 +340,14 @@ func _draw() -> void:
 			var q := Rect2(ORIGIN + Vector2(t) * CELL, Vector2(CELL, CELL)).grow(-3)
 			draw_rect(q, Color(0.6, 0.85, 1.0, 0.12))
 			draw_rect(q, Color(0.7, 0.9, 1.0, 0.5), false, 2.0)
-	_hero()
+	if safe_t <= 0.0 or fposmod(safe_t, 0.2) < 0.12:
+		_hero()
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
 	UiTheme.text(self, Vector2(14, 34), "Temps" if fr else "Time", 12, Color("b8d4ff"))
 	UiTheme.bar(self, Rect2(16, 46, 134, 14), time_left / time_max, Color("ff6655") if time_left < 20 else Color("4cc9f0"))
+	Kit.hearts(self, Vector2(30, 150), lives)
 	if has_key:
 		_sprite("key_yellow", Vector2(38, 92), 52)
 		UiTheme.text(self, Vector2(66, 98), "Porte !" if fr else "Door!", 12, Color("ffe066"))

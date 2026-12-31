@@ -231,8 +231,9 @@ func _step(c: Dictionary, thr: float, steer: float, top: float, delta: float) ->
 	var off := absf((c.p - line[c.i]).dot(norm[c.i]))
 	var grass := off > ROAD + 4.0
 	if c.spin > 0.0:
+		# Un tour complet : on repart dans l'axe, sans avoir à manœuvrer.
+		c.a += TAU * minf(delta, c.spin) / 0.75
 		c.spin -= delta
-		c.a += 11.0 * delta
 		c.v = move_toward(c.v, 0.0, 420.0 * delta)
 	else:
 		if c.nitro > 0.0:
@@ -326,7 +327,7 @@ func _ai(c: Dictionary, delta: float) -> void:
 		return
 	var to: Vector2 = player.p - c.p
 	if c.miss > 0 and to.length() < 330.0 and absf(wrapf(to.angle() - c.a, -PI, PI)) < 0.12:
-		c.cd = 8.0
+		c.cd = 11.0
 		_fire(c)
 	elif c.mines > 0 and to.length() < 260.0 and to.dot(Vector2.from_angle(c.a)) < -60.0:
 		c.cd = 9.0
@@ -403,7 +404,7 @@ func box_pos(b: Dictionary) -> Vector2:
 	return line[b.i % N] + norm[b.i % N] * b.off
 
 func _hit(c: Dictionary, dmg: float, by: Dictionary) -> void:
-	c.hp -= dmg
+	c.hp -= dmg * (0.75 if c.me else 1.0)  # le joueur a trois rivaux sur le dos
 	c.spin = 0.75
 	fx.boom(c.p - cam)
 	if c.me:
