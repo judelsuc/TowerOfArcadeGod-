@@ -32,6 +32,7 @@ var power := 0           # 0 petit, 1 grand, 2 fleur
 var star := 0.0
 var fire_cd := 0.0
 var flag_x := 0.0
+var back := "backgroundColorGrass"
 var _loot := ["mushroom", "flower", "star", "coin", "flower", "coin"]
 
 func setup(data: LevelData) -> void:
@@ -40,6 +41,7 @@ func setup(data: LevelData) -> void:
 	gravity = 2000.0
 	time_left = 150.0
 	hp_max = 0
+	back = ["backgroundColorGrass", "backgroundColorForest", "backgroundColorFall", "backgroundCastles"][rng.randi_range(0, 3)]
 	_generate()
 	feet = Vector2(2.5 * TS, _top(2) * TS)
 	flag_x = (cols - 5) * TS
@@ -124,7 +126,7 @@ func _ground(x: int, n: int, h: int) -> int:
 	return x + n
 
 func _foe(x: int, h: int) -> void:
-	enemies.append({"pos": Vector2((x + 0.5) * TS, h * TS), "vel": Vector2(-60, 0), "dead": 0.0, "man": null})
+	enemies.append({"pos": Vector2((x + 0.5) * TS, h * TS), "vel": Vector2(-60, 0), "dead": 0.0, "kind": rng.randi_range(0, 2)})
 
 func _blocks(x: int, h: int) -> int:
 	var n := rng.randi_range(3, 5)
@@ -198,6 +200,7 @@ func _bump(c: Vector2i) -> void:
 				_kill(e, Vector2(60, -300))
 		if power > 0:
 			grid[c.x][c.y] = EMPTY
+			fx.shake(3.0)
 			GameManager.add_score(10)
 			for i in 4:
 				debris.append({"pos": at + Vector2(-10 + (i % 2) * 20, 10 + (i / 2) * 14), "vel": Vector2(-90 + (i % 2) * 180, -380 + (i / 2) * 120), "t": 0.8, "coin": false})
@@ -206,6 +209,8 @@ func _kill(e: Dictionary, v := Vector2.ZERO) -> void:
 	e.dead = 0.001
 	e.fall = v != Vector2.ZERO
 	e.vel = v
+	fx.popup(e.pos + Vector2(-16, -40), "+50")
+	fx.burst(e.pos + Vector2(0, -14), Color("c58bff"), 10)
 	GameManager.add_score(50)
 
 func _update_enemies(delta: float) -> void:
@@ -246,6 +251,7 @@ func _update_items(delta: float) -> void:
 	for c in coins.duplicate():
 		if box().grow(8).has_point(c):
 			coins.erase(c)
+			fx.burst(c, Color("ffd83a"), 8, 140.0, 3.0)
 			GameManager.add_score(10)
 	for it in items:
 		it.vel.y += 1200.0 * delta
@@ -259,6 +265,8 @@ func _update_items(delta: float) -> void:
 			it.vel.y = -480.0
 		if box().intersects(Rect2(it.pos - Vector2(14, 28), Vector2(28, 28))):
 			it.taken = true
+			fx.ring(it.pos + Vector2(0, -18), Color("fff2a0"), 50.0)
+			fx.popup(it.pos + Vector2(-22, -40), "+100")
 			GameManager.add_score(100)
 			match it.kind:
 				"mushroom":
@@ -295,106 +303,80 @@ func after(delta: float) -> void:
 
 # --- Dessin ---
 
-func _draw() -> void:
-	draw_back(Color("5a8fe6"))
-	for i in 9:
-		var x := fposmod(i * 260.0 - cam.x * 0.3, 2340.0) - 200.0
-		draw_circle(Vector2(x, 520), 110 + (i * 37) % 60, Color("79aee9"))
-		var cx := fposmod(i * 310.0 - cam.x * 0.15, 2790.0) - 100.0
-		for j in 3:
-			draw_circle(Vector2(cx + j * 24, 90 + (i * 53) % 110 - (j % 2) * 10), 20, Color(1, 1, 1, 0.75))
+func paint() -> void:
+	scenery(back)
+	for i in 7:
+		var x := fposmod(i * 230.0 - cam.x * 0.15 - clock_fx * 6.0, 1610.0) - 200.0
+		spr("bg/cloud%d" % (i % 4 + 1), cam + Vector2(x, 80 + (i * 53) % 110), Vector2(130, 74) * (0.7 + (i % 3) * 0.2))
+	for i in range(int(cam.x / 170.0) - 1, int((cam.x + PW) / 170.0) + 2):
+		var c := clampi(i * 4 + (i * 7) % 3, 0, cols - 1)
+		var y := _top(c) * TS + 3
+		if y < PH and _cell(c, int(y / TS) - 1) == EMPTY:
+			stand(["tiles/bush", "tiles/grass", "tiles/mushroom_red", "tiles/fence", "tiles/grass", "tiles/sign_right"][posmod(i, 6)], Vector2((c + 0.5) * TS, y), 48)
 	for x in range(int(cam.x / TS), mini(cols, int((cam.x + PW) / TS) + 1)):
 		for y in ROWS:
 			_draw_tile(x, y)
 	for c in coins:
-		draw_circle(c - cam, 10, Color("a87000"))
-		draw_circle(c - cam, 8, Color("ffd83a"))
-	draw_flag(Vector2(flag_x, _top(cols - 5) * TS))
+		_coin(c)
+	var fy := _top(cols - 5) * TS
+	for i in 4:
+		spr("tiles/flag_off", Vector2(flag_x, fy - 20 - i * 40), Vector2(40, 41))
+	spr("tiles/flag_green_" + ["a", "b"][frame(2, 4)], Vector2(flag_x, fy - 180), Vector2(40, 40))
 	for it in items:
-		_draw_item(it.kind, it.pos + Vector2(0, -14) - cam)
+		spr({"mushroom": "tiles/mushroom_red", "flower": "tiles/fireball", "star": "tiles/star"}[it.kind], it.pos + Vector2(0, -18), Vector2(44, 44), false, Color.WHITE, sin(clock_fx * 6.0) * 0.12)
 	for e in enemies:
 		_draw_foe(e)
 	for f in fires:
-		draw_circle(f.pos + Vector2(0, -6) - cam, 8, Color("ff7a1a"))
-		draw_circle(f.pos + Vector2(0, -6) - cam, 4, Color("ffee88"))
+		spr("tiles/fireball", f.pos + Vector2(0, -8), Vector2(40, 40), false, Color.WHITE, clock_fx * 14.0)
 	for d in debris:
 		if d.coin:
-			draw_circle(d.pos - cam, 9, Color("ffd83a"))
+			_coin(d.pos)
 		else:
-			draw_rect(Rect2(d.pos - cam - Vector2(6, 6), Vector2(12, 12)), Color("b0562a"))
-	var col := [Color("ff4040"), Color("ff4040"), Color("fff0e0")][power] as Color
+			spr("tiles/brick_brown", d.pos, Vector2(36, 36), false, Color.WHITE, d.t * 14.0)
+	var col: Color = [Color("ff5a4a"), Color("ff5a4a"), Color("fff0e0")][power]
 	if star > 0.0:
-		col = Color.from_hsv(fposmod(star * 3.0, 1.0), 0.6, 1.0)
+		col = Color.from_hsv(fposmod(star * 3.0, 1.0), 0.5, 1.0)
 	draw_hero(col)
+	fx.draw(self, -cam)
 	draw_progress(feet.x / flag_x)
 	draw_clock()
+
+func _coin(p: Vector2) -> void:
+	var w := absf(cos(clock_fx * 4.0 + p.x))
+	spr("tiles/coin_gold" if w > 0.35 else "tiles/coin_gold_side", p, Vector2(46.0 * (w if w > 0.35 else 1.0), 46))
 
 func _draw_tile(x: int, y: int) -> void:
 	var t: int = grid[x][y]
 	if t == EMPTY:
 		return
-	var r := Rect2(Vector2(x, y) * TS - cam, Vector2(TS, TS))
+	var n := ""
 	match t:
 		DIRT:
-			draw_rect(r, Color("a8683a"))
-			draw_rect(Rect2(r.position + Vector2(6, 14), Vector2(12, 6)), Color("8a5228"))
-			draw_rect(Rect2(r.position + Vector2(24, 28), Vector2(10, 5)), Color("8a5228"))
-			if _cell(x, y - 1) != DIRT:
-				draw_rect(Rect2(r.position, Vector2(TS, 9)), Color("58c446"))
+			var l := _cell(x - 1, y) == DIRT or x == 0
+			var r := _cell(x + 1, y) == DIRT or x == cols - 1
+			n = "terrain_grass_block" + ("" if _cell(x, y - 1) == DIRT else "_top")
+			n += ("" if l else "_left") + ("" if r or not l else "_right")
+			if n == "terrain_grass_block":
+				n = "terrain_grass_block_center"
 		PIPE:
-			draw_rect(r, Color("2fa33a"))
-			if _cell(x, y - 1) != PIPE:
-				draw_rect(Rect2(r.position, Vector2(TS, 14)), Color("46d052"))
-			if _cell(x - 1, y) != PIPE:
-				draw_rect(Rect2(r.position + Vector2(6, 0), Vector2(6, TS)), Color("8cf094"))
+			n = "hill_top" if _cell(x, y - 1) != PIPE else "hill"
 		BRICK:
-			draw_rect(r.grow(-1), Color("c0622e"))
-			draw_line(r.position + Vector2(1, 20), r.position + Vector2(39, 20), Color("6b3012"), 2.0)
-			draw_line(r.position + Vector2(20, 1), r.position + Vector2(20, 20), Color("6b3012"), 2.0)
-			draw_line(r.position + Vector2(10, 20), r.position + Vector2(10, 39), Color("6b3012"), 2.0)
+			n = "bricks_brown"
 		QUESTION:
-			draw_rect(r.grow(-1), Color("7a4a00"))
-			draw_rect(r.grow(-4), Color("ffc83a"))
-			text(r.position + Vector2(11, 31), "?", 20)
+			n = "block_exclamation_active"
 		USED:
-			draw_rect(r.grow(-1), Color("6b5236"))
-			draw_rect(r.grow(-5), Color("836a4c"))
+			n = "block_empty"
 		STONE:
-			draw_rect(r.grow(-0.5), Color("7c5a40"))
-			draw_rect(Rect2(r.position + Vector2(4, 4), Vector2(30, 28)), Color("a98463"))
-
-func _draw_item(kind: String, p: Vector2) -> void:
-	match kind:
-		"mushroom":
-			draw_rect(Rect2(p + Vector2(-7, 0), Vector2(14, 13)), Color("ffe2b8"))
-			draw_circle(p + Vector2(0, -2), 14, Color("e02828"))
-			draw_circle(p + Vector2(-6, -5), 4, Color.WHITE)
-			draw_circle(p + Vector2(6, -5), 4, Color.WHITE)
-		"flower":
-			draw_rect(Rect2(p + Vector2(-2, 0), Vector2(4, 14)), Color("2fa33a"))
-			draw_circle(p + Vector2(0, -4), 11, Color("ff7a1a"))
-			draw_circle(p + Vector2(0, -4), 6, Color("fff0a0"))
-		"star":
-			var pts := PackedVector2Array()
-			for i in 10:
-				pts.append(p + Vector2.UP.rotated(i * PI / 5.0) * (15.0 if i % 2 == 0 else 7.0))
-			draw_colored_polygon(pts, Color("ffe83a"))
+			n = "block_strong_empty"
+	var bob := 0.0
+	if t == QUESTION:
+		bob = -3.0 * absf(sin(clock_fx * 3.0))
+	draw_texture_rect(Sprites.tex(ART + "tiles/" + n + ".png"), Rect2(Vector2(x * TS, y * TS + bob) - cam, Vector2(TS + 0.6, TS + 0.6)), false)
 
 func _draw_foe(e: Dictionary) -> void:
-	var p: Vector2 = e.pos - cam
+	var kind: String = ["slime_normal", "ladybug", "snail"][int(e.kind)]
 	if e.dead > 0.0 and not e.fall:
 		if e.dead < 0.5:
-			draw_rect(Rect2(p + Vector2(-16, -8), Vector2(32, 8)), Color("8a4620"))
+			spr(("foes/slime_normal_flat" if e.kind == 0 else "foes/" + kind + "_rest"), e.pos + Vector2(0, -22 if e.kind == 0 else -6), Vector2(46, 46 if e.kind == 0 else 14))
 		return
-	if p.x < -40 or p.x > PW + 40:
-		return
-	var s := -1.0 if e.dead > 0.0 else 1.0
-	var c := p + Vector2(0, -16)
-	draw_circle(c + Vector2(0, -4 * s), 16, Color("8a4620"))
-	draw_rect(Rect2(c + Vector2(-9, 4 if s > 0 else -14), Vector2(18, 10)), Color("f0c890"))
-	var step := sin(e.pos.x * 0.25) * 4.0
-	draw_circle(c + Vector2(-8 + step, 14 * s), 5, Color("30180c"))
-	draw_circle(c + Vector2(8 + step, 14 * s), 5, Color("30180c"))
-	for i in [-1, 1]:
-		draw_circle(c + Vector2(i * 6, -5 * s), 4.5, Color.WHITE)
-		draw_circle(c + Vector2(i * 5, -4 * s), 2, Color.BLACK)
+	spr("foes/%s_walk_%s" % [kind, ["a", "b"][frame(2, 5, e.pos.y)]], e.pos + Vector2(0, -23), Vector2(46, 46), e.vel.x > 0, Color.WHITE, PI if e.dead > 0.0 else 0.0)

@@ -57,7 +57,20 @@ func simulate(d: int, j: int, wait := 0) -> float:
 			v = value(s)
 	return v - (3.0 if j > 0 else 0.0) - wait * 0.05 - (1.0 if d == 0 else 0.0)
 
+var _still := 0
+var _back := 0
+var _seen := Vector2.INF
+
 func play_side(f: int) -> void:
+	# Collé à un obstacle depuis trop longtemps : reculer pour prendre de l'élan.
+	_still = _still + 1 if g.feet.distance_to(_seen) < 1.0 else 0
+	_seen = g.feet
+	if _still > 50 and absf(goal.x - g.feet.x) > 30.0:
+		_back = 9
+	if _back > 0:
+		_back -= 1
+		axis_x(signf(g.feet.x - goal.x))
+		return
 	if f % think == 0 or (g.on_ground and choice.j > 0):
 		var best := -INF
 		for o in (ON_GROUND if g.on_ground else IN_AIR):

@@ -1,10 +1,11 @@
 extends StyleBase
 ## Socle des jeux de plateforme vus de côté : déplacement avec collisions, saut, vie, chrono, dessin.
-## Un jeu redéfinit tick(delta) et _draw(). `feet` est la position des pieds, dans le monde.
+## Un jeu redéfinit tick(delta) et paint(). `feet` est la position des pieds, dans le monde.
 
 const PW := 960.0
 const PH := 540.0
 const FOE := Color("ff5a5a")
+const ART := "res://assets/sprites/plateforme/"
 
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
@@ -12,6 +13,7 @@ var finished := false
 var man := StickMan.new()
 var man_scale := 0.6
 var cam := Vector2.ZERO
+var fx := Fx.new()
 
 var feet := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -60,7 +62,17 @@ func _physics_process(delta: float) -> void:
 			tick(delta)
 	man.update(delta)
 	after(delta)
+	fx.update(delta)
+	clock_fx += delta
 	queue_redraw()
+
+func paint() -> void:
+	pass
+
+func _draw() -> void:
+	cam -= fx.offset
+	paint()
+	cam += fx.offset
 
 func end(victory: bool, points := 0) -> void:
 	if finished:
@@ -84,6 +96,8 @@ func hurt(from_x: float, n := 1) -> bool:
 		return false
 	hp -= n
 	invuln = 1.4
+	fx.burst(feet + Vector2(0, -30), Color("ff4455"), 12)
+	fx.shake(7.0)
 	vel = Vector2(220.0 if feet.x >= from_x else -220.0, -260.0)
 	if hp <= 0:
 		die()
@@ -92,6 +106,17 @@ func hurt(from_x: float, n := 1) -> bool:
 	return true
 
 # --- Déplacement ---
+
+## Ajoute un bloc de sol jusqu'en bas, soudé au précédent s'il est à la même hauteur. Renvoie sa fin.
+func add_ground(x: float, y: float, w: float) -> float:
+	for i in walls.size():
+		var q: Rect2 = walls[i]
+		if absf(q.end.x - x) < 0.5 and absf(q.position.y - y) < 0.5:
+			walls.remove_at(i)
+			walls.append(Rect2(q.position, Vector2(x + w - q.position.x, q.size.y)))
+			return x + w
+	walls.append(Rect2(x, y, w, 700.0 - y))
+	return x + w
 
 ## Blocs pleins proches de `area`. Redéfini par les jeux à tuiles.
 func solids(_area: Rect2) -> Array:
@@ -139,9 +164,12 @@ func slide(pos: Vector2, v: Vector2, w: float, h: float, delta: float, oneway :=
 
 func move(delta: float, oneway := true) -> void:
 	vel.y = minf(vel.y + gravity * delta, max_fall)
+	var fall := vel.y
 	var s := slide(feet, vel, hw, tall, delta, oneway)
 	feet = s.pos
 	vel = s.vel
+	if s.ground and not on_ground and fall > 260.0:
+		fx.puff(s.pos, Color(1, 1, 1, 0.45), 6)
 	on_ground = s.ground
 	touching = s.wall
 	roof = s.roof
@@ -159,15 +187,17 @@ func run(speed: float, delta: float) -> float:
 	return d
 
 ## Saut avec mémoire de l'appui (0,1 s) et tolérance au bord. Relâcher tôt donne un petit saut.
-func jump(action: String, speed: float, delta: float) -> bool:
-	_buffer = 0.1 if Input.is_action_just_pressed(action) else maxf(0.0, _buffer - delta)
-	if Input.is_action_just_released(action) and vel.y < -speed * 0.45:
+## alt : seconde touche facultative.
+func jump(action: String, speed: float, delta: float, alt := "") -> bool:
+	_buffer = 0.1 if Input.is_action_just_pressed(action) or (alt != "" and Input.is_action_just_pressed(alt)) else maxf(0.0, _buffer - delta)
+	if (Input.is_action_just_released(action) or (alt != "" and Input.is_action_just_released(alt))) and vel.y < -speed * 0.45:
 		vel.y = -speed * 0.45
 	if _buffer > 0.0 and _coyote > 0.0:
 		_buffer = 0.0
 		_coyote = 0.0
 		on_ground = false
 		vel.y = -speed
+		fx.puff(feet, Color(1, 1, 1, 0.4), 4)
 		return true
 	return false
 
@@ -212,12 +242,11 @@ func ragdoll(m: StickMan, impulse: Vector2) -> void:
 	m.start_ragdoll(0.0, impulse)
 
 ## Dessine un bonhomme les pieds en `at` (monde).
-func draw_man(m: StickMan, at: Vector2, col: Color, k := man_scale) -> void:
+func draw_man(m: StickMan, at: Vector2, col: Color, k := man_scale, scarf := Color("e23b4e")) -> void:
 	if not m.ragdoll:
 		m.pos = Vector2(480, -44)
 	draw_set_transform(at - cam - Vector2(480.0 * k, 0), 0.0, Vector2(k, k))
-	m.draw_on(self, Color(0, 0, 0, 0.55), 10.0)
-	m.draw_on(self, col, 5.5)
+	m.draw_on(self, col, 5.0, scarf)
 	draw_set_transform(Vector2.ZERO)
 
 func draw_hero(col := player_col()) -> void:
@@ -229,64 +258,124 @@ func draw_hero(col := player_col()) -> void:
 func player_col() -> Color:
 	return Color(palette.get("player", "ffee00"))
 
-func bg_col() -> Color:
-	var c := Color(palette.get("background", "0d0518"))
-	return Color.from_hsv(c.h, minf(c.s, 0.6), clampf(c.v, 0.1, 0.16))
-
-func edge_col() -> Color:
-	return Color.from_hsv(Color(palette.get("wall", "ff44cc")).h, 0.45, 0.85)
-
 func view(r: Rect2) -> Rect2:
 	return Rect2(r.position - cam, r.size)
 
 func seen(r: Rect2) -> bool:
 	return view(r).intersects(Rect2(-40, -40, PW + 80, PH + 80))
 
-func draw_back(col := bg_col()) -> void:
-	draw_rect(Rect2(0, 0, PW, PH), col)
+## Image centrée en `at` (monde), `size` en pixels écran. flip : miroir horizontal.
+func spr(n: String, at: Vector2, size: Vector2, flip := false, tint := Color.WHITE, rot := 0.0) -> void:
+	var t := Sprites.tex(ART + n + ".png")
+	var p := at - cam
+	if t == null or p.x < -size.x or p.x > PW + size.x or p.y < -size.y or p.y > PH + size.y:
+		return
+	draw_set_transform(p, rot, Vector2(-1 if flip else 1, 1))
+	draw_texture_rect(t, Rect2(-size / 2.0, size), false, tint)
+	draw_set_transform(Vector2.ZERO)
 
-func draw_block(r: Rect2, col: Color, top := edge_col()) -> void:
-	if seen(r):
-		var v := view(r)
-		draw_rect(v, col)
-		draw_rect(Rect2(v.position, Vector2(v.size.x, minf(5.0, v.size.y))), top)
+## Image posée au sol en `at`, haute de `h`, proportions gardées.
+func stand(n: String, at: Vector2, h: float, flip := false, tint := Color.WHITE, rot := 0.0) -> void:
+	var t := Sprites.tex(ART + n + ".png")
+	if t != null:
+		spr(n, at - Vector2(0, h / 2.0), Vector2(h * t.get_width() / t.get_height(), h), flip, tint, rot)
 
-func text(at: Vector2, s: String, size := 12, col := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	draw_string_outline(UiTheme.font(), at, s, align, width, size, 6, Color(0, 0, 0, 0.8))
-	draw_string(UiTheme.font(), at, s, align, width, size, col)
+## Image répétée sur toute la largeur, plus lente que le décor (speed < 1).
+func backdrop(n: String, speed: float, y: float, h: float, tint := Color.WHITE) -> void:
+	var t := Sprites.tex(ART + "bg/" + n + ".png")
+	if t == null:
+		return
+	var w := h * t.get_width() / t.get_height()
+	var x := -fposmod(cam.x * speed, w)
+	while x < PW:
+		draw_texture_rect(t, Rect2(x, y, w + 1.0, h), false, tint)
+		x += w
+
+## Grand décor plein écran (images carrées background*.png), voilé pour laisser ressortir le premier plan.
+func scenery(n: String, speed := 0.2, y := -150.0, h := 860.0, tint := Color.WHITE, haze := Color(1, 1, 1, 0.3)) -> void:
+	backdrop(n, speed, y, h, tint)
+	draw_rect(Rect2(0, 0, PW, PH), haze)
+
+func sky(top: Color, bottom: Color) -> void:
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(PW, 0), Vector2(PW, PH), Vector2(0, PH)]), PackedColorArray([top, top, bottom, bottom]))
+
+## Bloc de terrain (monde) en tuiles : theme = dirt, grass, purple, sand, snow, stone.
+func ground(r: Rect2, theme: String, tint := Color.WHITE, size := 40.0) -> void:
+	if not seen(r):
+		return
+	var v := view(r)
+	var flat := v.size.y < size * 1.4
+	var nx := maxi(1, roundi(v.size.x / size))
+	var ny := 1 if flat else maxi(1, roundi(v.size.y / size))
+	var cell := Vector2(v.size.x / nx, v.size.y / ny)
+	for i in range(maxi(0, int(-v.position.x / cell.x)), mini(nx, int((PW - v.position.x) / cell.x) + 1)):
+		var side := "" if nx == 1 else ("_left" if i == 0 else ("_right" if i == nx - 1 else ""))
+		for j in range(maxi(0, int(-v.position.y / cell.y)), mini(ny, int((PH - v.position.y) / cell.y) + 1)):
+			var n := "terrain_%s_" % theme
+			if flat:
+				n += "horizontal" + (side if side else "_middle") if nx > 1 else "block"
+			elif nx == 1:
+				n += "vertical_" + ("top" if j == 0 else ("bottom" if j == ny - 1 else "middle"))
+			else:
+				var row := "_top" if j == 0 else ("_bottom" if j == ny - 1 else "")
+				n += "block" + row + side if row or side else "block_center"
+			var t := Sprites.tex(ART + "tiles/" + n + ".png")
+			if t != null:
+				draw_texture_rect(t, Rect2(v.position + Vector2(i, j) * cell, cell + Vector2(0.6, 0.6)), false, tint)
+
+## Plateforme fine en tuiles « nuage » ; le dessus de l'image est le dessus du sol.
+func shelf(r: Rect2, theme: String, tint := Color.WHITE, size := 36.0) -> void:
+	if not seen(r):
+		return
+	var v := view(r)
+	var nx := maxi(2, roundi(v.size.x / size))
+	var w := v.size.x / nx
+	for i in nx:
+		var part := "left" if i == 0 else ("right" if i == nx - 1 else "middle")
+		draw_texture_rect(Sprites.tex(ART + "tiles/terrain_%s_cloud_%s.png" % [theme, part]), Rect2(v.position + Vector2(i * w, 0), Vector2(w + 0.6, size)), false, tint)
+
+func tiled(n: String, r: Rect2, size: Vector2, tint := Color.WHITE) -> void:
+	if not seen(r):
+		return
+	var nx := maxi(1, roundi(r.size.x / size.x))
+	var ny := maxi(1, roundi(r.size.y / size.y))
+	var c := Vector2(r.size.x / nx, r.size.y / ny)
+	var t := Sprites.tex(ART + n + ".png")
+	for i in nx:
+		for j in ny:
+			draw_texture_rect(t, Rect2(r.position - cam + Vector2(i, j) * c, c + Vector2(0.5, 0.5)), false, tint)
+
+## Projectile rond : halo, contour, reflet.
+func orb(at: Vector2, r: float, col: Color) -> void:
+	var p := at - cam
+	draw_circle(p, r * 1.9, Color(col, 0.25))
+	draw_circle(p, r + 2.0, col.darkened(0.65))
+	draw_circle(p, r, col)
+	draw_circle(p - Vector2(r, r) * 0.3, r * 0.4, Color(1, 1, 1, 0.85))
+
+func text(at: Vector2, s: String, size := 12, col := Color.WHITE, align := -1) -> void:
+	UiTheme.text(self, at, s, size, col, align)
 
 func loc(fr: String, en: String) -> String:
 	return en if SaveSystem.lang == "en" else fr
 
 func draw_hearts(n := hp, total := hp_max) -> void:
 	for i in total:
-		var c := Vector2(26 + i * 26, 24)
-		var col := Color("ff4466") if i < n else Color(1, 1, 1, 0.18)
-		draw_circle(c + Vector2(-4, -3), 5.5, col)
-		draw_circle(c + Vector2(4, -3), 5.5, col)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 0), c + Vector2(9, 0), c + Vector2(0, 10)]), col)
+		draw_texture_rect(Sprites.tex(ART + ("tiles/hud_heart.png" if i < n else "tiles/hud_heart_empty.png")), Rect2(8 + i * 34, 4, 40, 40), false)
 
 func draw_clock() -> void:
 	if time_left >= 0.0:
-		text(Vector2(PW - 90, 32), "%3d" % ceili(time_left), 18, Color("ff6666") if time_left < 15.0 else Color.WHITE)
+		text(Vector2(PW - 16, 34), "%d" % ceili(time_left), 20, Color("ff6666") if time_left < 15.0 else Color.WHITE, 1)
 
 ## Barre d'avancement vers la sortie, en haut au milieu.
 func draw_progress(ratio: float) -> void:
-	draw_rect(Rect2(330, 18, 300, 8), Color(1, 1, 1, 0.18))
-	draw_rect(Rect2(330, 18, 300 * clampf(ratio, 0.0, 1.0), 8), player_col())
+	UiTheme.bar(self, Rect2(330, 18, 300, 10), ratio, Color("ffcc33"))
+	spr("tiles/flag_green_a", cam + Vector2(648, 18), Vector2(34, 34))
 
-func draw_spikes(r: Rect2, col := Color("dfe3ee")) -> void:
-	if not seen(r):
-		return
-	var v := view(r)
-	var n := maxi(1, int(v.size.x / 12.0))
-	var w := v.size.x / n
-	for i in n:
-		var x := v.position.x + i * w
-		draw_colored_polygon(PackedVector2Array([Vector2(x, v.end.y), Vector2(x + w / 2, v.position.y), Vector2(x + w, v.end.y)]), col)
+func draw_spikes(r: Rect2, tint := Color.WHITE) -> void:
+	tiled("tiles/spikes", Rect2(r.position - Vector2(0, r.size.y * 0.1), Vector2(r.size.x, r.size.y * 1.1)), Vector2(maxf(26.0, r.size.y * 1.5), r.size.y * 1.1), tint)
 
-func draw_flag(at: Vector2) -> void:
-	var p := at - cam
-	draw_rect(Rect2(p.x - 3, p.y - 130, 6, 130), Color("e8e8e8"))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(3, -128), p + Vector2(52, -110), p + Vector2(3, -92)]), Color("44dd66"))
-	draw_circle(p + Vector2(0, -132), 6, Color("ffdd44"))
+## Numéro d'image d'une animation : n images, fps par seconde.
+var clock_fx := 0.0
+func frame(n: int, fps: float, shift := 0.0) -> int:
+	return int(fposmod((clock_fx + shift) * fps, n))
