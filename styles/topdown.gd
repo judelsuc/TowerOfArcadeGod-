@@ -243,3 +243,62 @@ func draw_minimap(corner: Vector2, k: float, marks: Array) -> void:
 				draw_rect(Rect2(corner + Vector2(c) * k, Vector2(k, k)), Color("ffb84d") if cell(c) == GATE else Color(0.75, 0.8, 0.95, 0.45))
 	for m in marks:
 		draw_circle(corner + (Vector2(m[0]) + Vector2(0.5, 0.5)) * k, 3.0, m[1])
+
+## Fait avancer un poursuivant : tout droit s'il voit le joueur, sinon par le champ de distances ; pack évite l'empilement.
+func chase(m: Dictionary, target: Vector2, step: float, radius: float, stop: float, pack: Array) -> void:
+	var d: Vector2 = target - (m.pos as Vector2)
+	var dir := d.normalized() if d.length() < cs * 1.2 or (d.length() < cs * 5.0 and sight(m.pos, target)) else descend(m.pos, flow)
+	var push := Vector2.ZERO
+	for o in pack:
+		var e: Vector2 = m.pos - o.pos
+		if o != m and e.length() < radius * 2.0:
+			push += e.normalized() if e != Vector2.ZERO else Vector2.RIGHT
+	if d.length() <= stop:
+		dir = Vector2.ZERO
+	m.pos = slide(m.pos, (dir + push * 0.6).limit_length(1.0) * step, radius)
+	if absf(d.x) > 6.0:
+		m.left = d.x < 0
+
+## Écarte un monstre après un choc.
+func shove(m: Dictionary, from: Vector2, dist: float, radius: float) -> void:
+	var away: Vector2 = from.direction_to(m.pos)
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT
+	for i in 5:
+		m.pos = slide(m.pos, away * dist / 5.0, radius)
+
+## Visée qui s'accroche à la cible la plus proche dans un petit cône devant le héros.
+func aim(from: Vector2, face: Vector2, targets: Array, reach := 420.0, cone := 0.42) -> Vector2:
+	var best := reach
+	var out := face
+	for p: Vector2 in targets:
+		var d := p - from
+		if d.length() < best and absf(face.angle_to(d)) < cone and sight(from, p):
+			best = d.length()
+			out = d.normalized()
+	return out
+
+## Murs lisses avec bord lumineux et ombre portée au sol. Appeler après le sol.
+func draw_smooth_walls(top: Color, edge: Color, front: Color) -> void:
+	var v := visible_cells()
+	for pass_i in 2:
+		for y in range(v.position.y, v.end.y):
+			for x in range(v.position.x, v.end.x):
+				var c := Vector2i(x, y)
+				if cell(c) != WALL:
+					continue
+				var r := Rect2(Vector2(c) * cs, Vector2(cs, cs))
+				if pass_i == 0:
+					draw_rect(Rect2(r.position + Vector2(7, 10), r.size), Color(0, 0, 0, 0.28))
+					continue
+				draw_rect(r, top)
+				if cell(c + Vector2i.DOWN) != WALL:
+					draw_rect(Rect2(r.position + Vector2(0, cs * 0.62), Vector2(cs, cs * 0.38)), front)
+				for d in DIRS4:
+					if cell(c + d) != WALL:
+						var y0 := cs * 0.62 if d == Vector2i.DOWN else (cs - 4.0 if d.y > 0 else 0.0)
+						if d.y != 0:
+							draw_rect(Rect2(r.position + Vector2(0, y0), Vector2(cs, 4)), edge)
+						else:
+							var tall := cs * 0.62 + 4.0 if cell(c + Vector2i.DOWN) != WALL else cs
+							draw_rect(Rect2(r.position + Vector2(cs - 4.0 if d.x > 0 else 0.0, 0), Vector2(4, tall)), edge)
