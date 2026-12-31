@@ -1,161 +1,529 @@
 extends StyleBase
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Hotline",
+	"fr": "Flèches : bouger   Clic maintenu : viser et tirer   Espace : tir automatique",
+	"en": "Arrows: move   Hold Click: aim and fire   Space: auto-aim fire",
+	"goal_fr": "Nettoie les 2 étages pièce par pièce, puis rejoins la sortie. Un « ! » : l'ennemi t'a vu.",
+	"goal_en": "Clear both floors room by room, then reach the exit. A \"!\" means you were spotted.",
+}
 
 const PW := 960.0
 const PH := 540.0
-const TILE := 40.0
-const COLS := 24
-const ROWS := 13
+const T := 40.0
+const W := 22
+const H := 12
+const O := Vector2(40, 40)  ## coin de la maison
+const ART := "res://assets/sprites/hotline/"
+const SPEED := 205.0
+const RAD := 13.0
+const SEE := 430.0
+const FLOORS := ["wood", "tilew", "wood2", "tileg", "tiler", "planks"]
+enum {SOL, MUR, MEUBLE}
 
-var walls: Array = []
-var man: StickMan = null
-var enemies: Array = []
-var bullets: Array = []
+var rng := RandomNumberGenerator.new()
+var finished := false
+var fx := Fx.new()
+var grid: Array = []
+var rooms: Array = []  ## {"r": Rect2i, "f": nom du sol}
+var things: Array = []  ## {"n","c","rot"}
+var rugs: Array = []
+var level := 0
+var pos := Vector2.ZERO
+var ang := 0.0
+var hp := 5
+var invuln := 0.0
 var fire_cd := 0.0
-var hp := 3
-var time_left := 90.0
+var shot_t := 0.0
+var aim := Vector2(480, 270)
+var pressing := false
+var foes: Array = []
+var bullets: Array = []  ## {"p","v","mine"}
+var bodies: Array = []
+var exit := Vector2.ZERO
+var quiet := 0.0
+var step_t := 0.0
+var intro := 1.6
+var kills := 0
+var t := 0.0
+var glow := Node2D.new()
+var over := Node2D.new()
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
-	rng.seed = data.seed + 6565
-	palette = data.params.get("palette", {})
-	time_left = data.params.get("hl_time", 90.0)
-	hp = 3
-	walls.clear()
-	for i in COLS * ROWS:
-		walls.append(false)
-	for c in COLS:
-		walls[c] = true
-		walls[(ROWS - 1) * COLS + c] = true
-	for r in ROWS:
-		walls[r * COLS] = true
-		walls[r * COLS + COLS - 1] = true
-	for i in 14 + rng.randi_range(0, 8):
-		var c := rng.randi_range(2, COLS - 3)
-		var r := rng.randi_range(2, ROWS - 3)
-		walls[r * COLS + c] = true
-	man = StickMan.new()
-	man.pos = Vector2(2.5 * TILE, (ROWS - 2) * TILE)
-	enemies.clear()
-	var n := 5 + rng.randi_range(0, 5)
-	for i in n:
-		var c := rng.randi_range(4, COLS - 3)
-		var r := rng.randi_range(2, ROWS - 4)
-		enemies.append({"man": _mk(c, r), "cd": rng.randf_range(0.5, 1.5), "patrol": rng.randi_range(0, 3), "t": 0.0})
+	rng.seed = data.seed + 9191
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow.material = add
+	glow.draw.connect(_draw_glow)
+	over.draw.connect(_draw_over)
+	add_child(glow)
+	add_child(over)
+	_build()
+
+func center(c: Vector2i) -> Vector2:
+	return O + Vector2(c) * T + Vector2(T, T) / 2
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i(((p - O) / T).floor())
+
+func at(c: Vector2i) -> int:
+	return grid[c.y * W + c.x] if c.x >= 0 and c.x < W and c.y >= 0 and c.y < H else MUR
+
+func _put(c: Vector2i, v: int) -> void:
+	grid[c.y * W + c.x] = v
+
+## Trois colonnes de deux pièces, portes de deux cases ; une seule porte peut manquer, tout reste relié.
+func _build() -> void:
+	level += 1
+	grid.clear()
+	rooms.clear()
+	things.clear()
+	rugs.clear()
+	foes.clear()
 	bullets.clear()
-	fire_cd = 0.0
-	finished = false
+	bodies.clear()
+	intro = 1.6
+	quiet = 0.0
+	for y in H:
+		for x in W:
+			grid.append(MUR if x == 0 or y == 0 or x == W - 1 or y == H - 1 else SOL)
+	var v1 := rng.randi_range(6, 8)
+	var v2 := rng.randi_range(13, 15)
+	var xs := [0, v1, v2, W - 1]
+	var hy: Array = []
+	for i in 3:
+		hy.append(rng.randi_range(5, 6))
+	var doors: Array = []
+	var floors: Array = FLOORS.duplicate()
+	for k in 6:
+		rooms.append({})
+	for i in 3:
+		for x in range(xs[i] + 1, xs[i + 1]):
+			_put(Vector2i(x, hy[i]), MUR)
+	for i in [1, 2]:
+		for y in H:
+			_put(Vector2i(xs[i], y), MUR)
+	for i in 3:
+		for k in 2:
+			var top: int = 1 if k == 0 else hy[i] + 1
+			var bottom: int = hy[i] if k == 0 else H - 1
+			rooms[i + k * 3] = {"r": Rect2i(xs[i] + 1, top, xs[i + 1] - xs[i] - 1, bottom - top), "f": floors.pop_at(rng.randi_range(0, floors.size() - 1))}
+	var closed := rng.randi_range(0, 5)  # 0 à 2 : porte verticale fermée ; sinon tout est ouvert
+	for i in 3:
+		if closed != i:
+			var x := rng.randi_range(xs[i] + 2, xs[i + 1] - 3)
+			for d in 2:
+				doors.append(Vector2i(x + d, hy[i]))
+	for i in [1, 2]:
+		for k in 2:
+			var a: Rect2i = rooms[i - 1 + k * 3].r
+			var b: Rect2i = rooms[i + k * 3].r
+			var lo := maxi(a.position.y, b.position.y)
+			var hi := mini(a.end.y, b.end.y) - 2
+			var y := rng.randi_range(lo + 1 if hi > lo else lo, hi)
+			for d in 2:
+				doors.append(Vector2i(xs[i], y + d))
+	for d in doors:
+		_put(d, SOL)
+	for k in 6:
+		_furnish(k, doors)
+	pos = center(Vector2i(1, H - 3))
+	ang = 0.0
+	exit = center(Vector2i(W - 2, 2)) if level == 1 else center(Vector2i(W - 2, H - 3))
+	for q in [cell(pos), cell(exit)]:
+		_put(q, SOL)
+		things = things.filter(func(o): return o.c != q)
+	_people()
 
-func _mk(c: int, r: int) -> StickMan:
-	var m := StickMan.new()
-	m.pos = Vector2((c + 0.5) * TILE, (r + 0.5) * TILE)
-	return m
+func _furnish(k: int, doors: Array) -> void:
+	var r: Rect2i = rooms[k].r
+	var free := func(c: Vector2i) -> bool:
+		return r.has_point(c) and at(c) == SOL and doors.all(func(d): return absi(d.x - c.x) + absi(d.y - c.y) > 1)
+	var sets := [
+		[["sofa1", "sofa2", "sofa3"], ["tv1", "tv2"], ["plant"]],
+		[["counter", "sink", "counter2", "hob"], ["fish"], ["stove"]],
+		[["osofa1", "osofa2", "osofa3"], ["armch"], ["plant"]],
+		[["bed1"], ["bed2"], ["crate2"]],
+		[["desk1", "desk2", "desk3"], ["pc"], ["plant"]],
+		[["crate"], ["crate2"], ["crate"], ["bush"]],
+	]
+	if r.size.x >= 5 and rng.randf() < 0.7:
+		var c := Vector2i(r.position.x + (r.size.x - 3) / 2, r.position.y + 1)
+		rugs.append([c, "rug" if rng.randf() < 0.5 else "rgg", mini(3, r.size.y - 1)])
+	# Le long du mur du haut, sans jamais boucher une porte.
+	var x := r.position.x
+	for group in sets[k]:
+		x += rng.randi_range(0, 1)
+		var cells: Array = []
+		for i in group.size():
+			cells.append(Vector2i(x + i, r.position.y))
+		if cells.all(free):
+			for i in group.size():
+				things.append({"n": group[i], "c": cells[i], "rot": 0.0})
+				_put(cells[i], MEUBLE)
+			x += group.size()
+	var corner := Vector2i(r.end.x - 1, r.end.y - 1)
+	if free.call(corner):
+		things.append({"n": "plant" if rng.randf() < 0.5 else "crate", "c": corner, "rot": rng.randf_range(-0.2, 0.2)})
+		_put(corner, MEUBLE)
+	if r.size.x >= 5 and r.size.y >= 4 and rng.randf() < 0.6:
+		var mid := r.get_center()
+		if free.call(mid):
+			things.append({"n": "tablerd", "c": mid, "rot": 0.0})
+			_put(mid, MEUBLE)
 
-func _w(c: int, r: int) -> bool:
-	if c < 0 or c >= COLS or r < 0 or r >= ROWS:
-		return true
-	return walls[r * COLS + c]
+func _people() -> void:
+	var total := 6 if level == 1 else 8
+	var order := [0, 1, 4, 2, 5, 4, 2, 1] if level == 1 else [0, 1, 4, 2, 5, 1, 5, 2]
+	for i in total:
+		var r: Rect2i = rooms[order[i]].r
+		for k in 60:
+			var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))
+			var p := center(c)
+			if at(c) != SOL or p.distance_to(pos) < 200.0 or sees(p, pos) or path(p, pos).is_empty() or foes.any(func(e): return e.p.distance_to(p) < 60.0):
+				continue
+			var heavy := level == 2 and i % 3 == 2
+			foes.append({"p": p, "a": rng.randf() * TAU, "hp": 3 if heavy else 1, "k": "soldier1_machine" if heavy else ("hitman1_gun" if i % 2 else "manBlue_machine"),
+				"room": order[i], "goal": p, "path": [], "wait": rng.randf_range(0.5, 2.0), "alert": 0.0, "see": 0.0, "cd": 0.0, "hit": 0.0, "patrol": rng.randf() < 0.85})
+			break
 
-func _process(delta: float) -> void:
+## Aucun mur entre a et b (les meubles sont bas : on voit et on tire par-dessus).
+func sees(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 8.0) + 1
+	for i in n + 1:
+		if at(cell(a.lerp(b, i / float(n)))) == MUR:
+			return false
+	return true
+
+func path(from: Vector2, to: Vector2) -> Array:
+	var a := cell(from)
+	var b := cell(to)
+	var prev := {b: b}
+	var todo := [b]
+	while not todo.is_empty() and not prev.has(a):
+		var c: Vector2i = todo.pop_front()
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+			if at(c + d) == SOL and not prev.has(c + d):
+				prev[c + d] = c
+				todo.append(c + d)
+	var way: Array = []
+	if prev.has(a):
+		while a != b:
+			a = prev[a]
+			way.append(center(a))
+	return way
+
+func _slide(p: Vector2, v: Vector2) -> Vector2:
+	for axis in 2:
+		var q := p
+		q[axis] += v[axis]
+		var ok := true
+		for k in [Vector2(-RAD, -RAD), Vector2(RAD, -RAD), Vector2(-RAD, RAD), Vector2(RAD, RAD)]:
+			if at(cell(q + k)) != SOL:
+				ok = false
+		if ok:
+			p = q
+	return p
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		aim = event.position
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pressing = event.pressed
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	fx.update(delta)
+	queue_redraw()
+	glow.queue_redraw()
+	over.queue_redraw()
 	if finished:
 		return
-	time_left -= delta
-	fire_cd = max(0.0, fire_cd - delta)
-	if time_left <= 0:
+	intro -= delta
+	invuln -= delta
+	fire_cd -= delta
+	shot_t -= delta
+	quiet += delta
+	var mv := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if mv != Vector2.ZERO:
+		pos = _slide(pos, mv * SPEED * delta)
+		step_t += delta * 9.0
+	var auto := Input.is_action_pressed("ui_accept")
+	if pressing:
+		ang = (aim - pos).angle()
+	elif auto:
+		# Vise l'ennemi visible le plus proche, sinon tout droit.
+		var best := SEE + 60.0
+		for e in foes:
+			if e.p.distance_to(pos) < best and sees(pos, e.p):
+				best = e.p.distance_to(pos)
+				ang = (e.p - pos).angle()
+	elif mv != Vector2.ZERO and shot_t < 0.0:
+		ang = lerp_angle(ang, mv.angle(), minf(1.0, delta * 14.0))
+	if (pressing or auto) and fire_cd <= 0.0:
+		_shoot()
+	for e in foes:
+		_think(e, delta)
+	_bullets(delta)
+	if finished:
+		return
+	# Trop calme : une patrouille vient voir.
+	if quiet > 12.0 and not foes.is_empty():
+		quiet = 7.0
+		var e: Dictionary = foes[rng.randi_range(0, foes.size() - 1)]
+		e.path = path(e.p, pos)
+		e.wait = 0.0
+	if foes.is_empty() and pos.distance_to(exit) < 34.0:
+		if level == 1:
+			GameManager.add_score(40)
+			hp = mini(5, hp + 1)
+			_build()
+		else:
+			finished = true
+			GameManager.add_score(100 + hp * 20)
+			fx.ring(pos, Color("ff5ad0"), 120)
+			level_won.emit()
+
+func _muzzle(p: Vector2, a: float) -> Vector2:
+	return p + Vector2(26, 9).rotated(a)
+
+func _shoot() -> void:
+	fire_cd = 0.2
+	shot_t = 0.4
+	quiet = minf(quiet, 6.0)
+	bullets.append({"p": pos + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang + rng.randf_range(-0.02, 0.02)) * 760.0, "mine": true})
+	fx.shake(2.5)
+	for e in foes:
+		if e.alert <= 0.0 and e.p.distance_to(pos) < 240.0 and e.path.is_empty():
+			e.path = path(e.p, pos)  # a entendu le coup de feu
+			e.wait = 0.25
+
+func _think(e: Dictionary, delta: float) -> void:
+	e.hit -= delta
+	e.cd -= delta
+	var to := pos - Vector2(e.p)
+	var d := to.length()
+	var sharp := absf(angle_difference(e.a, to.angle()))
+	var visible = d < SEE and (sharp < 1.15 or d < 80.0 or e.alert > 0.0) and sees(e.p, pos) and intro < 0.6
+	if visible:
+		if e.alert <= 0.0:
+			fx.popup(e.p + Vector2(0, -22), "!", Color("ff4a5a"), 24)
+		e.alert = 2.5
+		e.see += delta
+		quiet = 0.0
+		e.path = []
+		e.a = rotate_toward(e.a, to.angle(), delta * 7.0)
+		if e.see > 0.55 and e.cd <= 0.0 and sharp < 0.3:
+			e.cd = 0.55 if e.k == "soldier1_machine" else 0.85
+			bullets.append({"p": e.p + Vector2.from_angle(e.a) * 12.0, "v": Vector2.from_angle(e.a + rng.randf_range(-0.1, 0.1)) * 370.0, "mine": false})
+			e.shot = t
+		return
+	if e.alert > 0.0:
+		e.alert -= delta
+		e.see = 0.2
+		if e.path.is_empty():
+			e.path = path(e.p, pos)
+	else:
+		e.see = 0.0
+	e.wait -= delta
+	if e.wait > 0.0:
+		e.a += sin(t * 1.5 + e.p.x) * delta * 0.8
+		return
+	if e.path.is_empty():
+		e.wait = rng.randf_range(1.0, 2.6)
+		if e.patrol or not rooms[e.room].r.has_point(cell(e.p)):
+			var r: Rect2i = rooms[e.room].r
+			e.path = path(e.p, center(Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))))
+		else:
+			e.a += rng.randf_range(-1.5, 1.5)
+		return
+	var next: Vector2 = e.path[0]
+	e.p = e.p.move_toward(next, (125.0 if e.alert > 0.0 else 75.0) * delta)
+	if e.p.distance_to(next) > 1.0:
+		e.a = rotate_toward(e.a, (next - e.p).angle(), delta * 6.0)
+	else:
+		e.path.pop_front()
+
+func _bullets(delta: float) -> void:
+	for b in bullets:
+		for k in 2:
+			b.p += b.v * delta * 0.5
+			if at(cell(b.p)) == MUR:
+				fx.burst(b.p, Color("ffe0a0"), 5, 140, 3, 0)
+				b.v = Vector2.ZERO
+				break
+			if b.mine:
+				for e in foes:
+					if e.hp > 0 and e.p.distance_to(b.p) < 18.0:
+						_strike(e, b)
+						break
+			elif pos.distance_to(b.p) < 14.0:
+				b.v = Vector2.ZERO
+				_hurt()
+			if b.v == Vector2.ZERO:
+				break
+	bullets = bullets.filter(func(b): return b.v != Vector2.ZERO)
+	foes = foes.filter(func(e): return e.hp > 0)
+
+func _strike(e: Dictionary, b: Dictionary) -> void:
+	e.hp -= 1
+	e.hit = 0.12
+	e.alert = 2.5
+	fx.burst(b.p, Color("e83a5a"), 9, 190, 4, 0)
+	if e.hp <= 0:
+		kills += 1
+		bodies.append({"p": e.p + b.v.normalized() * 10.0, "a": b.v.angle() + PI, "k": e.k, "s": rng.randf_range(0.8, 1.2)})
+		GameManager.add_score(15)
+		fx.popup(e.p, "+15", Color("ff8ae0"))
+		fx.shake(5.0)
+		if foes.size() == 1:
+			fx.popup(exit, "EXIT", Color("7affc8"), 18)
+	b.v = Vector2.ZERO
+
+func _hurt() -> void:
+	if invuln > 0.0:
+		return
+	hp -= 1
+	invuln = 0.9
+	fx.shake(8.0)
+	fx.burst(pos, Color("ff3a4a"), 12, 200, 4, 0)
+	if hp <= 0:
 		finished = true
 		level_lost.emit()
-		return
-	var mv := Vector2.ZERO
-	if Input.is_action_pressed("ui_left"):
-		mv.x -= 1
-	if Input.is_action_pressed("ui_right"):
-		mv.x += 1
-	if Input.is_action_pressed("ui_up"):
-		mv.y -= 1
-	if Input.is_action_pressed("ui_down"):
-		mv.y += 1
-	if mv != Vector2.ZERO:
-		mv = mv.normalized()
-		var np := man.pos + mv * 200 * delta
-		if not _w(int(np.x / TILE), int((np.y - 10) / TILE)) and not _w(int(np.x / TILE), int((np.y + 10) / TILE)):
-			man.pos = np
-	man.facing = 1 if mv.x >= 0 else -1
-	man.set_pose(StickMan.WALK_A if mv != Vector2.ZERO and int(Time.get_ticks_msec() / 140) % 2 == 0 else StickMan.IDLE)
-	man.update(delta)
-	var mpos := get_global_mouse_position()
-	var aim := (mpos - man.pos).normalized()
-	if Input.is_action_just_pressed("ui_accept") and fire_cd <= 0:
-		fire_cd = 0.18
-		bullets.append({"pos": man.pos + aim * 24, "vel": aim * 700})
-	for e in enemies:
-		var em: StickMan = e.man
-		e.t += delta
-		e.cd -= delta
-		var d := man.pos - em.pos
-		if d.length() < 420 and e.cd <= 0:
-			e.cd = 0.9
-			bullets.append({"pos": em.pos + d.normalized() * 20, "vel": d.normalized() * 420, "foe": true})
-		elif e.cd <= 0:
-			e.cd = 1.2
-			e.patrol = rng.randi_range(0, 3)
-		var pd = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][e.patrol]
-		var np = em.pos + pd * 60 * delta
-		if _w(int(np.x / TILE), int(np.y / TILE)):
-			e.patrol = rng.randi_range(0, 3)
-		else:
-			em.pos = np
-		em.facing = 1 if pd.x > 0 else (-1 if pd.x < 0 else em.facing)
-		em.set_pose(StickMan.WALK_A if int(Time.get_ticks_msec() / 200) % 2 == 0 else StickMan.IDLE)
-		em.update(delta)
-	var keep: Array = []
-	for b in bullets:
-		b.pos += b.vel * delta
-		var c := int(b.pos.x / TILE)
-		var r := int(b.pos.y / TILE)
-		var dead := _w(c, r)
-		if not dead and b.get("foe", false) and b.pos.distance_to(man.pos) < 18:
-			hp -= 1
-			dead = true
-			if hp <= 0:
-				finished = true
-				man.start_ragdoll(PH - 6, Vector2(0, -300))
-				man.update(0.5)
-				level_lost.emit()
-				return
-		if not dead and not b.get("foe", false):
-			for e in enemies:
-				if e.man.pos.distance_to(b.pos) < 18:
-					e.man.start_ragdoll(PH - 6, b.vel * 0.4)
-					e.man.update(0.5)
-					e.dead = true
-					GameManager.add_score(50)
-					dead = true
-					break
-		if not dead:
-			keep.append(b)
-	bullets = keep
-	enemies = enemies.filter(func(e): return not e.get("dead", false))
-	if enemies.is_empty():
-		finished = true
-		GameManager.add_score(200 + hp * 50)
-		level_won.emit()
-		return
-	queue_redraw()
+
+func _spr(name: String, p: Vector2, size: Vector2, rot := 0.0, col := Color.WHITE, on: CanvasItem = self) -> void:
+	on.draw_set_transform(p, rot)
+	on.draw_texture_rect(Sprites.tex(ART + name + ".png"), Rect2(-size / 2, size), false, col)
+	on.draw_set_transform(Vector2.ZERO)
+
+func _person(name: String, p: Vector2, a: float, col := Color.WHITE, on: CanvasItem = self) -> void:
+	# Le corps est au même endroit dans chaque image : à gauche, l'arme dépasse à droite.
+	var tex := Sprites.tex(ART + name + ".png")
+	var k := 0.88
+	on.draw_set_transform(p, a, Vector2(k, k))
+	on.draw_texture_rect(tex, Rect2(Vector2(-17, -tex.get_height() / 2.0), tex.get_size()), false, col)
+	on.draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "141428"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	for r in ROWS:
-		for c in COLS:
-			if walls[r * COLS + c]:
-				draw_rect(Rect2(c * TILE, r * TILE, TILE, TILE), Color("3a2a4a"))
-	for e in enemies:
-		e.man.draw_on(self, Color("ff5566"), 3.5)
+	# Dehors : la nuit et ses néons qui changent.
+	var c1 := Color.from_hsv(fposmod(0.83 + sin(t * 0.35) * 0.07, 1.0), 0.75, 0.42)
+	var c2 := Color.from_hsv(fposmod(0.55 + sin(t * 0.27) * 0.08, 1.0), 0.8, 0.36)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(PW, 0), Vector2(PW, PH), Vector2(0, PH)]), PackedColorArray([c1, c2, c1, c2]))
+	for i in 26:
+		var x := fposmod(i * 44.0 + t * 16.0, PW + 200) - 100
+		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 14, 0), Vector2(x - 60, PH), Vector2(x - 74, PH)]), Color(1, 1, 1, 0.035))
+	var o := O + fx.offset
+	draw_rect(Rect2(o + Vector2(8, 12), Vector2(W, H) * T), Color(0, 0, 0, 0.45))
+	draw_rect(Rect2(o, Vector2(W, H) * T), Color("4a4454"))
+	for r in rooms:
+		var q: Rect2i = r.r
+		for y in range(q.position.y - 1, q.end.y + 1):
+			for x in range(q.position.x - 1, q.end.x + 1):
+				if at(Vector2i(x, y)) != MUR:
+					draw_texture_rect(Sprites.tex(ART + r.f + ".png"), Rect2(o + Vector2(x, y) * T, Vector2(T, T)), false, Color(0.82, 0.8, 0.88))
+	for r in rugs:
+		for y in r[2]:
+			for x in 3:
+				var row := 2 if y == r[2] - 1 else mini(y, 1)
+				var c: Vector2i = r[0] + Vector2i(x, y)
+				if at(c) != MUR:
+					draw_texture_rect(Sprites.tex(ART + "%s%d.png" % [r[1], row * 3 + x + 1]), Rect2(o + Vector2(c) * T, Vector2(T, T)), false, Color(0.88, 0.85, 0.92))
+	var e := exit + fx.offset
+	draw_rect(Rect2(e - Vector2(17, 17), Vector2(34, 34)), Color("2a2436"))
+	for i in 4:
+		draw_rect(Rect2(e + Vector2(-15 + i * 2, -14 + i * 7), Vector2(30 - i * 4, 5)), Color("5affb0") if foes.is_empty() else Color("6a6478"))
+	for b in bodies:
+		for i in 5:
+			var a: float = b.a + i * 1.3
+			draw_circle(b.p + Vector2.from_angle(a) * 9.0 * b.s + fx.offset, (13.0 - i * 1.6) * b.s, Color(0.62, 0.06, 0.16, 0.85))
+		_person(b.k, b.p + fx.offset, b.a, Color(0.62, 0.55, 0.62))
+	_walls(o)
+	for q in things:
+		var p := center(q.c) + fx.offset
+		draw_circle(p + Vector2(3, 5), 17, Color(0, 0, 0, 0.18))
+		_spr(q.n, p, Vector2(T, T), q.rot)
+	for f in foes:
+		draw_circle(f.p + Vector2(3, 5) + fx.offset, 15, Color(0, 0, 0, 0.3))
+		if f.alert <= 0.0:
+			# Cône de vue.
+			var fan := PackedVector2Array([f.p + fx.offset])
+			for i in 9:
+				var a: float = f.a - 0.9 + i * 0.225
+				var far := 20.0
+				while far < 130.0 and at(cell(f.p + Vector2.from_angle(a) * far)) != MUR:
+					far += 10.0
+				fan.append(f.p + Vector2.from_angle(a) * far + fx.offset)
+			draw_colored_polygon(fan, Color(1.0, 0.9, 0.4, 0.13))
+		_person(f.k, f.p + fx.offset, f.a, Color(4, 4, 4) if f.hit > 0.0 else Color.WHITE)
+	if invuln <= 0.0 or fmod(t, 0.14) < 0.08 or finished:
+		draw_circle(pos + Vector2(3, 5) + fx.offset, 15, Color(0, 0, 0, 0.3))
+		draw_arc(pos + fx.offset, 20.0, 0, TAU, 28, Color(0.4, 1.0, 0.9, 0.55), 2.0, true)
+		_person("manBrown_machine" if hp > 0 else "manBrown_gun", pos + Vector2(0, sin(step_t * 2.0) * 1.0) + fx.offset, ang, Color.WHITE if hp > 0 else Color(0.5, 0.4, 0.45))
+
+func _walls(o: Vector2) -> void:
+	var edge := Color("ff6ad5") if level == 1 else Color("5ae0ff")
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			if at(c) != MUR:
+				continue
+			if y + 1 < H and at(c + Vector2i.DOWN) != MUR:
+				draw_rect(Rect2(o + Vector2(x, y + 1) * T, Vector2(T, 10)), Color(0, 0, 0, 0.25))
+			if x + 1 < W and at(c + Vector2i.RIGHT) != MUR:
+				draw_rect(Rect2(o + Vector2(x + 1, y) * T, Vector2(6, T)), Color(0, 0, 0, 0.18))
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			if at(c) != MUR:
+				continue
+			var p := o + Vector2(c) * T
+			draw_rect(Rect2(p, Vector2(T, T)), Color("2b2438"))
+			draw_rect(Rect2(p + Vector2(4, 4), Vector2(T - 8, T - 8)), Color(1, 1, 1, 0.025))
+			for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+				var n: Vector2i = c + d
+				if n.x < 0 or n.y < 0 or n.x >= W or n.y >= H or at(n) != MUR:
+					var m := p + Vector2(T, T) / 2 + Vector2(d) * (T / 2 - 2.5)
+					var s := Vector2(absf(d.y), absf(d.x)) * T / 2
+					draw_line(m - s, m + s, Color("e9dff2"), 5.0)
+					draw_line(m - s + Vector2(d) * 1.8, m + s + Vector2(d) * 1.8, edge, 1.6)
+
+func _draw_glow() -> void:
 	for b in bullets:
-		draw_circle(b.pos, 4, Color("ffaa33") if b.get("foe", false) else Color("ffee00"))
-	man.draw_on(self, Color(palette.get("player", "66ffcc")), 3.5)
-	var font := UiTheme.font()
-	draw_string(font, Vector2(16, 28), "PV / HP: %d   Ennemis: %d   Temps: %d   Souris=viser Entree=tir" % [hp, enemies.size(), int(ceil(max(0.0, time_left)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffffff"))
+		var tail: Vector2 = b.p - b.v.normalized() * (34.0 if b.mine else 16.0)
+		var c := Color("ffd070") if b.mine else Color("ff5a4a")
+		glow.draw_line(tail + fx.offset, b.p + fx.offset, c, 4.0, true)
+		_spr("glow", b.p + fx.offset, Vector2(44, 44), 0, c, glow)
+	if fire_cd > 0.13:
+		var m := _muzzle(pos, ang) + fx.offset
+		_spr("flash", m + Vector2.from_angle(ang) * 14.0, Vector2(54, 54), ang + PI / 2, Color("ffd890"), glow)
+		_spr("glow", m, Vector2(230, 230), 0, Color(1.0, 0.7, 0.3, 0.35), glow)
+	for e in foes:
+		if e.has("shot") and t - e.shot < 0.07:
+			_spr("flash", _muzzle(e.p, e.a) + Vector2.from_angle(e.a) * 12.0, Vector2(46, 46), e.a + PI / 2, Color("ff9a70"), glow)
+	if foes.is_empty() and not finished:
+		_spr("glow", exit, Vector2(150, 150) * (1.0 + 0.15 * sin(t * 6.0)), 0, Color(0.2, 1.0, 0.6, 0.8), glow)
+
+func _draw_over() -> void:
+	fx.draw(over)
+	var fr := SaveSystem.lang == "fr"
+	for i in 5:
+		UiTheme.text(over, Vector2(44 + i * 26, 28), "♥", 20, Color("ff4a7a") if i < hp else Color(1, 1, 1, 0.2))
+	UiTheme.text(over, Vector2(480, 28), ("ÉTAGE %d/2" if fr else "FLOOR %d/2") % level, 14, Color("ffd0f4"), 0)
+	var left := foes.size()
+	if left > 0:
+		UiTheme.text(over, Vector2(PW - 42, 28), ("CIBLES : %d" if fr else "TARGETS: %d") % left, 14, Color.WHITE, 1)
+	else:
+		UiTheme.text(over, Vector2(PW - 42, 28), "VERS LA SORTIE !" if fr else "GO TO THE EXIT!", 14, Color("7affc8"), 1)
+		if not finished:
+			var d := (exit - pos).normalized()
+			var p := pos + d * (38.0 + 4.0 * sin(t * 8.0))
+			var n := d.orthogonal() * 8.0
+			over.draw_colored_polygon(PackedVector2Array([p + d * 14.0, p + n, p - n]), Color("7affc8"))
+	if intro > 0.0:
+		UiTheme.text(over, Vector2(480, 250), ("ÉTAGE %d" if fr else "FLOOR %d") % level, 36, Color(1.0, 0.45, 0.85, minf(1.0, intro * 2.0)), 0)
+	if pressing:
+		over.draw_arc(aim, 14, 0, TAU, 28, Color("7dfcff"), 2.0, true)
+		over.draw_circle(aim, 2.5, Color("7dfcff"))
+	if invuln > 0.6:
+		over.draw_rect(Rect2(0, 0, PW, PH), Color(1, 0.1, 0.2, (invuln - 0.6) * 0.8))
