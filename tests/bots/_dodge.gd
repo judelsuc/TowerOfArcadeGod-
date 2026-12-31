@@ -3,6 +3,7 @@ extends BotBase
 ## Décide toutes les 6 images (0,1 s) pour rester proche d'un humain.
 
 var _dir := Vector2.ZERO
+var info := ""
 
 ## threats : [[position, vitesse, rayon de danger], ...] ; want : où le robot aimerait être.
 func best_dir(f: int, pos: Vector2, speed: float, want: Vector2, threats: Array, area: Rect2, horizon := 0.8) -> Vector2:
