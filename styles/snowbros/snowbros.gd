@@ -1,181 +1,213 @@
-extends StyleBase
+extends "res://styles/arena_base.gd"
+## Snow Bros : couvrir les monstres de neige, puis envoyer la boule rouler sur les autres.
 
-var rng := RandomNumberGenerator.new()
-var palette: Dictionary = {}
-var finished := false
+const INFO := {
+	"title": "Snow Bros",
+	"fr": "←→ : bouger, pousser   Haut ou X : sauter   Espace : neige, puis lancer la boule",
+	"en": "←→: move, push   Up or X: jump   Space: snow, then kick the ball",
+	"goal_fr": "Couvre un monstre de neige et lance-le : la boule écrase les autres.",
+	"goal_en": "Cover a monster in snow and kick it: the ball crushes the others.",
+}
 
-const PW := 960.0
-const PH := 540.0
-const FLOOR := 480.0
-const GRAV := 1100.0
+const RUN := 210.0
+const FULL := 4
+const ROLL := 430.0
+const TREATS := ["gem_blue", "gem_green", "gem_red", "gem_yellow", "coin_gold", "star"]
+const KINDS := ["slime_fire", "slime_block", "slime_spike"]
 
-var px := PW / 2.0
-var py := FLOOR - 20.0
-var pvx := 0.0
-var pvy := 0.0
-var on_ground := true
-var facing := 1
-var lives := 3
-var invuln := 0.0
-var push_cd := 0.0
-var killed := 0
-var target := 8
-var time_left := 150.0
-var balls: Array = []
-var enemies: Array = []
-var ragdolls: Array = []
-var player_stick := StickMan.new()
+var flakes: Array = []
+var balls: Array = []      # {pos, vel, roll, bounces, t, foe, chain}
+var cd := 0.0
 
 func setup(data: LevelData) -> void:
-	super.setup(data)
-	rng.seed = data.seed + 9898
-	palette = data.params.get("palette", {})
-	target = int(data.params.get("snb_target", 8))
-	time_left = data.params.get("snb_time", 150.0)
-	px = PW / 2.0
-	py = FLOOR - 20.0
-	pvx = 0.0
-	pvy = 0.0
-	on_ground = true
-	facing = 1
-	lives = 3
-	invuln = 0.0
-	push_cd = 0.0
-	killed = 0
-	balls.clear()
-	enemies.clear()
-	ragdolls.clear()
-	player_stick = StickMan.new()
-	finished = false
-	for i in target:
-		_spawn_enemy()
+	init_arena(data, 1990)
+	hp = 4
+	hp_max = 4
+	time_left = maxf(90.0, data.params.get("snb_time", 120.0) - 20.0)
+	var n := clampi(int(data.params.get("snb_target", 7)), 6, 9)
+	for i in n:
+		foes.append(new_foe(perch(i), KINDS[rng.randi() % KINDS.size()]))
+		foes[-1].snow = 0.0
+	pose_man()
 
-func _spawn_enemy() -> void:
-	var st := StickMan.new()
-	var x: float = 60.0 if rng.randf() < 0.5 else PW - 60.0
-	enemies.append({"pos": Vector2(x, FLOOR - 16), "vel": Vector2.ZERO, "jump": rng.randf_range(1.0, 3.0), "stick": st})
+func ball_box(b: Dictionary) -> Rect2:
+	return Rect2(b.pos + Vector2(-20, -40), Vector2(40, 40))
 
-func _process(delta: float) -> void:
+func near_ball():
+	for b in balls:
+		if not b.roll and absf(b.pos.x - feet.x) < 48 and absf(b.pos.y - feet.y) < 30 and signf(b.pos.x - feet.x) == face:
+			return b
+	return null
+
+func tick(delta: float) -> void:
+	cd = maxf(0.0, cd - delta)
+	run(RUN, delta)
+	jump("jump", JUMP, delta)
+	move(delta)
+	pose_man()
+	if Input.is_action_pressed("ui_accept") and cd <= 0.0:
+		var b = near_ball()
+		if b != null and Input.is_action_just_pressed("ui_accept"):
+			b.roll = true
+			b.t = 0.0
+			b.vel.x = face * ROLL
+			cd = 0.3
+			strike(man, "kick", 0.25)
+			fx.burst(b.pos + Vector2(0, -20), Color.WHITE, 14)
+			fx.shake(3.0)
+		elif b == null:
+			cd = 0.2
+			strike(man, "punch", 0.15)
+			flakes.append({"pos": feet + Vector2(face * 18, -34), "vel": Vector2(face * 330, -70), "t": 0.0, "dead": false})
+	for f in flakes:
+		f.t += delta
+		f.vel.y += 520 * delta
+		f.pos += f.vel * delta
+		if f.t > 0.5:
+			f.dead = true
+		for e in foes:
+			if not f.dead and body(e).grow(7).has_point(f.pos):
+				f.dead = true
+				e.snow += 1.0
+				fx.burst(f.pos, Color.WHITE, 6, 110.0, 3.0)
+				if e.snow >= FULL:
+					e.dead = true
+					balls.append({"pos": Vector2(clampf(e.pos.x, 90.0, PW - 90.0), e.pos.y), "vel": Vector2.ZERO, "roll": false, "bounces": 0, "t": 0.0, "foe": e, "chain": 0, "rot": 0.0, "dead": false})
+					fx.ring(e.pos + Vector2(0, -18), Color("bfe8ff"), 36.0)
+	flakes = flakes.filter(func(f): return not f.dead)
+	for e in foes:
+		if e.dead:
+			continue
+		if e.snow > 0.0:
+			# Englué : il se débat et fond peu à peu.
+			e.snow = maxf(0.0, e.snow - 0.32 * delta)
+			e.t += delta
+			e.vel.y = minf(e.vel.y + gravity * delta, 420.0)
+			var r := slide(e.pos, Vector2(0, e.vel.y), 13, 30, delta)
+			e.pos = r.pos
+			e.vel.y = r.vel.y
+			continue
+		walk_foe(e, 82.0, delta)
+		if e.wait <= 0.0 and box().grow(-2).intersects(body(e)):
+			hurt(e.pos.x)
+	_update_balls(delta)
+	foes = foes.filter(func(e): return not e.dead)
+	update_fruits(delta, 15)
 	if finished:
 		return
-	time_left -= delta
-	if time_left <= 0.0:
-		finished = true
-		level_lost.emit()
-		return
-	invuln = maxf(0.0, invuln - delta)
-	push_cd = maxf(0.0, push_cd - delta)
-	pvx = 0.0
-	if Input.is_action_pressed("ui_left"):
-		pvx = -200.0
-		facing = -1
-	if Input.is_action_pressed("ui_right"):
-		pvx = 200.0
-		facing = 1
-	if Input.is_action_just_pressed("jump") and on_ground:
-		pvy = -430.0
-		on_ground = false
-	if Input.is_action_just_pressed("ui_accept") and push_cd <= 0.0 and on_ground:
-		push_cd = 0.35
-		_push()
-	pvy += GRAV * delta
-	px += pvx * delta
-	py += pvy * delta
-	if py >= FLOOR - 20.0:
-		py = FLOOR - 20.0
-		pvy = 0.0
-		on_ground = true
-	px = clampf(px, 20.0, PW - 20.0)
-	for b in balls.duplicate():
-		var bp: Vector2 = b["pos"]
-		b["age"] += delta
-		if b["trapped"] < 3 and b["age"] < 6.0:
-			b["vel"].x *= 0.985
-			bp += b["vel"] * delta
-			if bp.x < b["r"] or bp.x > PW - b["r"]:
-				bp.x = clampf(bp.x, b["r"], PW - b["r"])
-				b["vel"].x *= -1.0
-			if bp.y + b["r"] > FLOOR:
-				bp.y = FLOOR - b["r"]
-				b["vel"].y = 0.0
-		b["pos"] = bp
-		for e in enemies.duplicate():
-			if bp.distance_to(e["pos"]) < b["r"] + 10.0:
-				b["trapped"] += 1
-				b["r"] = minf(46.0, b["r"] + 9.0)
-				b["vel"].x *= 0.55
-				e["stick"].start_ragdoll(FLOOR, Vector2(rng.randf_range(-80, 80), -160))
-				ragdolls.append({"stick": e["stick"], "ttl": 0.6})
-				enemies.erase(e)
-				killed += 1
-				GameManager.add_score(100)
-				if killed >= target and not finished:
-					finished = true
-					GameManager.add_score(400)
-					level_won.emit()
-	for e in enemies.duplicate():
-		var ep: Vector2 = e["pos"]
-		var dir := signf(px - ep.x)
-		e["vel"].x = dir * 70.0
-		e["jump"] -= delta
-		if e["jump"] <= 0.0 and ep.y >= FLOOR - 16.0:
-			e["vel"].y = -380.0
-			e["jump"] = rng.randf_range(1.5, 3.5)
-		e["vel"].y += GRAV * delta
-		ep += e["vel"] * delta
-		if ep.y > FLOOR - 16.0:
-			ep.y = FLOOR - 16.0
-			e["vel"].y = 0.0
-		ep.x = clampf(ep.x, 16.0, PW - 16.0)
-		e["pos"] = ep
-		e["stick"].pos = ep + Vector2(0, -18)
-		e["stick"].facing = 1 if e["vel"].x >= 0 else -1
-		e["stick"].update(delta)
-		if invuln <= 0.0 and ep.distance_to(Vector2(px, py)) < 24.0:
-			lives -= 1
-			invuln = 2.0
-			player_stick.start_ragdoll(FLOOR, Vector2(dir * -260, -260))
-			ragdolls.append({"stick": player_stick, "ttl": 1.2})
-			player_stick = StickMan.new()
-			if lives <= 0:
-				finished = true
-				level_lost.emit()
-				return
-	for r in ragdolls.duplicate():
-		r["ttl"] -= delta
-		r["stick"].update(delta)
-		if r["ttl"] <= 0.0:
-			ragdolls.erase(r)
-	player_stick.pos = Vector2(px, py - 18)
-	player_stick.facing = facing
-	player_stick.update(delta)
-	queue_redraw()
+	if foes.is_empty() and balls.is_empty():
+		end_t = 2.0 if end_t < 0.0 else end_t - delta
+		if end_t <= 0.0 or fruits.is_empty():
+			end(true, 250 + int(time_left))
 
-func _push() -> void:
+func _update_balls(delta: float) -> void:
 	for b in balls:
-		if absf(b["pos"].x - (px + facing * 30.0)) < b["r"] + 24.0 and absf(b["pos"].y - py) < b["r"] + 20.0:
-			b["vel"].x = facing * 260.0
-			return
-	balls.append({"pos": Vector2(px + facing * 26.0, FLOOR - 10.0), "vel": Vector2(facing * 260.0, 0), "r": 10.0, "trapped": 0, "age": 0.0})
+		b.t += delta
+		if not b.roll:
+			b.vel.x = 0.0
+			# On la pousse en marchant contre elle.
+			if on_ground and absf(b.pos.y - feet.y) < 6 and absf(b.pos.x - feet.x) < 32 and absf(vel.x) > 20 and signf(vel.x) == signf(b.pos.x - feet.x):
+				b.vel.x = signf(vel.x) * 95.0
+				feet.x = b.pos.x - signf(vel.x) * 32.0
+			if b.t > 9.0:
+				b.dead = true
+				b.foe.dead = false
+				b.foe.snow = 0.0
+				b.foe.pos = b.pos
+				b.foe.wait = 0.4
+				foes.append(b.foe)
+				fx.burst(b.pos + Vector2(0, -18), Color("dff4ff"), 18)
+				continue
+		b.vel.y = minf(b.vel.y + gravity * delta, 700.0)
+		var r := slide(b.pos, b.vel, 19, 38, delta)
+		b.pos = r.pos
+		b.vel = r.vel
+		b.rot += b.vel.x / 19.0 * delta
+		if not b.roll:
+			continue
+		if r.wall != 0:
+			b.bounces += 1
+			b.vel.x = -r.wall * ROLL
+			fx.shake(3.0)
+			fx.burst(b.pos + Vector2(r.wall * 18, -18), Color.WHITE, 10)
+			if b.bounces >= 3 or b.t > 7.0 or (b.pos.y >= 498 and b.bounces >= 2):
+				_crush(b.pos, 0)
+				b.dead = true
+				continue
+		else:
+			b.vel.x = signf(b.vel.x) * ROLL if b.vel.x != 0.0 else ROLL
+		for e in foes:
+			if not e.dead and ball_box(b).intersects(body(e)):
+				e.dead = true
+				b.chain += 1
+				_crush(e.pos, b.chain)
+		for o in balls:
+			if o != b and not o.roll and ball_box(o).intersects(ball_box(b)):
+				o.roll = true
+				o.t = 0.0
+				o.vel.x = b.vel.x
+	balls = balls.filter(func(b): return not b.dead)
 
-func _draw() -> void:
-	var bg: Color = Color(palette.get("bg", "081020"))
-	draw_rect(Rect2(0, 0, PW, PH), bg)
-	draw_rect(Rect2(0, FLOOR, PW, PH - FLOOR), Color(palette.get("wall", "cfe8ff")))
-	draw_line(Vector2(0, FLOOR), Vector2(PW, FLOOR), Color("ffffff"), 2.0)
-	var font := UiTheme.font()
+func _crush(p: Vector2, chain: int) -> void:
+	var pts := 25 + 15 * chain
+	GameManager.add_score(pts)
+	fx.popup(p + Vector2(-14, -46), "+%d" % pts)
+	fx.burst(p + Vector2(0, -18), Color("e8f8ff"), 20, 260.0)
+	drop_fruit(p + Vector2(0, -8), TREATS)
+
+func paint() -> void:
+	sky(Color("4a7ec4"), Color("d8f0ff"))
+	for i in 3:
+		draw_polyline(_aurora(i), Color([Color("7fffd0"), Color("9fd0ff"), Color("d0a8ff")][i], 0.2), 46.0)
+	for i in 4:
+		spr("bg/mountain" + ["A", "B", "C", "A"][i], Vector2(120 + i * 250, 380), Vector2(420, 300), i % 2 == 1, Color("a9cdea"))
+	for i in 8:
+		stand("bg/" + ["treePineSnow", "treePineFrozen", "treeSnow"][i % 3], Vector2(110 + i * 108, 504), 120 + (i * 53) % 60, false, Color(0.82, 0.93, 1.0, 0.85))
+	ground(Rect2(-10, 500, PW + 20, 90), "snow")
+	for w in [Rect2(-10, -40, 80, 560), Rect2(890, -40, 80, 560)]:
+		ground(w, "snow")
+	for p: Rect2 in plats:
+		shelf(p, "snow")
+	draw_fruits("tiles/")
+	for e in foes:
+		var tint := Color(1, 1, 1, 0.55 if e.wait > 0.0 else 1.0)
+		var shake := Vector2(sin(e.t * 40) * 1.5, 0) if e.snow > 0 else Vector2.ZERO
+		var ab: String = "rest" if e.snow > 0 else "walk_" + ["a", "b"][frame(2, 6, e.t)]
+		stand("foes/%s_%s" % [e.kind, ab], e.pos + shake, 42, e.dir > 0, tint)
+		if e.snow > 0.0:
+			var c: Vector2 = e.pos + shake + Vector2(0, -6)
+			for k in int(ceilf(e.snow)) * 2 + 1:
+				var q := c + Vector2(sin(k * 2.4) * 15, -k * 3.0)
+				draw_circle(q, 9.0, Color("8fb8dc"))
+				draw_circle(q - Vector2(1, 1.5), 7.5, Color.WHITE)
 	for b in balls:
-		draw_circle(b["pos"], b["r"], Color("eaf6ff"))
-		draw_arc(b["pos"], b["r"], 0, TAU, 24, Color("9cc8ee"), 2.0)
-		if b["trapped"] >= 3 or b["age"] >= 6.0:
-			draw_arc(b["pos"], b["r"] - 4, 0, TAU, 20, Color("ff8888"), 2.0)
-	for e in enemies:
-		e["stick"].draw_on(self, Color("ff9999"), 2.5)
-	for r in ragdolls:
-		r["stick"].draw_on(self, Color("ffcc88"), 2.5)
-	if not finished:
-		player_stick.draw_on(self, Color("ffffff"), 3.0)
-	var txt: Color = Color(palette.get("pellet", "ffffff"))
-	draw_string(font, Vector2(16, 30), "Snow Bros  Vies %d  Ennemis %d/%d" % [lives, killed, target], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, txt)
-	draw_string(font, Vector2(16, 52), "Temps %.0f" % maxf(time_left, 0.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, txt)
-	draw_string(font, Vector2(PW - 360, PH - 12), "G/D bouger  Haut/X sauter  Entree pousser neige", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, txt)
+		_paint_ball(b)
+	for f in flakes:
+		orb(f.pos, 6, Color("f4fbff"))
+	draw_hero()
+	fx.draw(self)
+	for i in 36:
+		var x := fposmod(i * 137.0 + sin(clock_fx + i) * 22, PW)
+		draw_circle(Vector2(x, fposmod(i * 71.0 + clock_fx * (26 + i % 5 * 7), PH)), 1.6 + i % 3 * 0.7, Color(1, 1, 1, 0.75))
+	draw_hearts()
+	text(Vector2(480, 24), loc("Monstres : %d", "Monsters: %d") % (foes.size() + balls.size()), 14, Color.WHITE, 0)
+	draw_clock()
+
+func _aurora(i: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in 17:
+		pts.append(Vector2(k * 60, 60 + i * 34 + sin(k * 0.6 + clock_fx * 0.5 + i) * 22))
+	return pts
+
+func _paint_ball(b: Dictionary) -> void:
+	var c: Vector2 = b.pos + Vector2(0, -20)
+	if not b.roll and b.t > 6.5:
+		c.x += sin(b.t * 45) * 2.0
+	draw_circle(c, 22, Color("3b6ea5"))
+	draw_circle(c, 20, Color("cfe6f7"))
+	draw_circle(c + Vector2(-2, -3), 17, Color.WHITE)
+	for k in 3:
+		var u := Vector2.from_angle(b.rot + k * 2.1)
+		draw_arc(c + u * 9, 5, b.rot + k, b.rot + k + 2.4, 6, Color("a9cbe6"), 2.5)
+	if not b.roll:
+		spr("foes/%s_rest" % b.foe.kind, c + Vector2(0, 1), Vector2(24, 24), false, Color(1, 1, 1, 0.45))

@@ -30,6 +30,14 @@ func _link(a: Rect2, b: Rect2, x: float) -> Variant:
 				return [false, e]
 	return null
 
+## Personne juste au-dessus ? Sinon on attend avant de sauter.
+func clear_up() -> bool:
+	for e in g.foes:
+		var d: Vector2 = e.pos + e.vel * 0.4 - g.feet
+		if e.get("snow", 0.0) <= 0.0 and d.y < -20 and d.y > -150 and absf(d.x) < 62:
+			return false
+	return true
+
 ## Avance d'un pas vers goal (un point au-dessus d'une plateforme). Renvoie vrai une fois au même étage.
 func go_to(goal: Vector2) -> bool:
 	var fl := _floors()
@@ -62,7 +70,11 @@ func go_to(goal: Vector2) -> bool:
 		axis_x(signf(l[1] - g.feet.x))
 	else:
 		axis_x(0)
-		if l[0] and absf(g.vel.x) < 60:
+		if l[0] and absf(g.vel.x) < 60 and clear_up():
 			tap(jump_key, 24)
 			_busy = 60
 	return false
+
+## Pour les traces : ce qui se trouve près du joueur.
+func near(list: Array, d := 170.0) -> Array:
+	return list.filter(func(e): return e.pos.distance_to(g.feet) < d).map(func(e): return [(e.pos - g.feet).round(), e.get("snow", 0), e.get("vel")])
