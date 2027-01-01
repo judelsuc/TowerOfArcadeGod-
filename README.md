@@ -13,6 +13,7 @@
 - Un **stick man à squelette** (`Skeleton2D` + `AnimationTree`) est le personnage jouable de tous les styles "humanoïdes".
 - **Chaque style de jeu a son propre style graphique** : thème par famille (espace, néon, bois/briques…) + variation de palette par niveau via le seed.
 - Chaque niveau affiche une **petite anecdote historique** sur son style (lore FR/EN, généré par templates).
+- Chaque partie a sa **quête** (16 histoires tirées au sort : introduction, rappels aux étages 10, 30 et 60, défaite, fin) et chaque niveau vaincu son **épilogue** dans l'escalier (`lore/story.json`).
 
 ## 🛠️ Stack
 

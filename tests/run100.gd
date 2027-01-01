@@ -40,6 +40,10 @@ func _physics_process(delta: float) -> void:
 		_finish(played.size() == 100, "fin atteinte")
 		set_physics_process(false)
 		return
+	if sc.scene_file_path in [LevelLoader.STAIRS, LevelLoader.INTRO]:
+		if sc.t > 0.4 and Engine.get_physics_frames() % 10 == 0:
+			_enter()
+		return
 	if sc.scene_file_path == LevelLoader.INTERLUDE:
 		if sc.t > 0.4 and not sc.done:
 			_enter()
