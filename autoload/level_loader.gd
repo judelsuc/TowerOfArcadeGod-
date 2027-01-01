@@ -6,6 +6,7 @@ const MAIN := "res://ui/main.tscn"
 const CREDITS := "res://ui/credits.tscn"
 const OPTIONS := "res://ui/options.tscn"
 const STAIRS := "res://ui/stairs.tscn"
+const INTRO := "res://ui/intro.tscn"
 const INTERLUDE := "res://ui/interlude.tscn"
 const ENDING := "res://ui/ending.tscn"
 const SELECT := "res://ui/select.tscn"
@@ -36,7 +37,8 @@ func start_run(seed_value: int) -> void:
 	practice = -1
 	TowerManager.new_run(seed_value)
 	GameManager.reset()
-	show_interlude()
+	Story.new_quest()
+	_switch(INTRO)
 
 func start_random() -> void:
 	start_practice(_draw())

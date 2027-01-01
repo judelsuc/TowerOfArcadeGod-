@@ -1,0 +1,410 @@
+{
+	"epilogues": {
+		"0": "Le vaisseau-mère brûlait encore dans le ciel. On lui proposa une médaille et le commandement de la flotte. Il demanda juste où étaient les escaliers. / The mothership was still burning in the sky. They offered him a medal and command of the fleet. He only asked where the stairs were.",
+		"1": "Il avait mangé deux cents pastilles et quatre fantômes. Il monta lentement, une main sur le ventre, en promettant aux murs de commencer un régime demain. / He had eaten two hundred pellets and four ghosts. He climbed slowly, one hand on his belly, promising the walls he would start a diet tomorrow.",
+		"2": "L'entrepôt était enfin rangé. Le chef lui offrit un contrat, des chaussures de sécurité et un casier à son nom. Il regarda le casier longtemps. Puis il partit. / The warehouse was tidy at last. The boss offered him a contract, safety boots and a locker with his name on it. He stared at the locker for a while. Then he left.",
+		"3": "Son adversaire se releva et le salua. « Reste. Dans dix ans, tu seras maître. » Il salua à son tour. Dans dix ans, il espérait être plus haut. / His opponent stood up and bowed. \"Stay. In ten years you will be a master.\" He bowed back. In ten years, he hoped to be higher up.",
+		"4": "Le drapeau flottait derrière lui. Il avait de la brique dans les cheveux et une pièce dans chaque poche. Il sauta la première marche, par habitude. / The flag waved behind him. He had brick dust in his hair and a coin in every pocket. He jumped over the first step, out of habit.",
+		"5": "Le fort était tombé. Ses hommes l'auraient suivi n'importe où. Il se retourna pour leur parler, et se rappela qu'il était venu tout seul. / The fort had fallen. His men would have followed him anywhere. He turned to address them, and remembered he had come alone.",
+		"6": "Du grand mur, il ne restait que de la poussière. Il pensa à celui qui l'avait bâti, brique par brique. Il monta un peu plus vite. / Nothing was left of the great wall but dust. He thought of whoever had built it, brick by brick. He climbed a little faster.",
+		"7": "Ses oreilles tintaient encore. Il avait été un grand joueur de flipper, pendant trois billes. Il donna un petit coup de hanche à la rampe. Par amour. / His ears were still ringing. He had been a pinball wizard, for three whole balls. He gave the handrail a little nudge with his hip. Out of love.",
+		"8": "La piste scandait son nom. Un producteur lui tendit sa carte. Il aurait pu faire danser le monde entier. Mais ses genoux avaient déjà voté non. / The dance floor was chanting his name. A producer handed him a card. He could have made the whole world dance. But his knees had already voted no.",
+		"9": "Les trois rues étaient calmes. Une vieille dame traversa sans regarder, pour la première fois en vingt ans. Il finit son poulet et s'en alla. / The three streets were quiet. An old lady crossed without looking, for the first time in twenty years. He finished his chicken and walked away.",
+		"10": "Une marque de chaussures voulait mettre son visage sur une boîte. Il regarda la rampe de l'escalier. Elle était belle, cette rampe. Mais elle descendait. / A shoe company wanted his face on a box. He looked at the handrail. It was a beautiful handrail. But it only went down.",
+		"11": "Il laissait derrière lui une fortune en pierres précieuses, toutes éclatées par trois. Le bijoutier pleurait. Il fit semblant de ne pas entendre. / He left behind a fortune in precious stones, all smashed in threes. The jeweller was weeping. He pretended not to hear.",
+		"12": "Premier. Le champagne coulait sur la tôle froissée. Une écurie lui offrait un volant en or. Mais il n'existe pas de voiture qui monte les escaliers. / First place. Champagne was running down the crumpled metal. A racing team offered him a golden steering wheel. But no car can climb stairs.",
+		"13": "La porte du placard se referma. Il avait créé des murs, brisé des murs, et trouvé un balai. Certains mystères ne tiennent pas leurs promesses. / The closet door closed behind him. He had built walls, broken walls, and found a broom. Some mysteries do not keep their promises.",
+		"14": "Sous la terre, le silence. Il essuya sa pompe et soupira. Ils avaient de si grands yeux, avant d'éclater. / Under the ground, silence. He wiped his pump and sighed. They had such big eyes, before they popped.",
+		"15": "L'or était à lui, tout l'or. Il pesait lourd. À la dixième marche, il en laissa la moitié. À la vingtième, le reste. Jamais il ne s'était senti aussi léger. / The gold was his, all of it. It was heavy. On the tenth step he left half of it. On the twentieth, the rest. He had never felt so light.",
+		"16": "La foule hurlait, couverte de boue et de bonheur. On voulait le porter en triomphe, mais il glissait. Il monta seul, en laissant des traces brunes. / The crowd was roaring, covered in mud and joy. They tried to carry him in triumph, but he was too slippery. He climbed alone, leaving brown footprints.",
+		"17": "« Et voici notre champion ! » cria la télé. Il avait gagné un grille-pain, une croisière et un deuxième grille-pain. Il garda un grille-pain. / \"And here is our champion!\" yelled the TV. He had won a toaster, a cruise and a second toaster. He kept one toaster.",
+		"18": "Le labyrinthe fumait. Il avait failli se faire sauter six fois, et réussi une septième. Avec ce qui lui restait de sourcils, il regarda vers le haut. / The maze was smoking. He had nearly blown himself up six times, and once he had managed it. With what was left of his eyebrows, he looked up.",
+		"19": "L'océan était calme à nouveau. Il salua les avions tombés, puis ceux qui n'étaient pas revenus. Il y a des victoires qu'on monte en silence. / The ocean was calm again. He saluted the fallen planes, then the ones that had not come home. Some victories are best climbed in silence.",
+		"20": "Le Baron avait perdu, et il boudait. « Même heure demain ? » demanda-t-il. Il n'osa pas lui dire qu'il ne repasserait jamais par ici. / The Baron had lost, and he was sulking. \"Same time tomorrow?\" he asked. Our hero did not dare tell him he would never pass this way again.",
+		"21": "Plus un bourdonnement. L'univers pouvait dormir la fenêtre ouverte. Il se gratta le bras. Il en restait peut-être un. / Not a buzz. The universe could sleep with the window open. He scratched his arm. Maybe there was one left.",
+		"22": "Les cochons vaincus, les oiseaux le prirent pour leur père. Ils voulaient encore être lancés. Il dut partir sur la pointe des pieds. / With the pigs beaten, the birds took him for their father. They wanted to be thrown again. He had to tiptoe away.",
+		"23": "Il ne tournait plus, mais l'escalier, si. Il attendit que les trois escaliers n'en fassent qu'un, choisit celui du milieu, et monta. / He had stopped spinning, but the staircase had not. He waited for the three staircases to become one, picked the middle one, and climbed.",
+		"24": "La bille roula encore un peu, puis s'arrêta à ses pieds. Elle aurait aimé qu'il reste. Il la mit dans sa poche. Il ne fallait pas le dire à Calot. / The marble rolled on a little, then stopped at his feet. It would have liked him to stay. He put it in his pocket. Nobody needed to know.",
+		"25": "La ville était sauvée. On lui offrit l'étoile de shérif et une chaise à bascule. Il partit vers le soleil couchant, qui se trouvait au premier palier. / The town was saved. They offered him the sheriff's star and a rocking chair. He walked off into the sunset, which was on the first landing.",
+		"26": "Le palet fumait dans le but adverse. « Revanche ! » cria l'autre. Il connaissait ce piège. On peut y passer une vie entière, et il en avait peu. / The puck was smoking in the other goal. \"Rematch!\" cried his opponent. He knew that trap. You can lose a whole life to it, and he did not have many.",
+		"27": "La base était détruite. Le ministère nierait tout, même l'existence de l'escalier. Il rajusta sa moustache. Elle était à l'envers depuis le début. / The base was destroyed. The ministry would deny everything, even the staircase. He adjusted his moustache. It had been upside down all along.",
+		"28": "Le dragon s'éloignait en toussant. Il aurait pu devenir roi de ce pays étrange, où l'on vole sans avion. Mais il avait des moucherons entre les dents. / The dragon drifted off, coughing. He could have been king of this strange land, where people fly without planes. But he had flies in his teeth.",
+		"29": "Neuf, dix. L'arbitre leva son bras. La ceinture de champion lui allait bien, mais elle serrait un peu. Il la laissa au petit garçon du premier rang. / Nine, ten. The referee raised his arm. The champion's belt looked good on him, but it was a bit tight. He gave it to the small boy in the front row.",
+		"30": "Tout s'était emboîté. Pendant une seconde, sa vie avait eu un sens, sans aucun trou. Puis la ligne disparut, comme disparaissent les lignes. / Everything had fallen into place. For one second his life made sense, with no gaps at all. Then the line vanished, as lines do.",
+		"31": "Les rois étaient rangés, les reines aussi. Il avait gagné contre lui-même, et perdu en même temps. Personne n'applaudit. Il en avait l'habitude. / The kings were in order, and so were the queens. He had beaten himself, and lost as well. Nobody clapped. He was used to it.",
+		"32": "La dernière case était sûre. Il leva le pied, lentement, et le posa sur la première marche. Rien n'explosa. Il recommença avec la deuxième. / The last square was safe. He lifted his foot, slowly, and put it on the first step. Nothing exploded. He did the same with the second.",
+		"33": "L'aimant ronronnait, le butin était loin. Il aurait pu vivre riche et caché. Mais sa fermeture éclair était restée collée à l'hélico. / The magnet hummed, the loot was long gone. He could have lived rich and hidden. But his zip was still stuck to the helicopter.",
+		"34": "La base lunaire lui offrit de rester. La vue était belle, le loyer correct. Mais on ne vit pas dans un endroit où la soupe s'envole. / The moon base asked him to stay. The view was lovely, the rent was fair. But you cannot live in a place where the soup floats away.",
+		"35": "L'aube se levait sur les voitures qu'il avait doublées. Une à une, elles le rattrapèrent au feu rouge. Il prit l'escalier. / Dawn rose over all the cars he had overtaken. One by one, they caught up with him at the red light. He took the stairs.",
+		"36": "Le quartier avait ses nouvelles, et quelques vitres en moins. Demain, le journal parlerait de lui. Il aurait bien aimé le livrer. / The neighbourhood had its news, and a few windows less. Tomorrow the paper would be about him. He would have liked to deliver that one.",
+		"37": "Le vide était derrière lui. Son bras de fer grinçait encore de joie. Il aurait pu se balancer pour toujours. Mais il avait appris à lâcher prise. / The abyss was behind him. His iron arm still creaked with joy. He could have gone on swinging forever. But he had learned to let go.",
+		"38": "La ville dormait, sans savoir qu'il l'avait traversée. C'est le drame des ninjas : plus ils sont doués, moins on leur dit merci. / The city slept, never knowing he had crossed it. Such is the tragedy of ninjas: the better they are, the less anyone thanks them.",
+		"39": "La porte du palais se referma. Il avait du sable plein les babouches et une heure de retard. Le sultan pouvait garder sa fille, et surtout son décorateur. / The palace gate closed. He had sand in his slippers and was an hour late. The sultan could keep his daughter, and above all his decorator.",
+		"40": "Le trésor était vrai, les pièges aussi. Il avait appris une chose : quand un bouton dit « ne pas toucher », c'est souvent un conseil. / The treasure was real, and so were the traps. He had learned one thing: when a button says \"do not touch\", it is often good advice.",
+		"41": "Il planta son drapeau et contempla la vallée. Le plus haut sommet du monde, disait-on. Juste à côté, un escalier continuait à monter. / He planted his flag and looked over the valley. The highest peak in the world, they said. Right beside it, a staircase kept going up.",
+		"42": "Le moteur refroidissait face à la mer. Une passagère blonde l'attendait, lunettes sur le nez. Il lui rendit les clés. La voiture était à elle. / The engine was cooling by the sea. A blonde passenger was waiting, sunglasses on. He gave her the keys. It was her car.",
+		"43": "La forteresse n'avait plus de cœur. Lui, si, et il battait très fort. Il chercha un tee-shirt avec des manches. Il faisait froid, dans l'escalier. / The fortress no longer had a heart. He did, and it was pounding. He looked for a shirt with sleeves. It was cold on the stairs.",
+		"44": "Les otages étaient libres. Ils l'embrassèrent, puis demandèrent qui allait nettoyer. Il regarda le plafond qui gouttait. Il courut. / The hostages were free. They hugged him, then asked who was going to clean up. He looked at the dripping ceiling. He ran.",
+		"45": "Le vent s'était tu. Son genou se souviendrait de chaque virage. Il aurait pu avoir son poster dans toutes les chambres. Il prit l'escalier en se penchant. / The wind had died down. His knee would remember every bend. He could have been a poster on every bedroom wall. He took the stairs, leaning in.",
+		"46": "La dernière gelée éclata avec un petit bruit triste. Il se lécha les doigts. Fraise. C'était donc pour ça. / The last jelly popped with a sad little sound. He licked his fingers. Strawberry. So that was why.",
+		"47": "Vingt-quatre bombes, aucune explosion. Une ville entière lui devait la vie et n'en saurait rien. Il remit son slip sous son collant, et redevint personne. / Twenty-four bombs, not one explosion. A whole city owed him its life and would never know. He put his pants back under his tights, and was nobody again.",
+		"48": "La grille se referma sur les monstres. Derrière, une voix grave disait : « Le héros a faim. » Elle n'avait pas tort. / The gate closed on the monsters. Behind it a deep voice was saying: \"The hero needs food, badly.\" It was not wrong.",
+		"49": "Il repartait avec mille billes et nulle part où les ranger. Pendant vingt marches, on entendit cling, cling, cling. Puis plus rien. Il était libre. / He left with a thousand balls and nowhere to put them. For twenty steps you could hear clink, clink, clink. Then nothing. He was free.",
+		"50": "Là où il y avait une ville, il y avait maintenant une belle vue. Il se sentit un peu coupable, et un peu lourd. C'était sans doute le facteur. / Where there had been a city, there was now a lovely view. He felt a little guilty, and a little full. It was probably the postman.",
+		"51": "Il ne restait que la table. Chaque tuile avait retrouvé sa pareille. Il chercha la sienne des yeux. Elle était sûrement plus haut. / Only the table was left. Every tile had found its match. He looked around for his own. Surely it was higher up.",
+		"52": "Ils étaient sauvés, presque tous. Quand il se retourna, ils étaient deux cents à le suivre dans l'escalier. Il fit semblant d'aller aux toilettes. / They were saved, nearly all of them. When he looked back, two hundred were following him up the stairs. He pretended to go to the bathroom.",
+		"53": "Le plafond était propre, pour la première fois depuis toujours. Dessous, il découvrit une fresque magnifique. Dommage, il avait déjà un pied dans l'escalier. / The ceiling was clean for the first time ever. Under the bubbles was a magnificent fresco. A pity, he already had one foot on the stairs.",
+		"54": "Derrière lui, les murs étaient rouges de ses essais ratés. Un seul avait compté. Il colla un pansement sur le tout, et repartit. / Behind him, the walls were red with his failed tries. Only one had mattered. He stuck a plaster on the whole thing and moved on.",
+		"55": "« Oui, chef ! » disait la cuisine entière. Trois étoiles lui tendaient les bras. Mais le détecteur de fumée, lui, n'avait pas été dupe. / \"Yes, chef!\" said the whole kitchen. Three stars were within reach. But the smoke detector had not been fooled.",
+		"56": "La rue avait un nouveau roi. Ses poings étaient en feu et son pouce en miettes. Un roi doit rester avec son peuple. Il n'aimait pas les réunions. / The street had a new king. His fists were on fire and his thumb was in pieces. A king must stay with his people. He did not like meetings.",
+		"57": "La grille s'éteignit. Il avait laissé derrière lui une longue ligne de lumière, droite, avec trois virages idiots. Une vie, en somme. / The grid went dark. He had left behind a long line of light, straight, with three silly turns. A life, really.",
+		"58": "Le jardin était calme, et plein de champignons. Cent chaussettes dépareillées gisaient dans l'herbe. Il chercha sa taille. En vain. / The garden was quiet, and full of mushrooms. A hundred odd socks lay in the grass. He looked for his size. In vain.",
+		"59": "Le drapeau tenait encore debout. Le général parla de promotion. Lui pensait au char, garé en travers sur deux places. Il monta avant qu'on le remarque. / The flag was still standing. The general talked about a promotion. He was thinking of the tank, parked across two spaces. He left before anyone noticed.",
+		"60": "Il avait marché sur dix mondes, tous plus petits que son salon. Sur chacun, il avait revu ses propres traces. L'escalier, lui, allait quelque part. / He had walked on ten worlds, all smaller than his living room. On each one he met his own footprints. The staircase, at least, was going somewhere.",
+		"61": "Le vaisseau gardien n'était plus qu'un tas de boulons. Dans le tas, il en trouva un qui venait de son armure. Il préféra ne pas chercher d'où. / The guardian ship was just a heap of bolts. In the heap he found one from his own armour. He preferred not to know where it had gone.",
+		"62": "Elle le remercia et l'invita à dîner. Le gorille aussi. Il aurait pu être heureux, avec l'un des deux. Il choisit la fuite, et les marches. / She thanked him and asked him to dinner. So did the gorilla. He could have been happy, with one of them. He chose to flee, up the stairs.",
+		"63": "Les tuyaux étaient derrière lui. Il avait passé une minute dans la peau d'un oiseau. C'était surtout une minute de panique. Il monta à pied. / The pipes were behind him. He had spent one minute as a bird. Mostly it was one minute of panic. He went up on foot.",
+		"64": "Les pièces pleuvaient. « Encore une partie », chantait la machine. Il fit trois pas, revint, joua une dernière fois, perdit, et monta. / Coins were raining down. \"Just one more,\" sang the machine. He took three steps, came back, played one last time, lost, and climbed.",
+		"65": "Le téléphone sonnait encore dans l'appartement vide. Il ne répondit pas. Il referma doucement la porte. Elle tomba. / The phone was still ringing in the empty flat. He did not answer. He gently closed the door. It fell off.",
+		"66": "Cinq grenouilles étaient rentrées chez elles. Pas une n'avait dit merci. L'une d'elles le regardait, sans cligner. Princesse ou pas ? Il n'avait pas le temps. / Five frogs had made it home. Not one had said thank you. One of them was staring at him, unblinking. Princess or not? He had no time to check.",
+		"67": "Le chapiteau était debout. Le directeur l'imaginait déjà en lettres d'or. Il salua, et c'est là que tout lui tomba des mains. / The whole big top was on its feet. The ringmaster could already see his name in gold. He took a bow, and that was when he dropped everything.",
+		"68": "Il laissait derrière lui la clameur du public. Après ce but vainqueur, il aurait pu devenir le plus grand footballeur de tous les temps. Mais son destin l'appelait ailleurs. / He left the roar of the crowd behind him. After that winning goal, he could have become the greatest footballer of all time. But his destiny was calling elsewhere.",
+		"69": "Trois secteurs libérés, et une place de parking enfin libre. Toute la galaxie avait vu son créneau. On en ferait des chansons. / Three sectors freed, and a parking space at last. The whole galaxy had seen him reverse into it. There would be songs.",
+		"70": "Tout sentait le savon et la victoire. Les monstres étaient devenus des bananes. Il en mangea une, et préféra ne plus jamais y penser. / Everything smelled of soap and victory. The monsters had turned into bananas. He ate one, and chose never to think about it again.",
+		"71": "Il avait trouvé Marcel. Ils se regardèrent, gênés. Après tant d'années à le chercher, personne n'avait prévu quoi lui dire. / He had found Marcel. They looked at each other, embarrassed. After all those years of searching, nobody had planned what to say.",
+		"72": "Son sabre gouttait. Du jus de pastèque, surtout. Cent fruits étaient tombés pour qu'il apprenne une chose : il aurait pu faire une tarte. / His blade was dripping. Watermelon juice, mostly. A hundred fruits had fallen to teach him one thing: he could have made a pie.",
+		"73": "Il avait trouvé le mot juste. Cinq lettres, toutes vertes. Il y pensa tout l'étage. Il aurait tant aimé l'avoir, ce mot, le jour où elle était partie. / He had found the right word. Five letters, all green. He thought about it for the whole flight. If only he had found it the day she left.",
+		"74": "Le Seigneur des Ombres se dissipa dans un soupir. Il laissa tomber une épée, deux potions et un casque trop petit. Même le mal a du bazar chez lui. / The Lord of Shadows faded with a sigh. He dropped a sword, two potions and a helmet that was too small. Even evil has clutter at home.",
+		"75": "Les tours avaient tenu. Il en avait bâti douze, et il allait quand même devoir monter celle-ci à pied. / The towers had held. He had built twelve of them, and he still had to climb this one on foot.",
+		"76": "L'amulette brillait à son cou. Il fit un pas. Rien ne bougea. Il en fit un autre. L'escalier, poli, attendait son tour. / The amulet shone around his neck. He took one step. Nothing moved. He took another. The staircase politely waited its turn.",
+		"77": "Il redescendit une dernière fois, et la terre lui parut dure. Pendant une seconde, tout là-haut, il avait vu le sommet. Il rebondit sur la première marche. / He came down one last time, and the ground felt hard. For one second, way up there, he had seen the top. He bounced onto the first step.",
+		"78": "Il avait creusé si profond qu'il avait trouvé une étoile. Il lui faudrait maintenant remonter tout ça, et cent étages de plus. / He had dug so deep that he had found a star. Now he had to climb all the way back, and a hundred floors more.",
+		"79": "La balle tomba dans le trou avec un petit bruit parfait. Au loin, un club volait vers un étang. Ce n'était pas le sien. Pas cette fois. / The ball dropped into the hole with a perfect little sound. Far away, a golf club flew into a pond. It was not his. Not this time.",
+		"80": "Tic, tac. Les petits barbus battaient encore la mesure. Il monta une marche par temps. À la trente-deuxième, il rata le rythme, et un gnome toussa. / Tick, tock. The little bearded drummers were still keeping time. He climbed one step per beat. On the thirty-second he missed one, and a gnome coughed.",
+		"81": "Il avait éclaté le dernier ballon du monde. Quelque part, un enfant soufflait ses bougies en silence. Les héros ne pensent jamais à tout. / He had popped the last balloon in the world. Somewhere, a child was blowing out candles in silence. Heroes never think of everything.",
+		"82": "Il ne restait que du gravier d'étoiles. Il avait fait, d'un gros problème, mille petits. Puis il s'en était occupé aussi. Voilà toute la méthode. / Only star gravel was left. He had turned one big problem into a thousand small ones. Then he had dealt with those too. That is the whole method.",
+		"83": "Les gardes cherchaient encore. Il avait tout pris, même la lanterne. Il monta sans un bruit, jusqu'à la septième marche. Crac. / The guards were still looking. He had taken everything, even the lantern. He climbed without a sound, up to the seventh step. Creak.",
+		"84": "L'hélicoptère décolla sans lui. Il avait sauté de toit en toit, et voilà qu'on lui proposait de s'asseoir. Il préférait les escaliers. Pas trop. Un peu. / The helicopter took off without him. He had leapt from roof to roof, and now they wanted him to sit down. He preferred stairs. Not much. A bit.",
+		"85": "Le yéti s'arrêta au bord de la piste, et lui fit un signe de la main. Au fond, il voulait peut-être juste lui rendre son gant. / The yeti stopped at the edge of the slope and waved at him. Perhaps all along it had only wanted to give him back his glove.",
+		"86": "Les courgettes étaient rentrées. Il y avait là une vie douce, des saisons, un chien. Il regarda la maison longtemps. Puis il referma la barrière, sans bruit. / The courgettes were in. There was a gentle life here, seasons, a dog. He looked at the house for a long time. Then he closed the gate, quietly.",
+		"87": "La capsule était pleine, les nains chantaient. Ils l'avaient nommé nain d'honneur, barbe comprise. Il la garda trois marches. Elle grattait. / The pod was full, the dwarves were singing. They had made him an honorary dwarf, beard included. He kept it on for three steps. It itched.",
+		"88": "La boule contenait maintenant une ville, deux vaches et un agent de police. Il la regarda rouler au loin. Il manquait un de ses lacets. / The ball now held a town, two cows and a policeman. He watched it roll away. One of his shoelaces was missing.",
+		"89": "Il avait sauté au bon moment, cent fois de suite, en carré. En haut des marches, il remarqua qu'il montait encore en rythme. Et qu'il avait mal aux coins. / He had jumped at the right moment, a hundred times in a row, as a square. On the stairs he noticed he was still moving to the beat. And that his corners hurt.",
+		"90": "Le soir tombait sur le lac. Il rendit le plus gros poisson à l'eau. À la dixième marche, il mesurait déjà deux mètres. À la vingtième, c'était une baleine. / Evening fell over the lake. He let the biggest fish go. By the tenth step it was two metres long. By the twentieth, it was a whale.",
+		"91": "Il avait remonté des trésors que la mer gardait depuis mille ans. Elle ne dit rien. Mais pendant trois étages, ses chaussures firent flic, floc. / He had brought up treasures the sea had kept for a thousand years. She said nothing. But for three floors, his shoes went squish, squash.",
+		"92": "Il avait grandi, grandi, sans jamais se retourner. C'est ce qui arrive aux serpents trop gourmands : leur seul ennemi, c'est leur passé. / He had grown and grown, without ever looking back. That is how it goes for greedy snakes: their only enemy is their own past.",
+		"93": "Il avait avalé tous les petits et fui tous les gros. On lui proposa un poste de directeur. Il digéra l'idée, puis reprit l'escalier. / He had swallowed all the small ones and run from all the big ones. He was offered a job as a manager. He digested the idea, then took the stairs.",
+		"94": "Les dernières lettres tombaient encore. Il crut lire son nom. C'était « NOUILLE ». Il choisit de ne pas y voir un signe. / The last letters were still falling. He thought he could read his name. It said \"NOODLE\". He chose not to take it as a sign.",
+		"95": "L'autruche posa la tête sur son épaule. Ils avaient gagné ensemble, lance au poing, plumes au vent. Elle ne savait pas monter les marches. Il ne se retourna pas. / The ostrich laid its head on his shoulder. They had won together, lance in hand, feathers flying. It could not climb stairs. He did not look back.",
+		"96": "Les humains étaient saufs, les pieds sur terre. Il les avait rattrapés en plein ciel, un par un. Qui le rattraperait, lui ? Il tint mieux la rampe. / The humans were safe, feet on the ground. He had caught them in mid-air, one by one. And who would catch him? He held the handrail a little tighter.",
+		"97": "Il s'était posé avec une goutte d'essence. Une seule. Il aurait pu faire le plein. Il se dit qu'il le ferait plus tard, comme toujours. / He had landed with one drop of fuel. Just one. He could have filled up. He told himself he would do it later, as always.",
+		"98": "La neige retomba, et avec elle un grand silence d'enfance. Il aurait bien fait une dernière bataille. Il avait perdu un gant. / The snow settled, and with it a great childhood silence. He would have loved one last snowball fight. He had lost a glove.",
+		"99": "Le verger était vide, les monstres assommés par des gâteaux. Il en goûta un, pour comprendre. Il comprit, et se fit mal à une dent. / The orchard was empty, the monsters knocked out by cupcakes. He tasted one, to understand. He understood, and chipped a tooth."
+	},
+	"quests": [
+		{
+			"id": "brother",
+			"sky": "storm",
+			"intro": [
+				"Son frère s'était noyé à l'étage « {66} ». / His brother had drowned on the floor called \"{66}\".",
+				"On n'avait retrouvé que sa casquette, posée sur un nénuphar. / All they ever found was his cap, lying on a lily pad.",
+				"Il jura de venger son âme. Puis il apprit à nager. Un peu. / He swore to avenge his soul. Then he learned to swim. A little."
+			],
+			"steps": [
+				"« Tiens bon, petit frère. » Il parlait souvent tout seul, maintenant. / \"Hold on, little brother.\" He often talked to himself these days.",
+				"Sur une marche, une trace de pied mouillé. Il pensa à une fuite. / On one step, a wet footprint. A leak, he thought.",
+				"Encore des traces mouillées. Et une odeur de gel douche. / More wet footprints. And a smell of shower gel."
+			],
+			"special": {
+				"66": "Il avait traversé la rivière qui avait pris son frère. Sur le dernier nénuphar, il déposa une fleur. Une grenouille la mangea. C'était presque une cérémonie. / He had crossed the river that took his brother. On the last lily pad he laid a flower. A frog ate it. It was almost a ceremony."
+			},
+			"fail": "Deux frères, maintenant. Leur mère allait être furieuse. / Two brothers now. Their mother was going to be furious.",
+			"end": "Au sommet, un homme en peignoir se séchait les cheveux. « Tu en as mis du temps », dit son frère. Il ne s'était jamais noyé. Il avait pris l'ascenseur. / At the top, a man in a bathrobe was drying his hair. \"You took your time,\" said his brother. He had never drowned. He had taken the lift."
+		},
+		{
+			"id": "wishes",
+			"sky": "night",
+			"intro": [
+				"On racontait que celui qui atteignait le sommet voyait tous ses vœux exaucés. / They said whoever reached the top would see every wish come true.",
+				"Il en avait préparé trois. Le premier, c'était la paix dans le monde. / He had prepared three. The first was world peace.",
+				"Les deux autres concernaient le fromage. / The other two were about cheese."
+			],
+			"steps": [
+				"Il relut sa liste de vœux. Il barra « des muscles ». À ce rythme, ce serait inutile. / He went over his list of wishes. He crossed out \"muscles\". At this rate he would not need it.",
+				"Et si le génie demandait une pièce d'identité ? Il monta plus inquiet. / What if the genie asked for some ID? He climbed on, more worried.",
+				"Il rêva de raclette trois nuits de suite. C'était un signe. / He dreamed of melted cheese three nights in a row. It was a sign."
+			],
+			"special": {
+				"55": "Il avait cuisiné pour tout un étage. Personne n'avait voulu de fromage en plus. Cela le conforta dans ses vœux. / He had cooked for a whole floor. Nobody had wanted extra cheese. It only strengthened his resolve."
+			},
+			"fail": "Son dernier vœu fut entendu : il voulait s'asseoir. / His last wish was granted: he had wanted to sit down.",
+			"end": "Au sommet, un guichet. « Un seul vœu par personne », dit l'employée. Il hésita très longtemps. Le monde va comme il va. Mais la raclette, elle, est divine. / At the top, a counter. \"One wish per person,\" said the clerk. He hesitated for a very long time. The world is still the world. But the cheese is divine."
+		},
+		{
+			"id": "glory",
+			"sky": "dawn",
+			"intro": [
+				"Il rêvait de gloire éternelle. / He dreamed of eternal glory.",
+				"Il serait le tout premier à atteindre le sommet. On graverait son nom dans la pierre. / He would be the very first to reach the top. They would carve his name in stone.",
+				"Il vérifia trois fois l'orthographe. / He checked the spelling three times."
+			],
+			"steps": [
+				"Aucune trace de pas dans la poussière. Il serait bien le premier. / No footprints in the dust. He really would be the first.",
+				"Par terre, un ticket de caisse : poireaux, lessive, pâtée pour chat. Étrange. / On the floor, a receipt: leeks, washing powder, cat food. Strange.",
+				"Un poireau, sur une marche. Il refusa de le voir. / A leek, on one of the steps. He refused to see it."
+			],
+			"special": {
+				"41": "Le sommet était à lui. Sous la neige, il trouva un piton en tricot, violet, fait main. Le doute entra en lui, et n'en sortit plus. / The summit was his. Under the snow he found a knitted piton cosy, purple, handmade. Doubt came in, and never left."
+			},
+			"fail": "On grava bien son nom dans la pierre. Avec une faute. / They did carve his name in stone. With a typo.",
+			"end": "Au sommet, une plaque : « Ginette, 74 ans, est passée ici avec ses courses. » Il était deuxième. Il lui avait rapporté son poireau. / At the top, a plaque: \"Ginette, 74, came by with her shopping.\" He was second. He had brought back her leek."
+		},
+		{
+			"id": "view",
+			"sky": "dawn",
+			"intro": [
+				"On disait que du sommet de la tour, on voyait le monde entier. / They said that from the top of the tower you could see the whole world.",
+				"Il voulait voir la mer, les déserts, et les villes où il n'irait jamais. / He wanted to see the sea, the deserts, and the cities he would never visit.",
+				"Il prit des jumelles, un sandwich, et claqua la porte. / He took binoculars, a sandwich, and slammed the door behind him."
+			],
+			"steps": [
+				"Par la fenêtre, il vit son village. Il fit coucou. On ne sait jamais. / Through the window he saw his village. He waved. You never know.",
+				"Par la fenêtre, des nuages. Rien que des nuages, mais vus de dessus. / Through the window, clouds. Nothing but clouds, but seen from above.",
+				"Il crut apercevoir la mer. Il sentit qu'il avait oublié quelque chose. / He thought he could see the sea. He felt he had forgotten something."
+			],
+			"special": {
+				"84": "De toit en toit, il avait déjà vu la moitié du monde. Il gardait l'autre moitié, et la moitié du sandwich, pour plus tard. / From roof to roof, he had already seen half the world. He was saving the other half, and half the sandwich, for later."
+			},
+			"fail": "Il ne vit qu'un plafond. Un assez beau plafond. / All he saw was a ceiling. Quite a nice ceiling.",
+			"end": "Il vit les mers, les déserts et toutes les villes. Puis, tout en bas, minuscule, sa maison. Il avait laissé la lumière allumée. / He saw the seas, the deserts and all the cities. Then, far below, his own tiny house. He had left the light on."
+		},
+		{
+			"id": "princess",
+			"sky": "night",
+			"intro": [
+				"Une princesse était enfermée tout en haut de la tour. C'est ce que disait l'affiche. / A princess was locked at the top of the tower. So said the poster.",
+				"L'affiche était un peu jaune. La récompense était en anciens francs. / The poster was a bit yellow. The reward was in old money.",
+				"Il se peigna, et partit la délivrer. / He combed his hair, and set off to free her."
+			],
+			"steps": [
+				"Il répéta sa phrase : « Je suis venu vous sauver. » Trop direct ? / He rehearsed his line: \"I have come to save you.\" Too forward?",
+				"De là-haut descendait une musique. Du jazz. Pauvre enfant, pensa-t-il. / Music drifted down from above. Jazz. Poor child, he thought.",
+				"Il croisa un livreur qui descendait. « Elle laisse de bons pourboires. » / He passed a delivery man on his way down. \"She tips well.\""
+			],
+			"special": {
+				"62": "La prisonnière se retourna. Ce n'était pas la bonne. « Mauvais étage », dit-elle gentiment. Elle avait l'habitude. / The captive turned around. She was not the one. \"Wrong floor,\" she said kindly. She was used to it."
+			},
+			"fail": "La princesse attendrait. Elle avait un bon livre. / The princess would have to wait. She had a good book.",
+			"end": "La princesse ouvrit la porte. Elle avait 81 ans, deux doctorats, et toute la tour à elle. « Enfermée ? Mais j'ai la clé. Un thé, jeune homme ? » / The princess opened the door. She was 81, with two doctorates, and the whole tower to herself. \"Locked up? But I have the key. Tea, young man?\""
+		},
+		{
+			"id": "cat",
+			"sky": "snow",
+			"intro": [
+				"Son chat était monté dans la tour. / His cat had gone up the tower.",
+				"Il l'appela tout l'après-midi. Il secoua même la boîte de croquettes. / He called all afternoon. He even shook the box of biscuits.",
+				"Alors, comme tous les grands héros, il alla chercher son chat. / So, like all great heroes, he went to get his cat."
+			],
+			"steps": [
+				"Des poils roux sur la rampe. Il était sur la bonne piste. / Ginger hairs on the handrail. He was on the right track.",
+				"Une souris, posée au milieu d'une marche. Un cadeau. Il en fut très ému. / A mouse, left in the middle of a step. A present. He was deeply moved.",
+				"Il entendit miauler, juste au-dessus. Puis, dix étages plus haut. Le chat jouait. / He heard a miaow, just above him. Then, ten floors higher. The cat was playing."
+			],
+			"special": {
+				"22": "Parmi les ruines, il y avait beaucoup de plumes. Beaucoup trop. Un certain chat était passé par là. / Among the ruins there were a lot of feathers. Far too many. A certain cat had been through here."
+			},
+			"fail": "Le soir même, le chat rentra dîner. / That same evening, the cat came home for dinner.",
+			"end": "Au sommet, le chat dormait au soleil. Il ouvrit un œil, s'étira, et redescendit tout seul. En quatre minutes. / At the top, the cat was asleep in the sun. It opened one eye, stretched, and went back down by itself. In four minutes."
+		},
+		{
+			"id": "prophecy",
+			"sky": "storm",
+			"intro": [
+				"La prophétie annonçait un élu au bandeau rouge. / The prophecy spoke of a chosen one with a red headband.",
+				"Il n'était pas l'élu. Il avait juste froid au front. / He was not the chosen one. His forehead was just cold.",
+				"Mais le village avait déjà payé le banquet. Il n'osa rien dire. / But the village had already paid for the banquet. He did not dare speak up."
+			],
+			"steps": [
+				"« L'élu ! » criait-on d'en bas. Il fit un petit signe, mort de honte. / \"The chosen one!\" they shouted from below. He gave a small wave, dying of shame.",
+				"Il pensa à retirer le bandeau. Mais il allait bien avec ses chaussures. / He thought about taking the headband off. But it went well with his shoes.",
+				"Et si c'était vraiment lui ? Il ricana. Puis il arrêta de ricaner. / What if it really was him? He sniggered. Then he stopped sniggering."
+			],
+			"special": {
+				"74": "Le Seigneur des Ombres l'avait appelé « l'élu », lui aussi. Il corrigea : « Non, moi c'est juste pour les oreilles. » Trop tard. / The Lord of Shadows had called him \"the chosen one\" too. He corrected him: \"No, it's just to keep warm.\" Too late."
+			},
+			"fail": "La prophétie était formelle : ce n'était pas lui. / The prophecy was clear: it was not him.",
+			"end": "Au sommet, un sage lut la fin du parchemin : « Et si l'élu a piscine ce jour-là, n'importe qui d'assez têtu fera l'affaire. » / At the top, a sage read the end of the scroll: \"And should the chosen one be busy that day, anyone stubborn enough will do.\""
+		},
+		{
+			"id": "amnesia",
+			"sky": "snow",
+			"intro": [
+				"Il se réveilla au pied d'une tour, sans aucun souvenir. / He woke up at the foot of a tower, with no memory at all.",
+				"Dans sa poche, un mot, de sa propre écriture : « Monte. » / In his pocket, a note in his own handwriting: \"Climb.\"",
+				"Au dos : « Et prends du pain. » / On the back: \"And get some bread.\""
+			],
+			"steps": [
+				"Ses jambes connaissaient l'escalier. C'était troublant. / His legs knew these stairs. It was unsettling.",
+				"Gravé dans le mur : « Je suis passé ici. » Encore son écriture. / Carved into the wall: \"I was here.\" His handwriting again.",
+				"Gravé dans le mur : « Attention à la marche. » Il trébucha. / Carved into the wall: \"Mind the step.\" He tripped."
+			],
+			"special": {
+				"73": "Cinq lettres, et un souvenir revint. Le premier. Il s'arrêta, bouleversé. C'était le prix du pain. / Five letters, and a memory came back. The first one. He stopped, overwhelmed. It was the price of bread."
+			},
+			"fail": "Il ne se souvint jamais de ce qui l'avait tué. / He never did remember what killed him.",
+			"end": "Au sommet, un mot, de son écriture : « Bravo ! Tu fais ça tous les ans. Rendez-vous l'an prochain. PS : et le pain ? » / At the top, a note in his handwriting: \"Well done! You do this every year. See you next time. PS: what about the bread?\""
+		},
+		{
+			"id": "master",
+			"sky": "night",
+			"intro": [
+				"Son vieux maître se mourait. « Monte au sommet », souffla-t-il. / His old master was dying. \"Go to the top,\" he whispered.",
+				"« Là-haut se trouve… » Et il mourut. / \"Up there you will find...\" And he died.",
+				"Il aurait pu commencer par la fin. / He might have started with the end."
+			],
+			"steps": [
+				"Un trésor, peut-être ? La vérité ? Le maître adorait la vérité. / A treasure, perhaps? The truth? The master was fond of the truth.",
+				"Le maître disait : « Tout ce qui monte a mal aux genoux. » Il comprenait, à présent. / The master used to say: \"All that rises has sore knees.\" Now he understood.",
+				"Il pensa aux derniers mots du maître, et à sa façon de croiser les jambes. / He thought of the master's last words, and of how he had crossed his legs."
+			],
+			"special": {
+				"3": "Ce coup-là, c'est le maître qui le lui avait appris. Il leva les yeux. « Vous avez vu ? » Le silence fut assez fier. / The master had taught him that kick. He looked up. \"Did you see that?\" The silence was rather proud."
+			},
+			"fail": "Il revit son maître plus tôt que prévu. « Alors, c'était quoi ? » / He saw his master again sooner than planned. \"So, what was it?\"",
+			"end": "Au sommet, une petite porte, et une pancarte : « Toilettes ». Tout s'éclaira. Le maître avait tenu si longtemps. / At the top, a small door, and a sign: \"Toilets\". Everything became clear. The master had held on for so long."
+		},
+		{
+			"id": "sunday",
+			"sky": "dawn",
+			"intro": [
+				"Les cent dieux de l'arcade avaient volé le dimanche. / The hundred gods of the arcade had stolen Sunday.",
+				"Depuis, le lundi arrivait juste après le samedi. Les gens tenaient mal. / Since then, Monday came right after Saturday. People were not coping.",
+				"Quelqu'un devait aller le rechercher. Il avait un peu de temps. Le samedi. / Someone had to go and get it back. He had some free time. On Saturday."
+			],
+			"steps": [
+				"Il interrogea un dieu. « Le dimanche ? Jamais vu. » Il portait des pantoufles. / He questioned a god. \"Sunday? Never seen it.\" The god was wearing slippers.",
+				"Ça sentait le poulet rôti dans l'escalier. Il approchait. / The stairs smelled of roast chicken. He was getting close.",
+				"Il bâilla. Un vrai bâillement de dimanche. Il n'était plus très loin. / He yawned. A proper Sunday yawn. It could not be far."
+			],
+			"special": {
+				"67": "« Jongleur du dimanche », disait l'affiche. Il fouilla toutes les loges. Pas de dimanche. Juste un clown qui faisait la sieste. Un indice. / \"Sunday Juggler\", said the poster. He searched every dressing room. No Sunday. Just a clown having a nap. A clue."
+			},
+			"fail": "Le lendemain était un lundi. Évidemment. / The next day was a Monday. Of course.",
+			"end": "Il trouva le dimanche dans une boîte à chaussures. Il souleva le couvercle. Une odeur de poulet rôti se répandit sur le monde, et tout le monde fit la sieste. / He found Sunday in a shoebox. He lifted the lid. A smell of roast chicken spread over the world, and everybody took a nap."
+		},
+		{
+			"id": "bet",
+			"sky": "night",
+			"intro": [
+				"Tout commença un soir, entre amis, par trois mots. / It all began one evening, among friends, with three words.",
+				"« T'es pas cap. » / \"Bet you can't.\"",
+				"Des royaumes sont tombés pour moins que ça. / Kingdoms have fallen for less."
+			],
+			"steps": [
+				"En bas, ses amis l'encourageaient. Il entendit aussi un bouchon de bouteille. / Down below, his friends were cheering. He also heard a cork pop.",
+				"En bas, ses amis chantaient. Ce n'était plus vraiment pour lui. / Down below, his friends were singing. It was no longer really for him.",
+				"En bas, plus un bruit. Ils devaient être très concentrés. / Down below, not a sound. They must be very focused."
+			],
+			"special": {
+				"64": "Il avait misé, perdu, misé, gagné. Il reconnut ce petit frisson : c'est exactement comme ça qu'il s'était retrouvé dans cet escalier. / He had bet, lost, bet, won. He knew that little thrill: it was exactly how he had ended up on this staircase."
+			},
+			"fail": "Pas cap. / He couldn't.",
+			"end": "« Cap ! » cria-t-il du sommet. Personne. En bas, sur la table, ses amis avaient laissé un mot : « D'accord. Cap de redescendre ? » / \"I did it!\" he shouted from the top. Nobody. Down on the table, his friends had left a note: \"Fine. Bet you can't get back down.\""
+		},
+		{
+			"id": "pizza",
+			"sky": "storm",
+			"intro": [
+				"Étage 100, sans ascenseur. C'était écrit sur le bon de livraison. / Floor 100, no lift. It was written on the delivery slip.",
+				"Une quatre-fromages. Livrée en trente minutes, ou remboursée. / One four-cheese pizza. Delivered in thirty minutes, or your money back.",
+				"Il regarda sa montre. Puis la tour. Puis sa montre. / He looked at his watch. Then at the tower. Then at his watch."
+			],
+			"steps": [
+				"La pizza était encore tiède. L'espoir aussi. / The pizza was still warm. So was hope.",
+				"La pizza était froide. Il se dit que ça se mangeait aussi comme ça. / The pizza was cold. People do eat it that way, he told himself.",
+				"La pizza avait changé de couleur. Il referma la boîte, avec respect. / The pizza had changed colour. He closed the box, with respect."
+			],
+			"special": {
+				"36": "Le petit livreur de journaux le regarda passer avec sa pizza. Ils se saluèrent d'un signe de tête. Entre gens du métier. / The paper boy watched him go by with his pizza. They nodded to each other. One professional to another."
+			},
+			"fail": "La maison rembourse. / Your money will be refunded.",
+			"end": "Il sonna. Des pas. La porte du sommet s'ouvrit enfin. L'homme souleva le couvercle et soupira : « J'avais dit sans olives. » / He rang the bell. Footsteps. The door at the top opened at last. The man lifted the lid and sighed: \"I said no olives.\""
+		},
+		{
+			"id": "tyrant",
+			"sky": "storm",
+			"intro": [
+				"Un tyran régnait au sommet de la tour. Nul n'avait jamais vu son visage. / A tyrant ruled from the top of the tower. No one had ever seen his face.",
+				"Tous les héros partis le vaincre avaient disparu. / Every hero who had gone to defeat him had vanished.",
+				"Il noua son bandeau rouge. Il serait le dernier. / He tied on his red headband. He would be the last."
+			],
+			"steps": [
+				"Sur les murs, des portraits de héros. Tous portaient un bandeau. / On the walls, portraits of heroes. They all wore a headband.",
+				"« Il vous attend », dit une voix. Elle ne semblait pas méchante. Plutôt fatiguée. / \"He is waiting for you,\" said a voice. It did not sound cruel. Just tired.",
+				"Le dernier cadre était vide. Il avait exactement sa taille. / The last frame was empty. It was exactly his size."
+			],
+			"special": {
+				"39": "Le garde vaincu murmura : « Vous aussi, vous allez le remplacer ? » Il crut avoir mal entendu. Il aurait dû redescendre. / The beaten guard whispered: \"Are you going to replace him too?\" He thought he had misheard. He should have gone back down."
+			},
+			"fail": "Le tyran soupira. Il avait vraiment cru que ce serait celui-là. / The tyrant sighed. He had really thought it would be this one.",
+			"end": "Le trône était vide. Sur l'accoudoir, un bandeau rouge, usé, comme le sien. Tout en bas, un nouveau héros levait les yeux vers la tour. Il s'assit. / The throne was empty. On its arm lay a red headband, worn out, just like his. Far below, a new hero was looking up at the tower. He sat down."
+		},
+		{
+			"id": "network",
+			"sky": "snow",
+			"intro": [
+				"Au village, on ne captait rien. / There was no signal in the village.",
+				"Au sommet de la tour, disait-on, il y avait du réseau. Deux barres. Peut-être trois. / At the top of the tower, they said, there was a signal. Two bars. Maybe three.",
+				"Il chargea son téléphone à cent pour cent, et se mit en route. / He charged his phone to one hundred percent, and set off."
+			],
+			"steps": [
+				"Aucune barre. Batterie : 81 %. / No bars. Battery: 81%.",
+				"Une barre ! Elle disparut. Il resta une heure le bras en l'air. / One bar! It vanished. He stood for an hour with his arm in the air.",
+				"Deux barres. Batterie : 9 %. Il éteignit l'écran et monta dans le noir. / Two bars. Battery: 9%. He turned off the screen and climbed in the dark."
+			],
+			"special": {
+				"34": "Même sur la lune, il avait cherché du réseau. Rien. Un petit pas pour l'homme, et zéro barre. / Even on the moon he had looked for a signal. Nothing. One small step for man, and zero bars."
+			},
+			"fail": "Batterie : 0 %. / Battery: 0%.",
+			"end": "Trois barres. Le téléphone vibra enfin. Un seul message, de sa mère, vieux de six mois : « Tu as mangé ? » / Three bars. The phone buzzed at last. A single message, from his mother, six months old: \"Have you eaten?\""
+		},
+		{
+			"id": "grandpa",
+			"sky": "night",
+			"intro": [
+				"Son grand-père avait atteint l'étage 99. Il n'en parlait jamais. / His grandfather had reached floor 99. He never talked about it.",
+				"Il disait seulement : « Je n'avais plus de pièces. » / He only ever said: \"I ran out of coins.\"",
+				"En héritage, il lui laissa une petite boîte. Dedans, une pièce. / He left him a small box. Inside was one coin."
+			],
+			"steps": [
+				"La pièce était chaude dans sa main. Il ne la dépenserait pas. Pas encore. / The coin was warm in his hand. He would not spend it. Not yet.",
+				"Sur un mur, gravées au canif, trois lettres : les initiales de grand-père. / On a wall, carved with a penknife, three letters: his grandfather's initials.",
+				"Encore les initiales. Plus hésitantes. Grand-père aussi avait mal aux jambes. / The initials again. Shakier. Grandpa's legs had hurt too."
+			],
+			"special": {
+				"7": "Un vieux monsieur regardait par-dessus son épaule. « Ton grand-père secouait mieux la machine. » Il sourit tout l'étage. / An old man was looking over his shoulder. \"Your grandfather shook the table better.\" He smiled for the whole flight."
+			},
+			"fail": "Il n'avait plus que la pièce de grand-père. Il la garda. / All he had left was Grandpa's coin. He kept it.",
+			"end": "Au sommet, une vieille borne clignotait : « CONTINUER ? » Elle attendait depuis quarante ans. Il glissa la pièce. Et signa le record des initiales de grand-père. / At the top, an old arcade machine was blinking: \"CONTINUE?\" It had waited forty years. He put in the coin. And signed the high score with Grandpa's initials."
+		},
+		{
+			"id": "elevator",
+			"sky": "dawn",
+			"intro": [
+				"Il était venu réparer l'ascenseur. / He had come to fix the lift.",
+				"La panne était au dernier étage. Il fallait donc monter à pied. / The fault was on the top floor. So he had to walk up.",
+				"Il posa sa caisse à outils, la reprit, et maudit son métier. / He put down his toolbox, picked it up again, and cursed his job."
+			],
+			"steps": [
+				"« Vous venez pour l'ascenseur ? » demanda un dieu. « Ah, enfin ! » / \"Are you here about the lift?\" asked a god. \"Ah, finally!\"",
+				"Il vit passer la cabine, vide, qui montait. Puis qui redescendait. Elle le narguait. / He saw the lift go by, empty, going up. Then going down. It was mocking him.",
+				"Il avait perdu son tournevis à l'étage 12. Il y pensa beaucoup. / He had lost his screwdriver on floor 12. He thought about it a lot."
+			],
+			"special": {
+				"80": "Ressorts, rouages, tic-tac : enfin un étage à son niveau. Il resserra même deux vis, gratuitement. Ne le répétez pas. / Springs, gears, tick-tock: at last a floor he understood. He even tightened two screws, free of charge. Do not tell anyone."
+			},
+			"fail": "L'ascenseur resterait en panne. Un mot fut collé sur la porte. / The lift would stay broken. A note was taped to the door.",
+			"end": "Au sommet, la machinerie était intacte. L'ascenseur n'était pas en panne. Quelqu'un, tout en bas, avait oublié de le brancher. / At the top, the machinery was in perfect order. The lift was not broken. Someone, down at the bottom, had forgotten to plug it in."
+		}
+	]
+}

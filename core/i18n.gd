@@ -34,6 +34,7 @@ const STRINGS := {
 		"select_help": "Flèches : choisir   Entrée : jouer",
 		"ending": "TU AS GRAVI LES 100 ÉTAGES !",
 		"begin": "Entrée : commencer l'étage",
+		"continue": "Entrée : continuer",
 	},
 	"en": {
 		"play": "Enter: climb the tower (100 floors)",
@@ -67,6 +68,7 @@ const STRINGS := {
 		"select_help": "Arrows: choose   Enter: play",
 		"ending": "YOU CLIMBED ALL 100 FLOORS!",
 		"begin": "Enter: start the floor",
+		"continue": "Enter: continue",
 	},
 }
 

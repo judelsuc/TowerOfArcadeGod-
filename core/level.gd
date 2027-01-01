@@ -75,6 +75,10 @@ func _leave() -> void:
 		t = 0.0
 		GameManager.end_run()
 		_show_center("%s\n\n%s" % [I18n.t("gameover") % GameManager.score, I18n.t("new_run")])
+		if LevelLoader.practice < 0:
+			center.size.y = 180.0
+			var l := Story.label(center, Rect2(100, 108, 760, 60), 14, Color("ffe14a"), Story.failure())
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _on_won() -> void:
 	if state != State.PLAY:

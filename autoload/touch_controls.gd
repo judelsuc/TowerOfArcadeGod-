@@ -162,6 +162,8 @@ func _menu_controls(n: String) -> void:
 		"over": [[_fr("REJOUER", "RETRY"), KEY_ENTER], ["MENU", KEY_ESCAPE]],
 		"credits": [["MENU", KEY_ESCAPE]],
 		"ending": [[_fr("SUITE", "NEXT"), KEY_ENTER]],
+		"intro": [[_fr("SUITE", "NEXT"), KEY_ENTER]],
+		"stairs": [[_fr("SUITE", "NEXT"), KEY_ENTER]],
 	}.get(n, [])
 	var size := Vector2(300, 110) if portrait else Vector2(250, 50)
 	size.x = minf(size.x, (GAME.x - 15.0 * row.size()) / maxf(1.0, row.size()))

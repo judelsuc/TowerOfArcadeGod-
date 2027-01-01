@@ -9,6 +9,7 @@ var lang: String = "fr"
 var music_on: bool = true
 var sound_on: bool = true
 var vibrate_on: bool = true
+var quests_seen: Array = []
 
 func _ready() -> void:
 	load_save()
@@ -29,6 +30,10 @@ func set_vibrate_on(value: bool) -> void:
 	vibrate_on = value
 	_write_save()
 
+func add_quest(id: String) -> void:
+	quests_seen.append(id)
+	_write_save()
+
 func save_best(score: int) -> void:
 	if score > best_score:
 		best_score = score
@@ -47,7 +52,7 @@ func add_ladder_entry(score: int, floors: int, seed_value: int) -> void:
 
 func _write_save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"best_score": best_score, "ladder": ladder, "lang": lang, "music_on": music_on, "sound_on": sound_on, "vibrate_on": vibrate_on}, "  "))
+	f.store_string(JSON.stringify({"best_score": best_score, "ladder": ladder, "lang": lang, "music_on": music_on, "sound_on": sound_on, "vibrate_on": vibrate_on, "quests_seen": quests_seen}, "  "))
 	f.close()
 
 func load_save() -> void:
@@ -62,3 +67,4 @@ func load_save() -> void:
 			music_on = data.get("music_on", true)
 			sound_on = data.get("sound_on", true)
 			vibrate_on = data.get("vibrate_on", true)
+			quests_seen = data.get("quests_seen", [])
