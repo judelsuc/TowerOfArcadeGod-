@@ -6,9 +6,18 @@ const INFO := {
 	"title_en": "Ball of Stuff",
 	"fr": "Flèches : pousser la boule   Espace : élan",
 	"en": "Arrows: push the ball   Space: dash",
-	"goal_fr": "Roule sur ce qui est plus petit que la boule pour atteindre la taille demandée.",
-	"goal_en": "Roll over anything smaller than the ball to reach the required size.",
+	"goal_fr": "Roule sur ce qui est plus petit que la boule pour tout coller et grossir.",
+	"goal_en": "Roll over anything smaller than the ball to pick it up and grow.",
 }
+const RULES := {
+	"goal": [["size", "", ""], ["hunt", "colle 6 passants ou animaux", "catch 6 people or animals"], ["crowns", "trouve les 6 couronnes", "find the 6 crowns"]],
+	"ball": [["normal", "", ""], ["slick", "boule savonneuse", "soapy ball"], ["magnet", "boule aimantée, moins de temps", "magnetic ball, less time"], ["fragile", "chaque choc te démonte", "every bump breaks you up"]],
+	"crowd": [["calm", "", ""], ["flee", "les vivants fuient", "living things flee"], ["rival", "une boule rivale rôde", "a rival ball is about"]],
+	"ground": [["plain", "", ""], ["holes", "gare aux trous", "mind the holes"], ["melt", "tu fonds sans cesse", "you keep melting"], ["wind", "rafales de vent", "gusts of wind"]],
+}
+const HUNT := 6
+const CROWNS := [5.0, 9.0, 15.0, 22.0, 31.0, 42.0]
+const GUST := 6.0
 
 const PW := 960.0
 const PH := 540.0
@@ -49,6 +58,12 @@ var stuck: Array = []
 var last_name := ""
 var got := 0
 var bump := 0.0
+var rules: Dictionary = {}
+var caught := 0
+var holes: Array = []         # {p, r}
+var rival := {}               # {p, v, r, goal, think, spin}
+var rival_cd := 0.0
+var wind := Vector2.ZERO
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -56,6 +71,27 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 1717
 	target = float(data.params.get("kt_target", 120.0)) * 0.7
 	time_left = float(data.params.get("kt_time", 110.0))
+	rules = data.params.rules
+	if rules.ball == "magnet":
+		time_left *= 0.8
+	# Un peu plus de temps pour chaque règle qui gêne.
+	for k in [rules.ball in ["slick", "fragile"], rules.ground != "plain", rules.crowd == "rival", rules.goal == "hunt" and rules.crowd == "flee"]:
+		time_left *= 1.14 if k else 1.0
+	if rules.ball == "slick":
+		time_left *= 1.12
+	if rules.goal == "crowns":
+		for s: float in CROWNS:
+			# Plus la couronne est grosse, plus elle est loin.
+			var at := Vector2.from_angle(rng.randf() * TAU) * (120.0 + s * 20.0) * Vector2(1.15, 0.9)
+			items.append({"p": at, "h": at, "s": s, "k": "crown.svg", "a": 0.0, "w": false, "f": 1.0, "wob": 0.0, "up": true})
+	if rules.ground == "holes":
+		for i in 26:
+			var s := 16.0 + 4.5 * i
+			var at := Vector2.from_angle(rng.randf() * TAU) * (110.0 + s * rng.randf_range(5.0, 12.0)) * Vector2(1.2, 0.95)
+			if absf(at.x) < WORLD.x - s and absf(at.y) < WORLD.y - s and not holes.any(func(h): return h.p.distance_to(at) < h.r + s + 60.0) and not items.any(func(o): return o.p.distance_to(at) < o.s + s + 20.0):
+				holes.append({"p": at, "r": s})
+	if rules.crowd == "rival":
+		rival = {"p": Vector2(330, 250) * Vector2(1 if rng.randf() < 0.5 else -1, 1 if rng.randf() < 0.5 else -1), "v": Vector2.ZERO, "r": 12.0, "goal": null, "think": 0.0, "spin": 0.0}
 	for t in range(TIERS.size() - 1, -1, -1):
 		var d: Array = TIERS[t]
 		for i in d[3]:
@@ -64,9 +100,11 @@ func setup(data: LevelData) -> void:
 				var at: Vector2 = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * d[4]
 				if at.length() < d[5] + s:
 					continue
-				var ok := true
+				var ok := not holes.any(func(h): return h.p.distance_to(at) < h.r + s * 0.6)
 				for o in items:
-					if o.s > s * 0.5 and o.p.distance_to(at) < o.s + s + 6.0:
+					# Autour d'une couronne, la boule doit pouvoir passer entre les gros objets.
+					var wide: float = o.s * 3.4 + 12.0 if o.k == "crown.svg" and s > o.s * 0.8 else 0.0
+					if (o.s > s * 0.5 or wide > 0.0) and o.p.distance_to(at) < maxf(o.s + 6.0, wide) + s:
 						ok = false
 						break
 				if ok:
@@ -91,6 +129,11 @@ func _physics_process(delta: float) -> void:
 	for o in items:
 		o.wob = maxf(0.0, o.wob - delta)
 		if o.w:
+			var run: Vector2 = o.p - p
+			if rules.crowd == "flee" and not finished and o.s < r * 1.1 and run.length() < r * 2.6 + o.s + 50.0:
+				# Il détale, mais moins vite que la boule.
+				var go := run.normalized() * 290.0 / _zoom_for(r) * 0.42 * delta
+				o.h = (o.h + go).clamp(-WORLD + Vector2(60, 60), WORLD - Vector2(60, 60))
 			o.a += delta * 0.6
 			var q: Vector2 = o.h + Vector2(cos(o.a), sin(o.a * 1.3)) * o.s * 2.2
 			o.f = signf(q.x - o.p.x) if absf(q.x - o.p.x) > 0.01 else o.f
@@ -113,10 +156,23 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("power")
 		fx.puff(_scr(p) + Vector2(0, 10), Color(1, 1, 1, 0.8), 10)
 	if dash <= 0.0:
-		v = v.move_toward(dir * top, top * (3.2 if dir != Vector2.ZERO else 1.6) * delta)
+		var grip := 1.0 if rules.ball != "slick" else 0.5
+		v = v.move_toward(dir * top, top * (3.2 if dir != Vector2.ZERO else 1.6) * grip * delta)
+	if rules.ground == "wind":
+		var k := fmod(time, GUST)
+		if k < delta or wind == Vector2.ZERO:
+			wind = Vector2.from_angle(rng.randf() * TAU)
+			Sfx.play("swish", 0.6, -4.0)
+		v += wind * top * 1.2 * sin(k / GUST * PI) * delta
+	elif rules.ground == "melt":
+		r = maxf(10.0, r * (1.0 - 0.003 * delta))
+	if rules.ball == "magnet":
+		_pull(delta)
+	_rival(delta)
+	_fall()
 	_roll(delta)
 	_collect()
-	if r >= target:
+	if r >= target if rules.goal == "size" else caught >= (HUNT if rules.goal == "hunt" else CROWNS.size()):
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 10)
 		for i in 7:
@@ -151,6 +207,12 @@ func _collect() -> void:
 		if o.s <= r * 0.92:
 			items.remove_at(i)
 			got += 1
+			if (rules.goal == "hunt" and o.w) or (rules.goal == "crowns" and o.k == "crown.svg"):
+				caught += 1
+				Sfx.play("coin")
+				GameManager.add_score(40)
+				fx.ring(_scr(o.p), Color("ffe066"), 70.0)
+				fx.popup(_scr(o.p) + Vector2(0, -62), "%d/%d" % [caught, HUNT if rules.goal == "hunt" else CROWNS.size()], Color("ffe066"), 22)
 			GameManager.add_score(maxi(5, int(o.s)))
 			r = pow(r * r * r + 0.28 * o.s * o.s * o.s, 1.0 / 3.0)
 			var q: Vector2 = (o.p - p) / maxf(1.0, (o.p - p).length())
@@ -178,13 +240,93 @@ func _collect() -> void:
 				var hit := absf(v.dot(n)) * zoom
 				v = v.bounce(n) * 0.55
 				dash = 0.0
-				if hit > 170.0 and bump <= 0.0:
+				if hit > (120.0 if rules.ball == "fragile" else 170.0) and bump <= 0.0:
 					bump = 0.8
 					fx.shake(6.0)
 					fx.puff(_scr(p - n * r), Color(1, 1, 1, 0.8), 6)
 					if stuck.size() > 3:
 						stuck.pop_back()
-						r = maxf(10.0, r * 0.985)
+						if rules.ball == "fragile":
+							Sfx.play("glass")
+							for j in mini(4, stuck.size() - 2):
+								stuck.pop_back()
+							fx.burst(_scr(p), Color("ff8ac2"), 20)
+						r = maxf(10.0, r * (0.97 if rules.ball == "fragile" else 0.985))
+
+## L'aimant attire ce qui est nettement plus petit que la boule.
+func _pull(delta: float) -> void:
+	for o in items:
+		if o.s < r * 0.6 and absf(o.p.x - p.x) < r * 4.0:
+			var d: Vector2 = p - o.p
+			if d.length() < r * 3.2:
+				var go := d.normalized() * 150.0 / _zoom_for(r) * delta
+				o.p += go
+				o.h += go
+
+## Un trou avale la boule tant qu'elle est plus petite que lui.
+func _fall() -> void:
+	for h in holes:
+		if r < h.r and p.distance_to(h.p) < h.r * 0.8:
+			fx.popup(_scr(p), "PLOUF !" if SaveSystem.lang == "fr" else "PLOP!", Color.WHITE, 22)
+			fx.shake(8.0)
+			Sfx.play("down")
+			var out: Vector2 = (-v if v.length() > 1.0 else p - h.p).normalized()
+			p = h.p + out * (h.r + r * 1.6)
+			v = out * 60.0 / _zoom_for(r)
+			dash = 0.0
+			r = maxf(10.0, r * 0.93)
+			for j in mini(3, stuck.size()):
+				stuck.pop_back()
+			return
+
+func _rival(delta: float) -> void:
+	if rival.is_empty():
+		return
+	var top := 290.0 / _zoom_for(rival.r) * 0.62
+	rival.think -= delta
+	rival_cd -= delta
+	if rival.think <= 0.0 or not rival.goal in items:
+		rival.think = 2.5
+		rival.goal = null
+		var best := INF
+		for o in items:
+			if o.s < rival.r * 0.85 and o.s > rival.r * 0.25 and o.k != "crown.svg":
+				var d: float = o.p.distance_to(rival.p) / o.s
+				if d < best:
+					best = d
+					rival.goal = o
+	var to: Vector2 = rival.goal.p if rival.goal else Vector2.ZERO
+	# Plus grosse que toi et tout près : elle te fonce dessus.
+	if rival.r > r * 1.1 and rival.p.distance_to(p) < (r + rival.r) * 2.5 and rival_cd <= 0.0:
+		to = p
+	rival.v = rival.v.move_toward((to - rival.p).normalized() * top, top * 2.5 * delta)
+	rival.p += rival.v * delta
+	rival.spin += rival.v.length() * delta / rival.r
+	for i in range(items.size() - 1, -1, -1):
+		var o: Dictionary = items[i]
+		if o.s < rival.r * 0.9 and o.k != "crown.svg" and absf(o.p.x - rival.p.x) < rival.r + o.s and o.p.distance_to(rival.p) < rival.r + o.s * 0.7:
+			items.remove_at(i)
+			rival.r = minf(target * 0.6, pow(pow(rival.r, 3.0) + 0.09 * pow(o.s, 3.0), 1.0 / 3.0))
+	if rival.p.distance_to(p) < (rival.r + r) * 0.95:
+		var n: Vector2 = (p - rival.p).normalized()
+		if r > rival.r * 1.05:
+			r = pow(r * r * r + 0.5 * pow(rival.r, 3.0), 1.0 / 3.0)
+			GameManager.add_score(300)
+			Sfx.play("power")
+			fx.ring(_scr(rival.p), Color("7ad0ff"), 160.0)
+			fx.popup(_scr(rival.p), "MIAM !" if SaveSystem.lang == "fr" else "YUM!", Color("7ad0ff"), 26)
+			rival = {}
+		else:
+			v = n * 420.0 / _zoom_for(r)
+			p += n * r * 0.1
+			rival.v = -n * top * 0.6
+			if rival_cd <= 0.0 and rival.r > r * 1.1:
+				rival_cd = 3.0
+				r = maxf(10.0, r * 0.9)
+				for j in mini(3, stuck.size()):
+					stuck.pop_back()
+				fx.shake(8.0)
+				Sfx.play("bump")
 
 func _scr(w: Vector2) -> Vector2:
 	return Vector2(PW / 2, PH / 2 + 30) + (w - cam) * Vector2(1, SQ) * zoom
@@ -197,6 +339,14 @@ func _tex(n: String) -> Texture2D:
 func _draw() -> void:
 	draw_set_transform(fx.offset)
 	_draw_ground()
+	for h in holes:
+		var q := _scr(h.p)
+		if q.x > -h.r * zoom and q.x < PW + h.r * zoom:
+			draw_set_transform(q + fx.offset, 0.0, Vector2(1, SQ))
+			draw_circle(Vector2.ZERO, h.r * zoom + 4.0, Color("c9a86a") if r < h.r else Color(0.6, 0.8, 0.5))
+			draw_circle(Vector2.ZERO, h.r * zoom, Color("2a1830") if r < h.r else Color(0.2, 0.15, 0.25, 0.45))
+			draw_circle(Vector2(0, h.r * zoom * 0.15), h.r * zoom * 0.82, Color("12081a") if r < h.r else Color(0.1, 0.05, 0.15, 0.3))
+			draw_set_transform(fx.offset)
 	var list: Array = []
 	for o in items:
 		var px: float = o.s * zoom
@@ -205,19 +355,32 @@ func _draw() -> void:
 		var at := _scr(o.p)
 		if at.x > -px * 1.5 and at.x < PW + px * 1.5 and at.y > -px and at.y < PH + px * 2.6:
 			list.append([o.p.y + o.s * 0.3, o, at, px])
+	if rival:
+		list.append([rival.p.y + rival.r * 0.3, rival, _scr(rival.p), 0.0])
 	list.append([p.y + r * 0.3, null, _scr(p), 0.0])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	for e in list:
 		if e[1] == null:
 			_draw_ball(e[2])
+		elif e[1] == rival:
+			_draw_rival(e[2])
 		else:
 			_draw_item(e[1], e[2], e[3])
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, fx.offset)
+	if rules.ground == "wind":
+		var k := sin(fmod(time, GUST) / GUST * PI)
+		for i in 16:
+			var q := Vector2(fposmod(i * 173.0 + wind.x * time * 700.0, PW), fposmod(i * 97.0 + wind.y * time * 700.0, PH - 50.0) + 50.0)
+			draw_line(q, q - wind * 70.0 * k, Color(1, 1, 1, 0.55 * k), 3.0, true)
 	_draw_hud()
 
 func _draw_item(o: Dictionary, at: Vector2, px: float) -> void:
 	var t := _tex(o.k)
+	if o.k == "crown.svg":
+		draw_circle(at - Vector2(0, px * 0.5), px * 1.5 + 5.0 * sin(time * 5.0), Color(1, 0.9, 0.3, 0.35))
+	elif rules.goal == "hunt" and o.w and o.s <= r * 0.92:
+		draw_arc(at - Vector2(0, px * 0.6), px * 1.4, 0, TAU, 28, Color(1, 0.9, 0.3, 0.9), 3.0, true)
 	var m := 2.15 * px / maxf(t.get_width(), t.get_height())
 	var sz := t.get_size() * m
 	draw_set_transform(at + Vector2(0, px * 0.12) + fx.offset, 0.0, Vector2(1, 0.36))
@@ -329,10 +492,67 @@ func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
 	draw_rect(Rect2(0, 0, PW, 40), Color(0.25, 0.12, 0.35, 0.8))
 	UiTheme.text(self, Vector2(14, 29), "%d cm" % int(r * 2.0), 20, Color("ffe066"))
-	UiTheme.bar(self, Rect2(150, 13, 420, 14), clampf(log(r / 10.0) / log(target / 10.0), 0.0, 1.0), Color("ff7ab8"))
-	draw_texture_rect(_tex("crown.svg"), Rect2(578, 5, 36, 29), false)
-	UiTheme.text(self, Vector2(620, 29), "%d cm" % int(ceil(target * 2.0)), 16, Color.WHITE)
+	var most := HUNT if rules.goal == "hunt" else CROWNS.size()
+	UiTheme.bar(self, Rect2(150, 13, 420, 14), clampf(log(r / 10.0) / log(target / 10.0), 0.0, 1.0) if rules.goal == "size" else float(caught) / most, Color("ff7ab8"))
+	draw_texture_rect(_tex("person0.svg" if rules.goal == "hunt" else "crown.svg"), Rect2(588, 3, 18, 34) if rules.goal == "hunt" else Rect2(578, 5, 36, 29), false)
+	UiTheme.text(self, Vector2(620, 29), "%d cm" % int(ceil(target * 2.0)) if rules.goal == "size" else "%d/%d" % [caught, most], 16, Color.WHITE)
+	if rules.goal != "size":
+		_arrow()
+	if rival:
+		var at := _scr(rival.p)
+		if not Rect2(0, 40, PW, PH - 40).has_point(at):
+			# La rivale, hors de l'écran : un point bleu au bord, rouge si elle est plus grosse.
+			var q := at.clamp(Vector2(26, 66), Vector2(PW - 26, PH - 26))
+			draw_circle(q, 15.0, Color("1c2450"))
+			draw_circle(q, 12.0, Color("ff6a5a") if rival.r > r else Color("4a7ae0"))
+			draw_circle(q + Vector2(-4, -2), 3.0, Color.WHITE)
+			draw_circle(q + Vector2(4, -2), 3.0, Color.WHITE)
 	UiTheme.bar(self, Rect2(750, 15, 80, 10), 1.0 - dash_cd / 2.2, Color("6fdc8a"))
 	UiTheme.text(self, Vector2(PW - 14, 29), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5a4e"), 1)
 	if time < 3.5:
 		UiTheme.text(self, Vector2(PW / 2, 110), "ROULE SUR LES PETITS OBJETS !" if fr else "ROLL OVER SMALL THINGS!", 20, Color.WHITE, 0)
+
+## Flèche vers la prochaine prise assez petite (ou, à défaut, la plus petite).
+func _arrow() -> void:
+	var best: Variant = null
+	var score := INF
+	for o in items:
+		if (o.w if rules.goal == "hunt" else o.k == "crown.svg"):
+			var d: float = o.p.distance_to(p) + (0.0 if o.s <= r * 0.92 else 9000.0 + o.s * 1000.0)
+			if d < score:
+				score = d
+				best = o
+	if best == null:
+		return
+	var at := _scr(best.p)
+	var c := Vector2(PW / 2, PH / 2 + 30)
+	if Rect2(40, 60, PW - 80, PH - 90).has_point(at):
+		return
+	var d := (at - c).normalized()
+	var q := c + d * 190.0
+	var side := d.orthogonal() * 11.0
+	var col := Color("ffe066") if best.s <= r * 0.92 else Color("c8c0d0")
+	draw_colored_polygon(PackedVector2Array([q + d * 26.0, q + side * 1.3, q - side * 1.3]), Color("3a1d4a"))
+	draw_colored_polygon(PackedVector2Array([q + d * 20.0 , q + d * 3.0 + side * 0.8, q + d * 3.0 - side * 0.8]), col)
+	if best.s > r * 0.92:
+		UiTheme.text(self, q - d * 18.0 + Vector2(0, 6), "%d cm" % ceili(best.s / 0.92 * 2.0), 13, Color.WHITE, 0)
+
+func _draw_rival(at: Vector2) -> void:
+	var R: float = rival.r * zoom
+	draw_set_transform(at + Vector2(0, R * 0.12) + fx.offset, 0.0, Vector2(1, 0.4))
+	draw_circle(Vector2.ZERO, R * 1.15, Color(0.1, 0.15, 0.25, 0.28))
+	draw_set_transform(fx.offset)
+	var c := at + Vector2(0, -R * 0.82)
+	draw_circle(c, R + 3.0, Color("1c2450"))
+	draw_circle(c, R, Color("4a7ae0"))
+	for i in 9:
+		var a: float = i * 0.7 + rival.spin
+		draw_circle(c + Vector2(cos(a), sin(a * 0.6 + i)) * R * 0.75, R * 0.17, Color("7ad0ff") if i % 2 else Color("2a3a90"))
+	# Des yeux fâchés tant qu'elle est la plus grosse, inquiets ensuite.
+	var big: bool = rival.r > r
+	for sx in [-1.0, 1.0]:
+		var q := c + Vector2(R * 0.32 * sx, -R * 0.15)
+		draw_circle(q, R * 0.22, Color.WHITE)
+		draw_circle(q + (_scr(p) - at).normalized() * R * 0.08, R * 0.1, Color("1c2450"))
+		draw_line(q + Vector2(-R * 0.25 * sx, -R * (0.12 if big else 0.34)), q + Vector2(R * 0.25 * sx, -R * (0.34 if big else 0.12)), Color("1c2450"), maxf(2.0, R * 0.09), true)
+	UiTheme.text(self, c + Vector2(0, -R - 10), "%d cm" % int(rival.r * 2.0), 14, Color("ff8a7a") if big else Color("8affa0"), 0)
