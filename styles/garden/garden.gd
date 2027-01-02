@@ -5,10 +5,22 @@ const INFO := {
 	"title_en": "Silence of the Yams",
 	"fr": "Flèches ou Clic : aller   Espace : agir   Maj : graine   X : dormir",
 	"en": "Arrows or Click: walk   Space: act   Shift: seed   X: sleep",
-	"goal_fr": "Laboure, sème, arrose chaque jour, récolte : gagne assez de pièces.",
-	"goal_en": "Till, sow, water every day, harvest: earn enough coins.",
+	"goal_fr": "Laboure, sème, arrose chaque jour, puis récolte.",
+	"goal_en": "Till, sow, water every day, then harvest.",
 }
+const RULES := {
+	"land": [["open", "", ""], ["rocks", "cailloux, parfois un trésor", "rocky field, maybe treasure"], ["canal", "un canal arrose ses bords", "a canal waters its banks"]],
+	"sky": [["normal", "", ""], ["drought", "sécheresse : va au puits", "drought: refill at the well"], ["storm", "prends la foudre à la place des plants", "take the lightning for your crops"]],
+	"pest": [["none", "", ""], ["crows", "chasse les corbeaux", "chase the crows"], ["mole", "tape sur la taupe", "whack the mole"], ["weeds", "arrache les mauvaises herbes", "pull the weeds"]],
+	"market": [["normal", "", ""], ["daily", "chaque jour un légume vaut double", "one crop sells double each day"], ["order", "remplis la commande", "fill the order"], ["mystery", "graines surprises", "surprise seeds"]],
+}
+const WELL := Vector2(560, 500)
+const BUCKET := 7
+const MYSTERY_COST := 20
+const BOLT_WARN := 2.6
+const PEST_TIME := 5.5       # ce qu'on a pour chasser l'intrus
 
+const Kit := preload("res://styles/kit.gd")
 const ART := "res://assets/sprites/garden/"
 const T := 48.0
 const COLS := 9
@@ -49,6 +61,15 @@ var busy := 0.0
 var tool := -1  # outil montré pendant l'action
 var hens: Array = []
 var eggs: Array = []
+var rules: Dictionary = {}
+var water := BUCKET
+var bolt := -1               # case que la foudre va frapper
+var bolt_t := 0.0
+var stun := 0.0
+var pest := -1               # case du corbeau ou de la taupe
+var pest_t := 0.0
+var deal := 0                # légume qui vaut double aujourd'hui
+var order := {}              # légume -> nombre encore attendu
 var clock := 0.0
 var fx := Fx.new()
 
@@ -58,7 +79,21 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	target = 260 + clampi(data.params.get("gd_target", 500) - 400, 0, 400) / 40 * 10
 	for i in COLS * ROWS:
-		cells.append({"tilled": false, "crop": -1, "growth": 0, "wet": false})
+		cells.append({"tilled": false, "crop": -1, "growth": 0, "wet": false, "rock": 0, "weed": false, "canal": false})
+	rules = data.params.rules
+	if rules.land == "canal":
+		for x in COLS:
+			cells[2 * COLS + x].canal = true
+	elif rules.land == "rocks":
+		for i in 26:
+			cells[rng.randi_range(0, cells.size() - 1)].rock = 2
+	deal = rng.randi_range(0, 3)
+	bolt_t = rng.randf_range(3.0, 5.0)
+	pest_t = rng.randf_range(2.0, 4.0)
+	if rules.market == "order":
+		max_days += 1
+		order = {rng.randi_range(0, 1): rng.randi_range(4, 6), rng.randi_range(2, 3): rng.randi_range(2, 3)}
+	_wet_banks()
 	for i in 2:
 		hens.append({"pos": Vector2(80 + i * 80, 450), "to": Vector2(80 + i * 80, 450), "wait": 1.0})
 	eggs.append(Vector2(120, 470))
@@ -75,6 +110,19 @@ static func seed_rect(i: int) -> Rect2:
 
 static func bed_rect() -> Rect2:
 	return Rect2(806, 466, 146, 62)
+
+## Les bords du canal n'ont jamais soif.
+func _wet_banks() -> void:
+	if rules.land == "canal":
+		for x in COLS:
+			cells[COLS + x].wet = true
+			cells[3 * COLS + x].wet = true
+
+func price(crop: int) -> int:
+	return CROPS[crop].price * (2 if rules.market == "daily" and crop == deal else 1)
+
+func cost(crop: int) -> int:
+	return MYSTERY_COST if rules.market == "mystery" else CROPS[crop].cost
 
 func ripe(c: Dictionary) -> bool:
 	return c.crop >= 0 and c.growth >= CROPS[c.crop].days
@@ -93,13 +141,15 @@ func _physics_process(delta: float) -> void:
 		return
 	day_t += delta
 	busy -= delta
+	stun -= delta
+	_troubles(delta)
 	if day_t >= DAY_LEN or Input.is_action_just_pressed("btn_b"):
 		_sleep()
 		return
 	if Input.is_action_just_pressed("btn_c"):
 		Sfx.play("tick")
 		seed_idx = (seed_idx + 1) % CROPS.size()
-	if Input.is_action_just_pressed("ui_accept") and busy <= 0.0:
+	if Input.is_action_just_pressed("ui_accept") and busy <= 0.0 and stun <= 0.0:
 		_act(cell_at(man))
 	_walk(delta)
 	_animals(delta)
@@ -107,8 +157,12 @@ func _physics_process(delta: float) -> void:
 func _walk(delta: float) -> void:
 	var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	walking = false
-	if busy > 0.0:
+	if busy > 0.0 or stun > 0.0:
 		return
+	if rules.sky == "drought" and water < BUCKET and man.distance_to(WELL) < 44.0:
+		water = BUCKET
+		Sfx.play("splash")
+		fx.burst(WELL - Vector2(0, 20), Color("7fd0ff"), 12, 150, 4)
 	if dir != Vector2.ZERO:
 		goal = Vector2.INF
 	elif goal != Vector2.INF:
@@ -132,6 +186,62 @@ func _walk(delta: float) -> void:
 		if fmod(clock, 0.22) < delta:
 			fx.puff(man, Color(0.95, 0.9, 0.7, 0.35), 1)
 
+func _planted() -> Array:
+	return range(cells.size()).filter(func(i: int) -> bool: return cells[i].crop >= 0)
+
+func _lose_crop(i: int) -> void:
+	cells[i].crop = -1
+	cells[i].growth = 0
+	Sfx.play("down")
+
+## Foudre, corbeau ou taupe : chacun annonce sa case et laisse le temps d'accourir.
+func _troubles(delta: float) -> void:
+	if rules.sky == "storm":
+		bolt_t -= delta
+		if bolt >= 0 and bolt_t <= 0.0:
+			var p := cell_center(bolt)
+			fx.shake(9.0)
+			fx.burst(p, Color("fff6a0"), 22, 300, 5)
+			Sfx.play("boom")
+			if cell_at(man) == bolt:
+				stun = 0.9
+				fx.popup(man - Vector2(0, 60), "AÏE" if SaveSystem.lang == "fr" else "OUCH", Color("fff6a0"), 20)
+			elif cells[bolt].crop >= 0:
+				_lose_crop(bolt)
+			bolt = -1
+			bolt_t = rng.randf_range(2.5, 4.5)
+		elif bolt < 0 and bolt_t <= 0.0:
+			var all := _planted()
+			if not all.is_empty():
+				bolt = all[rng.randi_range(0, all.size() - 1)]
+				Sfx.play("zap", 0.6, -4.0)
+			bolt_t = BOLT_WARN
+	if not (rules.pest in ["crows", "mole"]):
+		return
+	pest_t -= delta
+	if pest >= 0:
+		if rules.pest == "crows" and man.distance_to(cell_center(pest)) < 52.0:
+			Sfx.play("flap")
+			fx.burst(cell_center(pest), Color("2b2b3a"), 10, 200, 4)
+			_pest_gone()
+		elif pest_t <= 0.0:
+			_lose_crop(pest)
+			fx.puff(cell_center(pest), Color(0.6, 0.4, 0.2, 0.8), 8)
+			_pest_gone()
+		elif cells[pest].crop < 0:
+			_pest_gone()
+	elif pest_t <= 0.0:
+		var all := _planted().filter(func(i: int) -> bool: return man.distance_to(cell_center(i)) > 80.0)
+		pest_t = 1.0
+		if not all.is_empty():
+			pest = all[rng.randi_range(0, all.size() - 1)]
+			pest_t = PEST_TIME
+			Sfx.play("error", 0.7, -4.0)
+
+func _pest_gone() -> void:
+	pest = -1
+	pest_t = rng.randf_range(4.0, 7.0)
+
 func _animals(delta: float) -> void:
 	for h in hens:
 		h.wait -= delta
@@ -149,7 +259,10 @@ func _animals(delta: float) -> void:
 
 func _earn(n: int) -> void:
 	gold += n
-	if gold >= target and not finished:
+	var done := gold >= target
+	if rules.market == "order":
+		done = order.values().all(func(k: int) -> bool: return k <= 0)
+	if done and not finished:
 		finished = true
 		GameManager.add_score(200 + (max_days - day) * 20)
 		level_won.emit()
@@ -160,17 +273,43 @@ func _act(i: int) -> void:
 		return
 	var c: Dictionary = cells[i]
 	var p := cell_center(i)
+	if c.canal:
+		return
 	busy = 0.22
-	if not c.tilled:
+	if i == pest and rules.pest == "mole":
+		tool = 87
+		Sfx.play("hit")
+		fx.burst(p, Color("8a5a3a"), 14, 220, 5)
+		fx.popup(p - Vector2(0, 24), "+10", Color("ffe27a"), 18)
+		_pest_gone()
+		_earn(10)
+	elif c.rock > 0:
+		tool = 87
+		c.rock -= 1
+		Sfx.play("metal")
+		fx.burst(p, Color("b8c0cc"), 9, 170, 4)
+		if c.rock == 0 and rng.randf() < 0.3:
+			fx.popup(p - Vector2(0, 24), "+15", Color("7df0ff"), 20)
+			Sfx.play("gem")
+			_earn(15)
+	elif c.weed:
+		tool = 84
+		c.weed = false
+		Sfx.play("pluck")
+		fx.burst(p, Color("7a9a3a"), 10, 150, 4)
+	elif not c.tilled:
 		tool = 87
 		c.tilled = true
-		c.wet = rain
+		c.wet = rain or c.wet
 		Sfx.play("chop")
 		fx.burst(p, Color("c07a4a"), 8, 130, 4)
 	elif ripe(c):
 		tool = 84
 		var crop: Dictionary = CROPS[c.crop]
-		fx.popup(p - Vector2(0, 24), "+%d" % crop.price, Color("ffe27a"), 22)
+		var gain := price(c.crop)
+		if order.has(c.crop):
+			order[c.crop] -= 1
+		fx.popup(p - Vector2(0, 24), "+%d" % gain, Color("ffe27a"), 22)
 		fx.burst(p, Color("ffe27a"), 12, 190, 4)
 		if crop.again > 0:
 			c.growth -= crop.again
@@ -178,22 +317,27 @@ func _act(i: int) -> void:
 			c.crop = -1
 			c.growth = 0
 		GameManager.add_score(6)
-		_earn(crop.price)
+		_earn(gain)
 	elif c.crop < 0:
 		var crop: Dictionary = CROPS[seed_idx]
-		if gold < crop.cost:
+		if gold < cost(seed_idx):
 			busy = 0.0
 			Sfx.play("error")
 			fx.popup(p - Vector2(0, 24), "TROP CHER" if SaveSystem.lang == "fr" else "TOO EXPENSIVE", Color("ff8a7a"), 14)
 			return
 		tool = crop.bag
-		gold -= crop.cost
-		c.crop = seed_idx
+		gold -= cost(seed_idx)
+		c.crop = seed_idx if rules.market != "mystery" else rng.randi_range(0, 3)
 		c.growth = 0
 		Sfx.play("pluck")
-		fx.popup(p - Vector2(0, 24), "-%d" % crop.cost, Color("ffb09a"), 14)
+		fx.popup(p - Vector2(0, 24), "-%d" % cost(seed_idx), Color("ffb09a"), 14)
+	elif not c.wet and rules.sky == "drought" and water <= 0:
+		busy = 0.0
+		Sfx.play("error")
+		fx.popup(p - Vector2(0, 24), "SEAU VIDE" if SaveSystem.lang == "fr" else "EMPTY BUCKET", Color("ff8a7a"), 14)
 	elif not c.wet:
 		tool = 73
+		water -= int(rules.sky == "drought")
 		c.wet = true
 		Sfx.play("splash", 1.2, -4.0)
 		fx.burst(p, Color("7fd0ff"), 10, 130, 4)
@@ -208,7 +352,7 @@ func _sleep() -> void:
 
 func _new_day() -> void:
 	for c in cells:
-		if c.crop >= 0 and c.wet:
+		if c.crop >= 0 and c.wet and not c.weed:
 			c.growth = mini(c.growth + 1, CROPS[c.crop].days)
 		c.wet = false
 	day += 1
@@ -217,7 +361,18 @@ func _new_day() -> void:
 		finished = true
 		level_lost.emit()
 		return
-	rain = rng.randf() < 0.25
+	rain = rng.randf() < 0.25 and rules.sky == "normal"
+	deal = (deal + rng.randi_range(1, 3)) % 4
+	pest = -1
+	bolt = -1
+	if rules.pest == "weeds":
+		for i in 5:
+			var c: Dictionary = cells[rng.randi_range(0, cells.size() - 1)]
+			var all := _planted()
+			if i < 3 and not all.is_empty():
+				c = cells[all[rng.randi_range(0, all.size() - 1)]]
+			c.weed = not c.canal and c.rock == 0
+	_wet_banks()
 	if rain:
 		for c in cells:
 			c.wet = c.tilled
@@ -280,6 +435,18 @@ func _draw() -> void:
 	for i in cells.size():
 		var c: Dictionary = cells[i]
 		var at := FIELD + Vector2(i % COLS, i / COLS) * T
+		if c.canal:
+			draw_rect(Rect2(at, Vector2(T, T)), Color("3a8fc8"))
+			draw_rect(Rect2(at, Vector2(T, 6)), Color("2a6a9a"))
+			for k in 2:
+				var x := fposmod(i * 13.0 + k * 24.0 + clock * 22.0, T - 12.0)
+				draw_rect(Rect2(at + Vector2(x, 15 + k * 15), Vector2(12, 3)), Color(1, 1, 1, 0.55))
+			continue
+		if c.rock > 0:
+			_pixel("rock%d" % c.rock, ["..####..", ".#oooo#.", "#owooox#", "#oooxoo#" if c.rock == 2 else "#o##xoo#", "#xoooox#", ".######."], {"#": "4a5060", "o": "98a2b0", "w": "d8e0ea", "x": "6e7788"}, at + Vector2(T / 2, T / 2), 5.0)
+			continue
+		if c.weed and not c.tilled:
+			_weed(at)
 		if not c.tilled:
 			draw_rect(Rect2(at + Vector2(3, 3), Vector2(T - 6, T - 6)), Color(1, 1, 0.8, 0.10 if (i % COLS + i / COLS) % 2 else 0.17))
 			continue
@@ -287,6 +454,8 @@ func _draw() -> void:
 		var r: bool = i % COLS < COLS - 1 and cells[i + 1].tilled
 		var n := 1 if l and r else (2 if l else (0 if r else 3))
 		_spr((48 if c.wet else 60) + n, at)
+		if c.weed:
+			_weed(at)
 		if c.crop >= 0:
 			var crop: Dictionary = CROPS[c.crop]
 			var done := ripe(c)
@@ -306,6 +475,10 @@ func _draw() -> void:
 	if here >= 0:
 		var at := FIELD + Vector2(here % COLS, here / COLS) * T
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(T - 2, T - 2)), Color(1, 1, 1, 0.85), false, 3.0)
+	if bolt >= 0:
+		var at := cell_center(bolt)
+		draw_rect(Rect2(at - Vector2(T, T) / 2, Vector2(T, T)), Color(1, 0.95, 0.3, 0.35 + 0.25 * sin(clock * 22.0)))
+		draw_rect(Rect2(at - Vector2(T, T) / 2, Vector2(T, T)), Color("fff6a0"), false, 4.0)
 	# Tout ce qui est debout, du fond vers l'avant
 	var things: Array = [[346.0, _barn]]
 	for t in TREES:
@@ -321,6 +494,10 @@ func _draw() -> void:
 		var hop := absf(sin(clock * 9)) * 4 if h.wait <= 0.0 else 0.0
 		things.append([h.pos.y, _spr.bind(122, h.pos - Vector2(24, 44 + hop))])
 	things.append([man.y, _farmer])
+	if rules.sky == "drought":
+		things.append([WELL.y, _well])
+	if pest >= 0:
+		things.append([cell_center(pest).y + 12.0, _crow if rules.pest == "crows" else _mole])
 	things.sort_custom(func(a, b): return a[0] < b[0])
 	for t in things:
 		t[1].call()
@@ -329,6 +506,13 @@ func _draw() -> void:
 			var p := Vector2(fposmod(i * 71.0 - clock * 130, 820) - 10, fposmod(i * 131.0 + clock * 620, 560) - 10)
 			draw_line(p, p + Vector2(-3, 14), Color(0.75, 0.9, 1, 0.55), 2)
 		draw_rect(Rect2(0, 0, 800, 540), Color(0.2, 0.3, 0.6, 0.14))
+	if rules.sky == "storm":
+		draw_rect(Rect2(0, 0, 800, 540), Color(0.12, 0.14, 0.35, 0.3))
+		if bolt >= 0 and bolt_t < 0.12:
+			var at := cell_center(bolt)
+			draw_polyline([Vector2(at.x + 40, 0), Vector2(at.x - 20, at.y * 0.4), Vector2(at.x + 24, at.y * 0.45), at], Color("fffbd0"), 9.0)
+	elif rules.sky == "drought":
+		draw_rect(Rect2(0, 0, 800, 540), Color(1.0, 0.6, 0.1, 0.13))
 	var dusk := clampf((day_t / DAY_LEN - 0.6) / 0.4, 0, 1)
 	draw_rect(Rect2(0, 0, 800, 540), Color(0.45, 0.15, 0.35, 0.36 * dusk))
 	fx.draw(self)
@@ -338,6 +522,36 @@ func _draw() -> void:
 		if fade < 0.95 and fade > 0.25 and day <= max_days:
 			UiTheme.text(self, Vector2(480, 270), ("JOUR %d" if SaveSystem.lang == "fr" else "DAY %d") % (day + (1 if fade > 0.6 else 0)), 36, Color("ffe9a0"), 0)
 
+func _pixel(name: String, rows: Array, colors: Dictionary, at: Vector2, k := 3.0, flip := false) -> void:
+	var t := Kit.art("garden_" + name, rows, colors)
+	var size := t.get_size() * k
+	draw_texture_rect(t, Rect2((at - size / 2.0).round(), Vector2(-size.x if flip else size.x, size.y)), false)
+
+func _weed(at: Vector2) -> void:
+	_pixel("weed", ["#...#...#", ".#..#..#.", "#.#.#.#.#", ".#.###.#.", "..#####..", "...###..."], {"#": "4d6b1e"}, at + Vector2(T / 2, T / 2 + 10 + sin(clock * 3.0 + at.x) * 1.5), 4.0)
+
+func _well() -> void:
+	_pixel("well", ["...######...", "..#rrrrrr#..", ".#rrrrrrrr#.", "############", "..#......#..", "..#..##..#..", "..#..##..#..", "############", "#ssbbbbbbss#", "#s#ss#ss#s##", "#ss#ss#ss#s#", "############"], {"#": "3f2832", "r": "b0503a", "s": "98a2b0", "b": "5ab8f0"}, WELL - Vector2(0, 30), 5.0)
+
+func _crow() -> void:
+	var drop := clampf((pest_t - PEST_TIME + 1.6) / 1.6, 0.0, 1.0)
+	var at := cell_center(pest) + Vector2(-drop * 130.0, -drop * 190.0 - 14.0)
+	draw_rect(Rect2(cell_center(pest) + Vector2(-14, 8), Vector2(28, 6)), Color(0, 0, 0, 0.3))
+	if drop > 0.0 and fmod(clock, 0.24) < 0.12:
+		_pixel("crow_up", ["##.....##", ".##...##.", "..#####..", "...###wy", "....##..."].map(func(q: String) -> String: return q.rpad(9, ".")), {"#": "23202e", "w": "ffffff", "y": "ffb02e"}, at, 5.0)
+	else:
+		_pixel("crow", ["....###..", "....#w#yy", "#.#####..", ".######..", "..####...", "...#.#..."], {"#": "23202e", "w": "ffffff", "y": "ffb02e"}, at + Vector2(0, 5 if fmod(clock, 0.4) < 0.2 and drop <= 0.0 else 0), 5.0)
+	_countdown(pest_t / PEST_TIME)
+
+func _mole() -> void:
+	_pixel("mole", ["..####..", ".#mmmm#.", ".#wmmw#.", "#mmppmm#", "#mmmmmm#", "dddddddd", ".dddddd."], {"#": "3f2832", "m": "7a6a78", "w": "ffffff", "p": "ff8aa8", "d": "8f563b"}, cell_center(pest) - Vector2(0, 8.0 + sin(clock * 10.0) * 2.0), 5.0)
+	_countdown(pest_t / PEST_TIME)
+
+func _countdown(k: float) -> void:
+	var at := cell_center(pest) - Vector2(22, 44)
+	draw_rect(Rect2(at - Vector2(2, 2), Vector2(48, 9)), Color("3f2832"))
+	draw_rect(Rect2(at, Vector2(44 * clampf(k, 0.0, 1.0), 5)), Color("ff6a5a"))
+
 func _farmer() -> void:
 	draw_set_transform(man, 0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, 16, Color(0, 0, 0, 0.22))
@@ -345,6 +559,13 @@ func _farmer() -> void:
 	draw_set_transform(man + Vector2(0, -hop), 0, Vector2(-facing, 1))
 	_spr(109, Vector2(-24, -46))
 	draw_set_transform(Vector2.ZERO)
+	if stun > 0.0:
+		for i in 3:
+			draw_rect(Rect2(man + Vector2(-12 + i * 10, -62 - fposmod(clock * 40.0 + i * 9, 22.0)), Vector2(6, 6)), Color(0.3, 0.3, 0.35, 0.7))
+	if rules.sky == "drought":
+		for i in BUCKET:
+			draw_rect(Rect2(man + Vector2(-25 + i * 7, -62), Vector2(6, 7)), Color("3f2832"))
+			draw_rect(Rect2(man + Vector2(-24 + i * 7, -61), Vector2(4, 5)), Color("5ab8f0") if i < water else Color("6b5a5a"))
 	if busy > 0.0:
 		_spr(tool, man + Vector2(-16 + facing * 24, -58 + sin(busy * 16) * 14), 2.0)
 
@@ -365,7 +586,15 @@ func _hud() -> void:
 	draw_rect(Rect2(sun - Vector2(9, 9), Vector2(18, 18)), Color("7a4a10"))
 	draw_rect(Rect2(sun - Vector2(6, 6), Vector2(12, 12)), Color("ffe27a"))
 	UiTheme.text(self, Vector2(436, 33), ("IL PLEUT !" if fr else "RAIN!") if rain else "", 14, Color("aee2ff"))
-	UiTheme.text(self, Vector2(944, 34), ("PIÈCES %d/%d" if fr else "COINS %d/%d") % [gold, target], 18, Color("ffe27a"), 1)
+	if rules.market == "order":
+		var x := 950.0
+		for k: int in order:
+			UiTheme.text(self, Vector2(x, 34), "x%d" % maxi(0, order[k]), 18, Color("ffe27a") if order[k] > 0 else Color("7dffa0"), 1)
+			_spr(CROPS[k].fruit, Vector2(x - 84, 2), 2.5)
+			x -= 96.0
+		UiTheme.text(self, Vector2(x - 6, 34), str(gold), 16, Color("ffe27a"), 1)
+	else:
+		UiTheme.text(self, Vector2(944, 34), ("PIÈCES %d/%d" if fr else "COINS %d/%d") % [gold, target], 18, Color("ffe27a"), 1)
 	draw_rect(Rect2(798, 52, 162, 488), Color("5a3a30"))
 	draw_rect(Rect2(798, 52, 4, 488), Color("3f2832"))
 	UiTheme.text(self, Vector2(879, 84), "GRAINES" if fr else "SEEDS", 14, Color("ffe9c0"), 0)
@@ -375,8 +604,15 @@ func _hud() -> void:
 		var c: Dictionary = CROPS[i]
 		_board(r, i == seed_idx)
 		_spr(c.bag, r.position + Vector2(4, 16))
+		if rules.market == "mystery":
+			UiTheme.text(self, r.position + Vector2(96, 54), "?", 32, Color("ffe27a"), 0)
+			UiTheme.text(self, r.position + Vector2(28, 24), str(MYSTERY_COST), 12, Color("ffe27a"), 0)
+			continue
 		UiTheme.text(self, r.position + Vector2(54, 27), c.fr if fr else c.en, 11)
-		UiTheme.text(self, r.position + Vector2(54, 46), "%d > %d" % [c.cost, c.price], 11, Color("ffe27a") if gold >= c.cost else Color("ff9a8a"))
+		UiTheme.text(self, r.position + Vector2(54, 46), "%d > %d" % [c.cost, price(i)], 11, Color("7dffa0") if rules.market == "daily" and i == deal else Color("ffe27a") if gold >= c.cost else Color("ff9a8a"))
 		UiTheme.text(self, r.position + Vector2(54, 65), ("%d jours" if fr else "%d days") % c.days + (" +" if c.again else ""), 10, Color("bfe8a0"))
+		if rules.market == "daily" and i == deal:
+			draw_rect(Rect2(r.end - Vector2(40, 76), Vector2(38, 24)), Color("e8402f"))
+			UiTheme.text(self, r.end - Vector2(21, 58), "x2", 14, Color.WHITE, 0)
 	_board(bed_rect())
 	UiTheme.text(self, bed_rect().get_center() + Vector2(0, 8), "DORMIR" if fr else "SLEEP", 16, Color("cfd6ff"), 0)
