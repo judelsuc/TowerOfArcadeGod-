@@ -1,5 +1,6 @@
 extends BotBase
 ## Prévoit ses coups avec la physique du jeu, garde le meilleur et tire quand la machine laisse passer.
+## Va d'abord à l'étoile s'il y en a une, et freine la balle quand elle dépasse le bon endroit.
 
 var cand: Array = []
 var best := {}
@@ -8,8 +9,9 @@ var fire := -1
 var from := Vector2(480, 300)
 
 func _sim(v: Vector2, t: float) -> Array:
-	var b := {"p": g.ball.p, "v": v, "tp": 0.0, "hit": -1}
-	for i in 420:
+	var b: Dictionary = g.new_ball(g.ball.p, v, g.ball.star)
+	var steps := 420 if g.rules.green != "ice" else 600
+	for i in steps:
 		var r: String = g.step_ball(b, 1.0 / 60.0, t + i / 60.0)
 		if r == "hole":
 			return [0.0, b.p]
@@ -17,17 +19,20 @@ func _sim(v: Vector2, t: float) -> Array:
 			return [99999.0, b.p]
 		if g.still(b):
 			break
-	return [_walk(b.p), b.p]
+	if g.star != Vector2.INF and b.star and not g.ball.star:
+		return [5.0 + _walk(b.p, true) * 0.1, b.p]
+	return [_walk(b.p, b.star), b.p]
 
 var field := {}
-var field_of := -1
+var field_of := ""
 
 ## Distance au trou en marchant de case en case (téléporteurs compris).
-func _walk(p: Vector2) -> float:
-	if field_of != g.hole_i:
-		field_of = g.hole_i
+func _walk(p: Vector2, got := true) -> float:
+	var aim: Vector2 = g.hole if g.star == Vector2.INF or got else g.star
+	if field_of != str(g.hole_i, got):
+		field_of = str(g.hole_i, got)
 		field.clear()
-		var h := Vector2i(((g.hole - g.O) / g.C).floor())
+		var h := Vector2i(((aim - g.O) / g.C).floor())
 		field[h] = 0.0
 		var open: Array = [h]
 		while open.size() > 0:
@@ -42,9 +47,17 @@ func _walk(p: Vector2) -> float:
 					continue
 				field[n] = field[q] + 1.0
 				open.append(n)
-	return 10.0 + field.get(Vector2i(((p - g.O) / g.C).floor()), 60.0) * g.C + p.distance_to(g.hole) * 0.3
+	return 10.0 + field.get(Vector2i(((p - g.O) / g.C).floor()), 60.0) * g.C + p.distance_to(aim) * 0.3
 
 func tick(f: int) -> void:
+	if g.state == "roll" and g.rules.ball == "brake" and not g.braked and f % 5 == 0 and g.ball.v.length() > 90.0:
+		var end := _sim(g.ball.v, g.time)
+		var here := _walk(g.ball.p, g.ball.star)
+		if end[0] > here + 50.0 and _walk(g.ball.p + g.ball.v * 0.08, g.ball.star) > here:
+			button(true, from)
+		return
+	if g.state == "roll":
+		button(false, from)
 	if g.finished or g.state != "aim":
 		cand.clear()
 		best = {}
