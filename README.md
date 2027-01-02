@@ -15,6 +15,8 @@
 - Chaque niveau affiche une **petite anecdote historique** sur son style (lore FR/EN, généré par templates).
 - Chaque partie a sa **quête** (16 histoires tirées au sort : introduction, rappels aux étages 10, 30 et 60, défaite, fin) et chaque niveau vaincu son **épilogue** dans l'escalier (`lore/story.json`).
 
+Nouveautés de chaque version : [CHANGELOG.md](CHANGELOG.md).
+
 ## 🛠️ Stack
 
 - **Godot 4.x**, GDScript, rendu 2D (résolution rétro fixe).
