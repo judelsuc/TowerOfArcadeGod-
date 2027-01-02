@@ -4,11 +4,21 @@ extends StyleBase
 const INFO := {
 	"title": "Cellule Vorace",
 	"title_en": "Hungry Blob",
-	"fr": "Flèches ou Glisser vers un point : nager   Espace : se diviser",
-	"en": "Arrows or Drag towards a point: swim   Space: split",
-	"goal_fr": "Grossis jusqu'à la masse demandée. Fuis les cellules plus grosses.",
-	"goal_en": "Grow to the required mass. Flee the bigger cells.",
+	"fr": "Flèches ou Glisser vers un point : nager   Espace : se diviser ou foncer",
+	"en": "Arrows or Drag towards a point: swim   Space: split or dash",
+	"goal_fr": "Mange pour grossir. Avale les plus petites, fuis les plus grosses.",
+	"goal_en": "Eat to grow. Swallow the smaller cells, flee the bigger ones.",
 }
+const RULES := {
+	"goal": [["mass", "", ""], ["hunt", "avale 5 rivales", "swallow 5 rivals"], ["titan", "grossis, puis avale le Titan", "grow, then swallow the Titan"], ["crown", "porte la couronne 20 s", "wear the crown for 20 s"]],
+	"foes": [["mix", "", ""], ["wolves", "deux louves te traquent", "two she-wolves track you"], ["shy", "tout le monde te fuit", "everybody flees you"], ["lunge", "les grosses te bondissent dessus", "the big ones pounce"]],
+	"world": [["open", "", ""], ["stream", "courants", "currents"], ["stones", "cailloux", "pebbles"]],
+	"body": [["normal", "", ""], ["melt", "tu fonds : mange sans arrêt", "you melt: keep eating"], ["slick", "ça glisse", "slippery"], ["jet", "Espace : un jet de masse te propulse", "Space: spit mass to dash"]],
+}
+const PREY := 5
+const CROWN_TIME := 20.0
+const WINDUP := 0.55         # la grosse gonfle avant de bondir
+const TITAN := 13            # rang du Titan dans foes
 
 const PW := 960.0
 const PH := 540.0
@@ -22,6 +32,11 @@ const NAMES := ["Bob", "Zorg", "Mimi", "Glouton", "Pixel", "Tata", "Gobi", "Nono
 var rng := RandomNumberGenerator.new()
 var fx := Fx.new()
 var finished := false
+var rules: Dictionary = {}
+var stones: Array = []          # {p, r}
+var caught := 0
+var crown := 0.0
+var jet_cd := 0.0
 var time := 0.0
 var time_left := 120.0
 var target := 200.0
@@ -47,7 +62,19 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 9393
 	target = float(data.params.get("ag_target", 200.0))
 	time_left = float(data.params.get("ag_time", 120.0))
+	rules = data.params.rules
+	if rules.goal == "hunt":
+		time_left *= 1.2
+	if rules.body == "melt":
+		time_left *= 1.25
+		target *= 0.85
 	var c := WORLD / 2.0
+	if rules.world == "stones":
+		for i in 16:
+			var q := _spot()
+			while q.distance_to(c) < 300.0 or stones.any(func(o: Dictionary) -> bool: return o.p.distance_to(q) < 330.0):
+				q = _spot()
+			stones.append({"p": q, "r": rng.randf_range(60.0, 105.0)})
 	cells = [_cell(c, 20.0)]
 	for i in 420:
 		food.append({"p": _spot(), "k": rng.randi_range(0, 4), "a": rng.randf() * TAU})
@@ -59,6 +86,13 @@ func setup(data: LevelData) -> void:
 		f.think = 0.0
 		foes.append(f)
 		_respawn(f, i)
+	if rules.goal == "titan":
+		var t := _cell(c + Vector2(900, 600), target * 0.66)
+		t.name = "TITAN"
+		t.col = Color("8a5cff")
+		t.dir = Vector2.ZERO
+		t.think = 0.0
+		foes.append(t)
 	for i in 6:
 		var p := _spot()
 		while p.distance_to(c) < 420.0:
@@ -69,10 +103,28 @@ func setup(data: LevelData) -> void:
 	cam = c
 
 func _spot() -> Vector2:
-	return Vector2(rng.randf_range(40, WORLD.x - 40), rng.randf_range(40, WORLD.y - 40))
+	for i in 20:
+		var p := Vector2(rng.randf_range(40, WORLD.x - 40), rng.randf_range(40, WORLD.y - 40))
+		if not stones.any(func(o: Dictionary) -> bool: return o.p.distance_to(p) < o.r + 12.0):
+			return p
+	return WORLD / 2.0
+
+## Courant : des bandes horizontales qui coulent chacune dans leur sens.
+func flow(p: Vector2) -> Vector2:
+	return Vector2(signf(sin(p.y / WORLD.y * TAU * 2.5)) * 105.0 * smoothstep(0.0, 0.35, absf(sin(p.y / WORLD.y * TAU * 2.5))), 0) if rules.world == "stream" else Vector2.ZERO
+
+## Courant, cailloux et bords : pareil pour tout le monde.
+func _carry(c: Dictionary, delta: float, margin: float) -> void:
+	c.p += flow(c.p) * delta
+	for o in stones:
+		var d: Vector2 = c.p - o.p
+		var need: float = o.r + radius(c.m) * 0.8
+		if d.length() < need:
+			c.p = o.p + (d.normalized() if d != Vector2.ZERO else Vector2.UP) * need
+	c.p = c.p.clamp(Vector2(margin, margin), WORLD - Vector2(margin, margin))
 
 func _cell(p: Vector2, m: float) -> Dictionary:
-	return {"p": p, "v": Vector2.ZERO, "m": m, "sm": m, "merge": 0.0, "col": Color("ffe14a"), "ph": rng.randf() * TAU, "gulp": 0.0, "look": Vector2.RIGHT}
+	return {"p": p, "v": Vector2.ZERO, "m": m, "sm": m, "merge": 0.0, "wind": 0.0, "rest": 2.0, "col": Color("ffe14a"), "ph": rng.randf() * TAU, "gulp": 0.0, "look": Vector2.RIGHT}
 
 ## Une cellule rivale revient loin du joueur, plus petite ou plus grosse selon son rang.
 func _respawn(f: Dictionary, rank: int) -> void:
@@ -81,7 +133,8 @@ func _respawn(f: Dictionary, rank: int) -> void:
 		f.p = _spot()
 		if f.p.distance_to(center()) > (700.0 if rank % 3 == 2 else 420.0):
 			break
-	f.m = clampf(me * ([0.45, 0.7, 1.7][rank % 3] as float) * rng.randf_range(0.8, 1.2), 9.0, target * 1.1)
+	var most := target * (0.65 if rules.goal == "crown" else 1.1)
+	f.m = clampf(me * ([0.45, 0.7, 1.7][rank % 3] as float) * rng.randf_range(0.8, 1.2), 9.0, most)
 	f.sm = f.m
 	f.v = Vector2.ZERO
 
@@ -149,7 +202,9 @@ func _physics_process(delta: float) -> void:
 	var r := radius(mass())
 	zoom = lerpf(zoom, clampf(pow(26.0 / r, 0.42) * 1.25, 0.6, 1.3), 1.0 - exp(-2.0 * delta))
 	cam = cam.lerp(center(), 1.0 - exp(-7.0 * delta))
-	if dead <= 0.0 and mass() >= target:
+	if rules.goal == "crown" and dead <= 0.0 and foes.all(func(f: Dictionary) -> bool: return hunts(f) or f.m < mass()):
+		crown += delta
+	if dead <= 0.0 and progress() >= 1.0:
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 8)
 		for i in 7:
@@ -159,6 +214,17 @@ func _physics_process(delta: float) -> void:
 		time_left = 0.0
 		finished = true
 		level_lost.emit()
+
+## Avancée vers la victoire, de 0 à 1.
+func progress() -> float:
+	match rules.goal:
+		"hunt":
+			return float(caught) / PREY
+		"titan":
+			return 1.0 if foes.size() <= TITAN else minf(0.99, mass() / (foes[TITAN].m * EAT))
+		"crown":
+			return crown / CROWN_TIME
+	return mass() / target
 
 func _steer(delta: float) -> void:
 	aim = Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down")).limit_length(1.0)
@@ -170,17 +236,23 @@ func _steer(delta: float) -> void:
 		face = aim.normalized()
 	if Input.is_action_just_pressed("ui_accept"):
 		Sfx.play("cloth")
-		_split()
+		if rules.body == "jet":
+			_jet()
+		else:
+			_split()
+	jet_cd = maxf(0.0, jet_cd - delta)
 	var mid := center()
 	for c in cells:
-		var want := aim * top_speed(c.m)
+		var want := aim * top_speed(c.m) * (1.2 if rules.body == "slick" else 1.0)
 		if cells.size() > 1:
 			want += (mid - c.p) * 1.1
-		c.v = c.v.lerp(want, 1.0 - exp(-5.0 * delta))
+		c.v = c.v.lerp(want, 1.0 - exp(-(0.9 if rules.body == "slick" else 5.0) * delta))
+		if rules.body == "melt" and c.m > 20.0:
+			c.m -= c.m * 0.011 * delta
 		c.p += c.v * delta
 		c.look = face
 		c.merge = maxf(0.0, c.merge - delta)
-		c.p = c.p.clamp(Vector2.ZERO, WORLD)
+		_carry(c, delta, 0.0)
 	# morceaux : ils se repoussent, puis se recollent
 	for i in range(cells.size() - 1, -1, -1):
 		for j in range(i - 1, -1, -1):
@@ -199,6 +271,20 @@ func _steer(delta: float) -> void:
 				var push := d.normalized() * (need - d.length()) * 0.5
 				a.p += push * b.m / (a.m + b.m)
 				b.p -= push * a.m / (a.m + b.m)
+
+## Crache un peu de soi vers l'arrière pour filer vers l'avant. Ce qui est craché se remange.
+func _jet() -> void:
+	if jet_cd > 0.0 or mass() < 24.0:
+		return
+	jet_cd = 0.7
+	for c in cells:
+		c.v = face * 760.0
+		var lost: float = c.m * 0.07
+		c.m -= lost
+		for i in ceili(lost / 2.0):
+			var q: Dictionary = food[rng.randi_range(0, food.size() - 1)]
+			q.p = (c.p - face.rotated(rng.randf_range(-0.5, 0.5)) * (radius(c.m) + rng.randf_range(25, 90))).clamp(Vector2(20, 20), WORLD - Vector2(20, 20))
+		fx.burst(scr(c.p - face * radius(c.m)), c.col, 10, 240.0)
 
 func _split() -> void:
 	for c in cells.duplicate():
@@ -219,13 +305,44 @@ func _foes(delta: float) -> void:
 		if f.think <= 0.0:
 			f.think = rng.randf_range(0.18, 0.4)
 			f.dir = _brain(f)
-		f.v = f.v.lerp(f.dir * top_speed(f.m) * 0.8, 1.0 - exp(-3.5 * delta))
-		f.p = (f.p + f.v * delta).clamp(Vector2(20, 20), WORLD - Vector2(20, 20))
+		var k := 0.8
+		if f.name == "TITAN":
+			k = 0.45
+		elif rules.foes == "shy":
+			k = 0.68
+		if rules.foes == "lunge":
+			_pounce(f, delta)
+			k *= 0.15 if f.wind > 0.0 else 1.0
+		f.v = f.v.lerp(f.dir * top_speed(f.m) * k, 1.0 - exp(-(1.6 if f.v.length() > 300.0 else 3.5) * delta))
+		f.p += f.v * delta
+		_carry(f, delta, 20.0)
 		if f.dir != Vector2.ZERO:
 			f.look = f.look.slerp(f.dir.normalized(), 1.0 - exp(-6.0 * delta)) if f.look.dot(f.dir) > -0.95 else f.dir.normalized()
 
+## Une grosse toute proche gonfle un instant, puis bondit là où était le joueur.
+func _pounce(f: Dictionary, delta: float) -> void:
+	f.rest -= delta
+	if f.wind > 0.0:
+		f.wind -= delta
+		if f.wind <= 0.0:
+			f.v = f.p.direction_to(center()) * 640.0
+			f.rest = 4.0
+			Sfx.play("swish")
+	elif f.rest <= 0.0 and dead <= 0.0 and inv <= 0.0 and f.m > mass() * EAT and f.p.distance_to(center()) < radius(f.m) + 250.0:
+		f.wind = WINDUP
+		Sfx.play("slime", 0.7)
+
+func hunts(f: Dictionary) -> bool:
+	return rules.foes == "wolves" and (f.name == NAMES[2] or f.name == NAMES[5])
+
 ## Fuir plus gros, chasser plus petit, sinon brouter.
 func _brain(f: Dictionary) -> Vector2:
+	var me := center() - (f.p as Vector2)
+	if hunts(f) and dead <= 0.0 and inv <= 0.0:
+		f.m = clampf(f.m, mass() * 1.3, mass() * 2.0)   # jamais mangeable : il faut les semer
+		return me.normalized()
+	if rules.foes == "shy" and dead <= 0.0 and me.length() < radius(f.m) + radius(mass()) + 170.0:
+		return (-me.normalized() + f.p.direction_to(WORLD / 2.0) * 0.45).normalized()
 	var flee := Vector2.ZERO
 	var prey := Vector2.ZERO
 	var near := 360.0
@@ -272,9 +389,13 @@ func _eat() -> void:
 	for i in foes.size():
 		for j in foes.size():
 			if i != j and _swallow(foes[i], foes[j]):
-				foes[i].m = minf(foes[i].m + foes[j].m * 0.35, target * 1.25)
-				_respawn(foes[j], j)
-	for i in foes.size():
+				if foes[i].name != "TITAN":
+					foes[i].m = minf(foes[i].m + foes[j].m * 0.35, target * (0.75 if rules.goal == "crown" else 1.25))
+				if foes[j].name == "TITAN":
+					foes[j].p = _spot()
+				else:
+					_respawn(foes[j], j)
+	for i in range(foes.size() - 1, -1, -1):
 		var f: Dictionary = foes[i]
 		for k in range(cells.size() - 1, -1, -1):
 			var c: Dictionary = cells[k]
@@ -285,6 +406,11 @@ func _eat() -> void:
 				fx.popup(scr(f.p), "+%d" % int(f.m), Color("ffe066"), 20)
 				Sfx.play("pluck")
 				fx.burst(scr(f.p), f.col, 14, 200.0)
+				caught += 1
+				if f.name == "TITAN":
+					fx.boom(scr(f.p), 2.0)
+					foes.remove_at(i)
+					break
 				_respawn(f, i)
 			elif inv <= 0.0 and _swallow(f, c):
 				f.gulp = 0.4
@@ -345,6 +471,20 @@ func _draw() -> void:
 	for i in 22:
 		var w := Vector2((i * 733) % int(WORLD.x), (i * 487) % int(WORLD.y))
 		_mid("germ%d" % (i % 2), scr(w) + Vector2(sin(time * 0.4 + i), cos(time * 0.3 + i)) * 12.0, (190.0 + (i * 37) % 120) * zoom, i * 1.3 + time * 0.03)
+	if rules.world == "stream":
+		for i in 90:
+			var q := Vector2(fposmod(i * 373.0, WORLD.x), fposmod(i * 211.0, WORLD.y))
+			var v := flow(q)
+			q.x = fposmod(q.x + v.x * time, WORLD.x)
+			var w := scr(q)
+			if v.length() > 20.0 and w.x > -60.0 and w.x < PW + 60.0:
+				draw_line(w, w - v * 0.55 * zoom, Color(0.75, 1, 1, 0.45), 4.0 * zoom, true)
+				draw_polyline([w - Vector2(signf(v.x) * 12, 9) * zoom, w, w - Vector2(signf(v.x) * 12, -9) * zoom], Color(0.75, 1, 1, 0.6), 4.0 * zoom, true)
+	for o in stones:
+		var w := scr(o.p)
+		draw_circle(w + Vector2(6, 12) * zoom, o.r * zoom, Color(0, 0.08, 0.14, 0.35))
+		for q in [[Vector2.ZERO, 1.0, "3d4f63"], [Vector2(-0.03, -0.05), 0.92, "6f8699"], [Vector2(-0.14, -0.2), 0.66, "8aa2b3"], [Vector2(-0.28, -0.36), 0.26, "b4c8d4"]]:
+			draw_circle(w + q[0] * o.r * zoom, q[1] * o.r * zoom, Color(q[2]))
 	draw_rect(Rect2(a, b - a), Color("8ff0ff", 0.25), false, 26.0 * zoom)
 	draw_rect(Rect2(a, b - a), Color("d8fbff"), false, 6.0 * zoom)
 	for i in food.size():
@@ -403,6 +543,10 @@ func _draw_cell(c: Dictionary, top: float, mine: float) -> void:
 	draw_set_transform(at + Vector2(0, R * 0.12) + fx.offset)
 	draw_colored_polygon(pts, Color(0, 0.08, 0.14, 0.25))
 	draw_set_transform(at + fx.offset)
+	if c.wind > 0.0 or (not me and hunts(c)):
+		draw_arc(Vector2.ZERO, R * 1.2 + (0.5 - c.wind) * 30.0, 0.0, TAU, 30, Color("ff3b4a"), 6.0, true)
+	if c.wind > 0.0:
+		draw_set_transform(at + fx.offset + Vector2(sin(time * 70.0), cos(time * 55.0)) * 4.0)
 	if danger:
 		draw_circle(Vector2.ZERO, R * 1.12 + 5.0 + sin(time * 6.0) * 3.0, Color(1, 0.25, 0.3, 0.28))
 	draw_colored_polygon(pts, col.darkened(0.38))
@@ -447,8 +591,20 @@ func _draw_hud() -> void:
 	for i in LIVES:
 		draw_texture_rect(_tex("heart"), Rect2(12 + i * 30, 7, 28, 26), false, Color.WHITE if i < lives else Color(0.2, 0.25, 0.3, 0.7))
 	var m := mass() if dead <= 0.0 else 0.0
-	UiTheme.text(self, Vector2(120, 29), ("MASSE %d/%d" if fr else "MASS %d/%d") % [int(m), int(ceil(target))], 18, Color("ffe066"))
-	UiTheme.bar(self, Rect2(410, 13, 380, 14), clampf(m / target, 0.0, 1.0), Color("ffe14a"))
+	var label: String = {
+		"mass": ("MASSE %d/%d" if fr else "MASS %d/%d") % [int(m), ceili(target)],
+		"hunt": ("RIVALES %d/%d" if fr else "RIVALS %d/%d") % [caught, PREY],
+		"titan": ("MASSE %d/%d" if fr else "MASS %d/%d") % [int(m), ceili(target * 0.8 * EAT)],
+		"crown": ("COURONNE %d/%d s" if fr else "CROWN %d/%d s") % [int(crown), int(CROWN_TIME)],
+	}[rules.goal]
+	UiTheme.text(self, Vector2(110, 29), label, 18, Color("ffe066"))
+	UiTheme.bar(self, Rect2(410, 13, 380, 14), clampf(progress() if dead <= 0.0 or rules.goal != "mass" else 0.0, 0.0, 1.0), Color("ffe14a"))
+	if rules.goal == "titan" and foes.size() > TITAN:
+		var d: Vector2 = scr(foes[TITAN].p) - Vector2(PW / 2, PH / 2)
+		if absf(d.x) > PW / 2 or absf(d.y) > PH / 2 - 20:
+			var at := Vector2(PW / 2, PH / 2 + 10) + (d / maxf(absf(d.x) / 430.0, absf(d.y) / 215.0))
+			var n := d.normalized()
+			draw_colored_polygon([at + n * 20, at - n * 8 + n.orthogonal() * 14, at - n * 8 - n.orthogonal() * 14], Color("b58cff"))
 	UiTheme.text(self, Vector2(PW - 14, 29), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5a4e"), 1)
 	# classement
 	var list: Array = [["VOUS" if fr else "YOU", m, true]]

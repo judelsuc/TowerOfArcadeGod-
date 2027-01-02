@@ -8,9 +8,19 @@ func _danger(extra := []) -> Dictionary:
 	var out := {}
 	for c in g.blasts:
 		out[c] = 0.0
-	for b in g.bombs + extra:
-		for c in g.blast_cells(b.cell):
-			out[c] = minf(out.get(c, FAR), b.timer)
+	for c in g.falls:
+		out[c] = g.falls[c]
+	var all: Array = g.bombs + extra
+	var when: Array = all.map(func(b): return b.timer)
+	var cells: Array = all.map(func(b): return g.blast_cells(b.cell, b.get("range", 0)))
+	for turn in 2:      # une bombe en fait sauter une autre
+		for i in all.size():
+			for j in all.size():
+				if when[i] < when[j] and cells[i].has(all[j].cell):
+					when[j] = when[i]
+	for i in all.size():
+		for c in cells[i]:
+			out[c] = minf(out.get(c, FAR), when[i])
 	return out
 
 func _open(c: Vector2i, danger: Dictionary, n: int) -> bool:
@@ -27,7 +37,7 @@ func _near_enemy(c: Vector2i) -> bool:
 func _flee(here: Vector2i, danger: Dictionary, free: Callable) -> Array:
 	var threat := {}
 	for e in g.enemies:
-		var dd := distances(e.cell, func(c, _n): return g.passable(c), 8)
+		var dd := distances(e.cell, func(c, _n): return g.enterable(c), 8)
 		for c in dd:
 			threat[c] = mini(threat.get(c, 9), dd[c])
 	var reach := distances(here, free, 14)
@@ -69,13 +79,17 @@ func tick(_f: int) -> void:
 		_walk(path(here, func(c): return c == g.exit, free))
 		return
 	# Une bombe ici touche-t-elle quelque chose, et peut-on s'enfuir ensuite ?
+	if g.rules.bomb == "remote" and g.bombs.any(func(b): return not b.foe):
+		tap("accept")
+		go(Vector2i.ZERO)
+		return
 	if g.bombs.is_empty() and _worth(here):
 		var after := _danger([{"cell": here, "timer": g.FUSE}])
 		if not path(here, func(c): return not after.has(c) and _enemy_dist(c) > 2, func(c, n): return n < 8 and _open(c, after, n)).is_empty():
 			tap("accept")
 			go(Vector2i.ZERO)
 			return
-	var way := path(here, func(c): return g.powerups.has(c) and not danger.has(c), free)
+	var way := path(here, func(c): return (g.powerups.has(c) or g.gems.has(c)) and not danger.has(c), free)
 	if way.is_empty():
 		way = path(here, func(c): return not danger.has(c) and _worth(c) and _can_flee(c), free)
 	if way.is_empty() or danger.has(way[0]):
@@ -84,7 +98,7 @@ func tick(_f: int) -> void:
 
 func _worth(c: Vector2i) -> bool:
 	for b in g.blast_cells(c):
-		if g.grid[b.y][b.x] == g.BLOCK and (not g.enemies.is_empty() or g.grid[g.exit.y][g.exit.x] == g.BLOCK):
+		if g.grid[b.y][b.x] == g.BLOCK and g.rules.goal != "survive" and (g.rules.goal != "exit" or not g.enemies.is_empty() or g.grid[g.exit.y][g.exit.x] == g.BLOCK):
 			return true
 		if g.enemies.any(func(e): return e.cell == b or e.from == b):
 			return true
