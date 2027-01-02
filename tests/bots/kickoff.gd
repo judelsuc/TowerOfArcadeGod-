@@ -1,5 +1,5 @@
 extends BotBase
-## Va au ballon, court vers le but en contournant, passe si on est serré, tire dans le coin opposé au gardien.
+## Va au ballon, tacle le porteur, court vers le but en contournant, passe si on est serré, tire dans le coin opposé au gardien.
 
 func tick(f: int) -> void:
 	if g.pause_t > 0.0:
@@ -9,6 +9,8 @@ func tick(f: int) -> void:
 		var to: Vector2 = g.ball + g.ball_v * 0.25 - m.pos
 		axis_x(to.x if absf(to.x) > 6.0 else 0.0)
 		axis_y(to.y if absf(to.y) > 6.0 else 0.0)
+		if g.owner_i > 5 and to.length() < 70.0 and f % 20 == 0:
+			tap("accept")
 		return
 	var keeper: Dictionary = g.men[5]
 	if m.pos.x > 690.0:

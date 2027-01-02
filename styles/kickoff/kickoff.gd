@@ -8,10 +8,10 @@ const ART := "res://assets/sprites/kickoff/%s.png"
 const INFO := {
 	"title": "Petit Pont",
 	"title_en": "Nutmeg",
-	"fr": "Flèches : courir et viser  Espace : tirer  Maj : passe",
-	"en": "Arrows: run and aim  Space: shoot  Shift: pass",
-	"goal_fr": "Marque dans le but de droite. Vise un coin avec haut ou bas en tirant !",
-	"goal_en": "Score in the right goal. Aim for a corner with up or down when you shoot!",
+	"fr": "Flèches : courir et viser  Espace : tirer ou tacler  Maj : passe",
+	"en": "Arrows: run and aim  Space: shoot or tackle  Shift: pass",
+	"goal_fr": "Marque dans le but de droite. Sans le ballon, tacle pour le reprendre !",
+	"goal_en": "Score in the right goal. Without the ball, tackle to win it back!",
 }
 const PW := 960.0
 const PH := 540.0
@@ -25,6 +25,12 @@ const AI_RUN := 148.0
 const AI_DRIBBLE := 125.0
 const SHOT := 560.0
 const PASS := 400.0
+const BOX := 270.0            # gardien en possession : les adversaires reculent à cette distance de sa ligne
+const SLIDE := 400.0          # tacle glissé : vitesse, durée, portée, temps pour se relever
+const SLIDE_T := 0.34
+const SLIDE_REACH := 32.0
+const GET_UP := 0.4
+const HOLD := 2.4             # et il relance au plus tard après ce temps
 # places de base de l'équipe qui attaque à droite : gardien puis joueurs de champ
 const POSTS := [Vector2(75, 290), Vector2(260, 190), Vector2(260, 390), Vector2(420, 230), Vector2(420, 350)]
 
@@ -44,6 +50,9 @@ var banner := ""
 var last_goal := 0
 var ai_think := 0.0
 var ai_aim := 0.0
+var slide_t := 0.0           # tacle du joueur dirigé en cours
+var up_t := 0.0              # puis il se relève
+var hold_t := 0.0            # depuis quand un gardien tient le ballon
 var fx := Fx.new()
 var clock := 0.0
 var cheer := 0.0
@@ -62,7 +71,7 @@ func setup(data: LevelData) -> void:
 			f.size = 0.62
 			f.min_x = 0.0
 			f.max_x = PW
-			men.append({"team": team, "i": i, "fig": f, "face": Vector2.RIGHT if team == 0 else Vector2.LEFT, "cd": 0.0, "pos": Vector2.ZERO})
+			men.append({"team": team, "i": i, "fig": f, "face": Vector2.RIGHT if team == 0 else Vector2.LEFT, "cd": 0.0, "down": 0.0, "roll": Vector2.ZERO, "pos": Vector2.ZERO})
 	_kickoff(0)
 
 func _post(team: int, i: int) -> Vector2:
@@ -73,10 +82,13 @@ func _kickoff(team: int) -> void:
 	for m in men:
 		m.pos = _post(m.team, m.i)
 		m.cd = 0.0
+		m.down = 0.0
 		m.fig.reset(m.pos, 1 if m.team == 0 else -1)
 	ball = Vector2(PW / 2, MID_Y)
 	ball_v = Vector2.ZERO
 	owner_i = -1
+	slide_t = 0.0
+	up_t = 0.0
 	var first: Dictionary = men[team * 5 + 3]
 	first.pos = ball + Vector2(-26 if team == 0 else 26, 0)
 	first.fig.reset(first.pos, first.fig.facing)
@@ -111,6 +123,7 @@ func _physics_process(delta: float) -> void:
 			_ai(k, delta)
 	for m in men:
 		m.cd = maxf(0.0, m.cd - delta)
+		m.down = maxf(0.0, m.down - delta)
 	_ball(delta)
 
 ## Le joueur dirigé est celui qui a le ballon, sinon le plus proche ; il ne change pas pour quelques pixels.
@@ -118,6 +131,8 @@ func _select() -> void:
 	if owner_i >= 0 and men[owner_i].team == 0:
 		if owner_i != 0:
 			sel = owner_i
+		return
+	if slide_t > 0.0 or up_t > 0.0:
 		return
 	var near := _nearest(0, ball + ball_v * 0.25, true)
 	if men[near].pos.distance_to(ball) + 25.0 < men[sel].pos.distance_to(ball):
@@ -155,8 +170,24 @@ func _run(m: Dictionary, dir: Vector2, speed: float, delta: float) -> void:
 func _player(delta: float) -> void:
 	var m: Dictionary = men[sel]
 	var dir := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down")).normalized()
+	if owner_i == sel:
+		slide_t = 0.0
+		up_t = 0.0
+	if slide_t > 0.0:
+		slide_t -= delta
+		_run(m, m.face, SLIDE * (0.45 + 0.55 * clampf(slide_t / SLIDE_T, 0.0, 1.0)), delta)
+		fx.puff(m.pos - m.face * 14.0, Color(0.55, 0.85, 0.45, 0.35), 1)
+		if slide_t <= 0.0:
+			up_t = GET_UP
+		return
+	if up_t > 0.0:
+		up_t -= delta
+		_run(m, Vector2.ZERO, 0.0, delta)
+		return
 	_run(m, dir, DRIBBLE if owner_i == sel else RUN, delta)
 	if owner_i != sel:
+		if Input.is_action_just_pressed("ui_accept"):
+			_slide(m, dir)
 		return
 	if Input.is_action_just_pressed("ui_accept"):
 		_kick(sel, _aim(m, dir) * SHOT)
@@ -166,6 +197,15 @@ func _player(delta: float) -> void:
 			var lead: Vector2 = men[to].pos + Vector2(30, 0)
 			_kick(sel, (lead - ball).normalized() * PASS)
 			sel = to
+
+## Tacle : on plonge dans la direction de la course, ou vers le ballon s'il est tout près ou à l'arrêt.
+func _slide(m: Dictionary, dir: Vector2) -> void:
+	var to: Vector2 = ball - m.pos
+	if dir == Vector2.ZERO or (to.length() < 110.0 and dir.dot(to.normalized()) > 0.3):
+		dir = to.normalized()
+	m.face = dir if dir != Vector2.ZERO else m.face
+	slide_t = SLIDE_T
+	Snd.play(self, "swish", 1.2)
 
 ## Près du but, haut et bas choisissent le coin ; ailleurs on tire dans la direction de la course.
 func _aim(m: Dictionary, dir: Vector2) -> Vector2:
@@ -220,6 +260,8 @@ func _ai(k: int, delta: float) -> void:
 			speed = 140.0
 		if owner_i < 0 and ball_v.length() < 120.0 and ball.distance_to(to) < 90.0:
 			to = ball
+	elif owner_i >= 0 and men[owner_i].i == 0:
+		to = _restart_spot(m, men[owner_i].team)
 	elif m.team == 1 and (k == _nearest(1, ball, true) or (owner_i >= 0 and men[owner_i].team == 0 and m.pos.distance_to(ball) < 130.0)):
 		to = ball + ball_v * 0.2
 	else:
@@ -227,16 +269,48 @@ func _ai(k: int, delta: float) -> void:
 		var base := _post(m.team, m.i)
 		to = base + Vector2((ball.x - PW / 2) * 0.55 + atk * (60.0 if owner_i >= 0 and men[owner_i].team == m.team else 0.0), (ball.y - MID_Y) * 0.35)
 	var d: Vector2 = to - m.pos
+	if m.down > 0.0:
+		var face: Vector2 = m.face
+		_run(m, m.roll.normalized(), m.roll.length() * m.down, delta)
+		m.face = face.rotated(7.0 * m.down * delta)
+		return
 	_run(m, d.normalized() if d.length() > 6.0 else Vector2.ZERO, minf(speed, d.length() / delta), delta)
+
+## Un gardien tient le ballon : les siens s'écartent pour recevoir, les autres sortent de la surface.
+func _restart_spot(m: Dictionary, holder: int) -> Vector2:
+	var p := _post(m.team, m.i)
+	if m.team == holder:
+		return Vector2(p.x, MID_Y + (p.y - MID_Y) * 1.6)
+	p.x += (ball.x - PW / 2) * 0.4
+	p.x = maxf(p.x, FIELD.position.x + BOX) if holder == 0 else minf(p.x, FIELD.end.x - BOX)
+	return p
+
+## Distance de l'adversaire le plus proche de la trajectoire d'une relance vers p.
+func _lane(team: int, p: Vector2) -> float:
+	var best := INF
+	for o in men:
+		if o.team != team:
+			best = minf(best, o.pos.distance_to(Geometry2D.get_closest_point_to_segment(o.pos, ball, p)))
+	return best
 
 func _ai_carrier(k: int, m: Dictionary, atk: float, goal_x: float, delta: float) -> void:
 	if m.i == 0:
-		# relance du gardien vers un partenaire
+		# relance du gardien vers le partenaire le mieux démarqué, une fois la voie libre
 		_run(m, Vector2.ZERO, 0.0, delta)
+		m.face = Vector2(atk, 0)
+		hold_t += delta
 		ai_think -= delta
 		if ai_think <= 0.0:
-			var to: Vector2 = men[m.team * 5 + rng.randi_range(1, 4)].pos
-			_kick(k, (to - ball).normalized() * PASS * 1.1)
+			var best := Vector2.ZERO
+			var free := -1.0
+			for i in range(1, 5):
+				var p: Vector2 = men[m.team * 5 + i].pos
+				var lane := _lane(m.team, p)
+				if lane > free and p.distance_to(ball) > 70.0:
+					free = lane
+					best = p
+			if free > 55.0 or (hold_t > HOLD and free >= 0.0):
+				_kick(k, (best - ball).normalized() * PASS * 1.1)
 		return
 	ai_think -= delta
 	if ai_think <= 0.0:
@@ -261,7 +335,8 @@ func _ball(delta: float) -> void:
 		var m: Dictionary = men[k]
 		if m.cd > 0.0 or k == owner_i:
 			continue
-		var reach := 22.0 if m.i == 0 else 17.0
+		var sliding := k == sel and slide_t > 0.0
+		var reach := 22.0 if m.i == 0 else (SLIDE_REACH if sliding else 17.0)
 		var feet: Vector2 = m.pos
 		if feet.distance_to(ball) > reach:
 			continue
@@ -273,9 +348,17 @@ func _ball(delta: float) -> void:
 				m.cd = 0.5
 				continue
 			men[owner_i].cd = 0.7
+			if sliding:
+				men[owner_i].cd = 1.1
+				men[owner_i].down = 0.8
+				# il roule sur le côté
+				var side: Vector2 = m.face.orthogonal()
+				men[owner_i].roll = side * (70.0 if side.dot(men[owner_i].pos - m.pos) >= 0.0 else -70.0)
+				fx.shake(4.0)
 			fx.puff(ball, Color(0.75, 0.6, 0.4, 0.6), 6)
 			Snd.play(self, "swish", 0.7)
 		owner_i = k
+		hold_t = 0.0
 		m.cd = 0.0
 		ai_think = rng.randf_range(0.5, 0.9)
 		ai_aim = 0.0
@@ -344,8 +427,10 @@ func _draw() -> void:
 			draw_circle(ball + d * (26 + i * 17), 4.5 - i * 0.6, Color(1, 0.95, 0.5, 0.75 - i * 0.1))
 	for m in men:
 		draw_colored_polygon(Deco.oval(m.pos + Vector2(4, 6), Vector2(19, 17)), Color(0, 0.12, 0, 0.3))
-	for m in men:
-		_draw_man(m)
+	for lying in [true, false]:
+		for m in men:
+			if (m.down > 0.0) == lying:
+				_draw_man(m)
 	var b := Sprites.tex(ART % "ball")
 	draw_circle(ball + Vector2(3, 5), BALL_R + 1, Color(0, 0.12, 0, 0.35))
 	draw_circle(ball, BALL_R + 3.5, Deco.INK)
@@ -364,8 +449,17 @@ func _draw_man(m: Dictionary) -> void:
 	var sw := sin(clock * 15.0 + m.i * 1.7) if running else 0.0
 	var leg := team + ("_14" if dark else "_13")
 	var arm := team + ("_12" if dark else "_11")
-	_limb_at(leg, m, Vector2(-7 + sw * 9.0 + (12.0 if kick else 0.0), 7))
-	_limb_at(leg, m, Vector2(-7 - sw * 9.0, -7))
+	# au sol : jambes tendues, devant pour qui tacle, en croix pour qui est taclé
+	var slide: bool = is_same(m, men[sel]) and (slide_t > 0.0 or up_t > 0.15)
+	if slide:
+		_limb_at(leg, m, Vector2(17, 4))
+		_limb_at(leg, m, Vector2(8, -7), -0.6)
+	elif m.down > 0.0:
+		_limb_at(leg, m, Vector2(-26, 8), 0.5)
+		_limb_at(leg, m, Vector2(-26, -8), -0.5)
+	else:
+		_limb_at(leg, m, Vector2(-7 + sw * 9.0 + (12.0 if kick else 0.0), 7))
+		_limb_at(leg, m, Vector2(-7 - sw * 9.0, -7))
 	_limb_at(arm, m, Vector2(-4, 13), 0.9 - sw * 0.5)
 	_limb_at(arm, m, Vector2(-4, -13), -0.9 - sw * 0.5)
 	var t := Sprites.tex(ART % (team + "_" + str(4 if dark else [5, 1, 3, 2][m.i % 4])))
