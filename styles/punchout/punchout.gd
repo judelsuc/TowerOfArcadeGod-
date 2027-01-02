@@ -1,5 +1,7 @@
 extends StyleBase
 ## Punch-Out!! : le boxeur est vu de dos, le champion annonce ses coups, on esquive puis on punit.
+## La variation choisit un champion (ses coups, son rythme) et ses deux enchaînements, répétés en boucle :
+## un avant la première chute, un autre après. On gagne en les apprenant.
 
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
@@ -8,8 +10,15 @@ const INFO := {
 	"title_en": "Nose Buster",
 	"fr": "←→ : esquiver  ↓ : garde  Espace : frapper  Maj : uppercut (1 étoile)",
 	"en": "←→: dodge  ↓: block  Space: punch  Shift: uppercut (1 star)",
-	"goal_fr": "Esquive quand son gant clignote, puis frappe. Rouge : la garde ne suffit pas !",
-	"goal_en": "Dodge when his glove flashes, then hit back. Red: blocking won't save you!",
+	"goal_fr": "Apprends son enchaînement : il le répète ! Esquive, puis frappe. Rouge : pas de garde !",
+	"goal_en": "Learn his routine: he repeats it! Dodge, then hit back. Red: no blocking!",
+}
+const RULES := {
+	"boxer": [["0", "Le Métronome", "The Metronome"], ["1", "Le Nerveux", "The Twitcher"], ["2", "Le Bourrin", "The Brute"],
+		["3", "Le Feinteur", "The Faker"], ["4", "Le Tourbillon", "The Whirlwind"], ["5", "Le Crescendo", "The Crescendo"]],
+	"guard": [["normal", "", ""], ["none", "garde interdite", "no blocking"], ["iron", "garde en béton : elle arrête même le rouge", "iron guard: blocks even red"]],
+	"start": [["normal", "", ""], ["stars", "2 étoiles offertes", "2 free stars"], ["angry", "il est déjà en colère", "he is already angry"]],
+	"falls": [["two", "", ""], ["one", "une seule chute suffit, mais il est costaud", "one knockdown wins, but he is tough"]],
 }
 const PW := 960.0
 const PH := 540.0
@@ -17,6 +26,26 @@ const DODGE_LEN := 0.42
 const DODGE_CD := 0.62
 const STRIKE_LEN := 0.3
 const COUNTER_WINDOW := 0.14
+## Annonce (s), dégâts. Feinte : le gant clignote sans « ! », le vrai coup part juste après.
+## Balayage : il faut esquiver du côté de la flèche.
+const MOVES := {
+	"jab": [0.42, 9.0], "hook": [0.62, 14.0], "smash": [0.85, 22.0], "feint": [0.45, 14.0], "swing": [0.72, 16.0],
+}
+## « moves » : coups tirés au sort (répétés = plus fréquents). « combo » : coups d'affilée, au moins et au plus.
+const BOXERS := [
+	{"fr": "LE MÉTRONOME", "en": "THE METRONOME", "tip_fr": "Gauche, droite, gauche…", "tip_en": "Left, right, left...",
+		"moves": ["hook", "hook", "hook", "smash"], "combo": [1, 2], "tell": 1.0, "pause": 0.8, "skin": "d98a5a", "hair": "5a2fd0", "short": "3f4ad8"},
+	{"fr": "LE NERVEUX", "en": "THE TWITCHER", "tip_fr": "Il tape vite, et par rafales !", "tip_en": "Fast hands, long flurries!",
+		"moves": ["jab", "jab", "jab", "hook"], "combo": [2, 3], "tell": 1.0, "pause": 0.75, "skin": "f0b48a", "hair": "ff7a1a", "short": "1f9a5a"},
+	{"fr": "LE BOURRIN", "en": "THE BRUTE", "tip_fr": "Lent, mais il cogne fort.", "tip_en": "Slow, but he hits hard.",
+		"moves": ["smash", "smash", "hook"], "combo": [1, 2], "tell": 0.95, "pause": 1.0, "skin": "9a5a3a", "hair": "1a1626", "short": "b02a2a"},
+	{"fr": "LE FEINTEUR", "en": "THE FAKER", "tip_fr": "Pas de « ! » ? C'est une feinte.", "tip_en": "No \"!\"? It's a fake.",
+		"moves": ["feint", "feint", "hook", "jab"], "combo": [1, 2], "tell": 1.0, "pause": 0.8, "skin": "e8a070", "hair": "e84aa8", "short": "6a2fb0"},
+	{"fr": "LE TOURBILLON", "en": "THE WHIRLWIND", "tip_fr": "Esquive du côté de la flèche !", "tip_en": "Dodge towards the arrow!",
+		"moves": ["swing", "swing", "swing", "jab"], "combo": [1, 3], "tell": 1.0, "pause": 0.85, "skin": "c87a4a", "hair": "2fc8d8", "short": "e0a020"},
+	{"fr": "LE CRESCENDO", "en": "THE CRESCENDO", "tip_fr": "Plus il a mal, plus il va vite.", "tip_en": "The more it hurts, the faster he goes.",
+		"moves": ["hook", "jab", "smash", "swing"], "combo": [1, 2], "tell": 1.15, "pause": 0.9, "skin": "b86848", "hair": "f0e0c0", "short": "20242f"},
+]
 
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
@@ -43,8 +72,14 @@ var e_red := false
 var e_open := 0.0           # durée d'ouverture restante
 var e_hit := 0.0            # secousse après un coup reçu
 var e_downs := 0
-var tell_len := 0.6
-var pause_min := 0.7
+var boxer: Dictionary = BOXERS[0]
+var rules: Dictionary = {}
+var routines: Array = []     # deux enchaînements : liste de combos, un combo = liste de [coup, côté]
+var combo_i := 0
+var move_i := 0
+var e_move := "hook"
+var e_fake := false          # le gant clignote, mais le coup ne part pas encore
+var tempo := 1.0
 
 var round_time := 90.0
 var msg := ""
@@ -65,10 +100,50 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	round_time = data.params.get("po_time", 90.0)
 	e_max = data.params.get("po_hp", 100.0)
+	rules = data.params.rules
+	if rules.falls == "one":
+		e_max *= 1.5
 	e_hp = e_max
-	tell_len = rng.randf_range(0.55, 0.7)
-	pause_min = rng.randf_range(0.5, 0.9)
-	e_t = 1.2
+	stars = 2 if rules.start == "stars" else 0
+	boxer = BOXERS[int(rules.boxer)]
+	tempo = rng.randf_range(0.92, 1.08)
+	for k in 2:
+		routines.append(_routine(3 + k))
+	e_t = 2.2
+	_say(boxer.tip_fr, boxer.tip_en, Color("ffe66b"))
+	msg_t = 2.2
+
+## Un enchaînement de n combos ; deux combos qui se suivent ne sont jamais pareils.
+func _routine(n: int) -> Array:
+	var out: Array = []
+	var side := 1 if rng.randf() < 0.5 else -1
+	while out.size() < n:
+		var combo: Array = []
+		for i in rng.randi_range(boxer.combo[0], boxer.combo[1]):
+			# le Métronome alterne toujours ; les autres changent de côté quand ça leur chante
+			side = -side if boxer.fr == "LE MÉTRONOME" or rng.randf() < 0.6 else side
+			combo.append([boxer.moves[rng.randi_range(0, boxer.moves.size() - 1)], side])
+		if out.is_empty() or str(out.back()) != str(combo):
+			out.append(combo)
+	return out
+
+func _combo() -> Array:
+	var r: Array = routines[mini(e_downs, 1)]
+	return r[combo_i % r.size()]
+
+func _pace() -> float:
+	var k: float = boxer.tell * tempo * (0.88 if e_downs > 0 or rules.start == "angry" else 1.0)
+	return k * lerpf(0.68, 1.0, e_hp / e_max) if boxer.fr == "LE CRESCENDO" else k
+
+func _tell() -> void:
+	var m: Array = _combo()[move_i]
+	e_state = "tell"
+	e_move = m[0]
+	e_side = m[1]
+	e_red = e_move == "smash"
+	e_fake = e_move == "feint"
+	e_t = MOVES[e_move][0] * _pace()
+	Snd.play(self, "good", 0.7 if e_red else (2.1 if e_fake else 1.6))
 
 func _tapped(action: String) -> bool:
 	if Input.is_action_just_pressed(action) or queued == action:
@@ -134,7 +209,11 @@ func _player(delta: float) -> void:
 		p_t = 0.22
 		_hit(5.0)
 	elif Input.is_action_pressed("ui_down"):
-		p_state = "block"
+		if rules.guard == "none":
+			if msg_t <= 0.0:
+				_say("GARDE INTERDITE !", "NO BLOCKING!", Color("ffb08a"))
+		else:
+			p_state = "block"
 
 func _hit(dmg: float) -> void:
 	match e_state:
@@ -142,16 +221,17 @@ func _hit(dmg: float) -> void:
 			_damage(dmg)
 			e_open -= 0.1
 		"tell":
-			if e_t <= COUNTER_WINDOW:
+			if e_t <= COUNTER_WINDOW and not e_fake:
 				stars = mini(3, stars + 1)
 				_say("CONTRE ! +1 ÉTOILE", "COUNTER! +1 STAR", Color("ffdd44"))
 				_damage(dmg + 5.0)
 				if e_state != "down":
+					_next_combo()
 					e_state = "open"
 					e_open = 0.9
 			else:
 				_blocked()
-		"guard", "strike":
+		"guard", "strike", "feint":
 			_blocked()
 
 func _blocked() -> void:
@@ -179,7 +259,7 @@ func _damage(dmg: float) -> void:
 		cheer = 3.0
 		Snd.play(self, "big", 0.8)
 		fx.puff(Vector2(480, 420), Color(1, 1, 1, 0.6), 16)
-		if e_downs >= 2:
+		if e_downs >= (1 if rules.falls == "one" else 2):
 			_say("K.O. !", "K.O.!", Color("ffdd44"))
 			_end(true)
 
@@ -188,19 +268,31 @@ func _enemy(delta: float) -> void:
 	match e_state:
 		"guard":
 			if e_t <= 0.0:
-				e_state = "tell"
-				Snd.play(self, "good", 1.6 if not e_red else 0.7)
-				e_side = 1 if rng.randf() < 0.5 else -1
-				e_red = rng.randf() < 0.35
-				e_t = tell_len * (0.8 if e_downs > 0 else 1.0)
+				_tell()
 		"tell":
 			if e_t <= 0.0:
-				e_state = "strike"
-				e_t = STRIKE_LEN
-				_strike()
+				if e_fake:
+					# le gant revient, puis repart pour de bon
+					e_fake = false
+					e_state = "feint"
+					e_t = 0.3
+				else:
+					e_state = "strike"
+					e_t = STRIKE_LEN
+					_strike()
+		"feint":
+			if e_t <= 0.0:
+				e_state = "tell"
+				e_t = 0.42 * _pace()
+				Snd.play(self, "good", 1.6)
 		"strike":
 			if e_t <= 0.0:
-				_guard()
+				if move_i + 1 < _combo().size():
+					move_i += 1
+					_tell()
+				else:
+					_next_combo()
+					_guard()
 		"open":
 			e_open -= delta
 			if e_open <= 0.0:
@@ -208,33 +300,53 @@ func _enemy(delta: float) -> void:
 		"down":
 			if e_t <= 0.0:
 				e_hp = e_max * 0.6
-				_say("IL SE RELÈVE !", "HE GETS UP!", Color("ff8866"))
+				combo_i = 0
+				move_i = 0
+				_say("IL CHANGE D'ENCHAÎNEMENT !", "NEW ROUTINE!", Color("ff8866"))
+				msg_t = 1.6
 				_guard()
 
 func _guard() -> void:
 	e_state = "guard"
-	e_t = rng.randf_range(pause_min, pause_min + 0.7)
+	e_t = boxer.pause * tempo
+
+func _next_combo() -> void:
+	combo_i += 1
+	move_i = 0
 
 func _strike() -> void:
-	if p_state == "dodge":
-		_say("ESQUIVÉ ! FRAPPE !", "DODGED! HIT HIM!", Color("66ffcc"))
+	var last := move_i + 1 >= _combo().size()
+	var wrong := p_state == "dodge" and e_move == "swing" and p_side == e_side
+	if p_state == "dodge" and not wrong:
 		GameManager.add_score(5)
-		e_state = "open"
-		e_open = 1.45
-	elif p_state == "block" and not e_red:
+		if last:
+			_say("ESQUIVÉ ! FRAPPE !", "DODGED! HIT HIM!", Color("66ffcc"))
+			_open(1.45 + 0.3 * move_i)
+		else:
+			_say("ESQUIVÉ !", "DODGED!", Color("66ffcc"))
+	elif p_state == "block" and (not e_red or rules.guard == "iron"):
 		_say("PARÉ", "BLOCKED IT", Color("66ccff"))
-		e_state = "open"
-		e_open = 0.6
+		if last:
+			_open(0.6)
 	else:
-		p_hp = maxf(0.0, p_hp - (20.0 if e_red else 14.0))
+		p_hp = maxf(0.0, p_hp - MOVES[e_move][1])
 		p_state = "hurt"
 		p_t = 0.5
+		move_i = _combo().size() - 1  # touché : il ne s'acharne pas
 		fx.shake(13.0)
 		freeze = 0.08
 		flash = 0.25
 		Snd.play(self, "hurt")
 		stars = 0
-		_say("TOUCHÉ !", "OUCH!", Color("ff5555"))
+		if wrong:
+			_say("MAUVAIS CÔTÉ !", "WRONG SIDE!", Color("ff5555"))
+		else:
+			_say("TOUCHÉ !", "OUCH!", Color("ff5555"))
+
+func _open(t: float) -> void:
+	_next_combo()
+	e_state = "open"
+	e_open = t
 
 func _say(fr: String, en: String, col: Color) -> void:
 	msg = fr if SaveSystem.lang == "fr" else en
@@ -254,7 +366,7 @@ func _end(victory: bool) -> void:
 func _draw() -> void:
 	draw_set_transform(fx.offset)
 	_draw_arena()
-	_draw_enemy(Color("d98a5a"))
+	_draw_enemy(Color(boxer.skin))
 	for h in hits:
 		Deco.impact(self, h.p, h.r, h.t / 0.22, Color("ffb03a"))
 	_draw_player(Color(palette.get("player", "ffee00")))
@@ -266,7 +378,7 @@ func _draw() -> void:
 	Deco.life(self, Rect2(580, 28, 340, 24), e_hp / e_max, e_late, Color("ff5a4a"), false)
 	var fr := SaveSystem.lang == "fr"
 	UiTheme.text(self, Vector2(44, 80), "TOI" if fr else "YOU", 14, Color("ffe66b"))
-	UiTheme.text(self, Vector2(916, 80), "CHAMPION", 14, Color("ffb08a"), 1)
+	UiTheme.text(self, Vector2(916, 80), boxer.fr if fr else boxer.en, 14, Color("ffb08a"), 1)
 	UiTheme.text(self, Vector2(480, 56), "%d" % ceili(maxf(0.0, round_time)), 30, Color.WHITE, 0)
 	for i in 3:
 		_star(Vector2(130 + i * 34, 74), 14, Color("ffd23b") if i < stars else Color("4a4060"))
@@ -345,7 +457,7 @@ func _draw_enemy(col: Color) -> void:
 	if e_state == "down":
 		Deco.limb(self, [f + Vector2(40, -8), f + Vector2(110, -16), f + Vector2(150, 6)], col, 26.0)
 		Deco.limb(self, [f + Vector2(-70, -14), f + Vector2(20, -14)], col, 56.0)
-		Deco.limb(self, [f + Vector2(24, -12), f + Vector2(52, -10)], Color("3f4ad8"), 50.0)
+		Deco.limb(self, [f + Vector2(24, -12), f + Vector2(52, -10)], Color(boxer.short), 50.0)
 		_glove(f + Vector2(-40, 26), 25, red, f + Vector2(-80, 0))
 		_glove(f + Vector2(-10, -46), 25, red, f + Vector2(-60, -20))
 		_head(f + Vector2(-128, -18), col, true)
@@ -377,7 +489,7 @@ func _draw_enemy(col: Color) -> void:
 	for i in 2:
 		draw_line(chest + Vector2(-20, 46 + i * 17), chest + Vector2(20, 46 + i * 17), shade, 3.0)
 	# short et ceinture de champion
-	Deco.shape(self, PackedVector2Array([hip + Vector2(-39, -8), hip + Vector2(39, -8), hip + Vector2(50, 44), hip + Vector2(5, 42), hip + Vector2(0, 24), hip + Vector2(-5, 42), hip + Vector2(-50, 44)]), Color("3f4ad8"), ink, 4.0)
+	Deco.shape(self, PackedVector2Array([hip + Vector2(-39, -8), hip + Vector2(39, -8), hip + Vector2(50, 44), hip + Vector2(5, 42), hip + Vector2(0, 24), hip + Vector2(-5, 42), hip + Vector2(-50, 44)]), Color(boxer.short), ink, 4.0)
 	for s in [-1, 1]:
 		draw_line(hip + Vector2(s * 37, -2), hip + Vector2(s * 46, 40), Color("fff4e0"), 5.0)
 	Deco.box(self, Rect2(hip + Vector2(-41, -16), Vector2(82, 15)), Color("ffd23b"), 5)
@@ -393,7 +505,7 @@ func _draw_enemy(col: Color) -> void:
 			g = chest + Vector2(s * 74, 84)
 		elif e_state == "tell" and s == e_side:
 			g = chest + Vector2(s * 112, -62)
-			var warn := Color("ff2200") if e_red else Color("ffe622")
+			var warn := Color("ff2200") if e_red else (Color("b070ff") if e_move == "swing" else Color("ffe622"))
 			gc = warn if fmod(clock, 0.14) < 0.07 else Color.WHITE
 			r = 31.0
 			Deco.glow(self, g, 84, Color(warn, 0.7))
@@ -403,7 +515,14 @@ func _draw_enemy(col: Color) -> void:
 			for k in 5:
 				draw_line(chest + Vector2(s * (20 + k * 9), 20), g + Vector2(s * (k * 9 - 6), -40), Color(1, 1, 1, 0.35), 4.0)
 		_arm(chest + Vector2(s * 54, -2), g, Vector2(s * 28, 20), body, 23.0, r, gc)
-	if e_state == "tell":
+	if e_state == "tell" and e_move == "swing":
+		# flèche vers le côté sûr
+		var q := Vector2(480 - e_side * 210, 330)
+		var k := 1.0 + 0.12 * sin(clock * 18.0)
+		for w in [[46.0, Deco.INK], [36.0, Color("c89aff")]]:
+			var z: float = w[0] * k
+			draw_colored_polygon(PackedVector2Array([q + Vector2(-e_side * z, 0), q + Vector2(e_side * z * 0.5, -z * 0.9), q + Vector2(e_side * z * 0.5, z * 0.9)]), w[1])
+	if e_state == "tell" and not e_fake:
 		Deco.impact(self, head + Vector2(0, -78), 34, 1.0, Color("ff3311") if e_red else Color("ffb03a"))
 		UiTheme.text(self, head + Vector2(1, -64), "!", 34, Color("c01010"), 0)
 	if e_state == "open":
@@ -417,7 +536,7 @@ func _head(h: Vector2, body: Color, dizzy: bool) -> void:
 		Deco.ball(self, h + Vector2(s * 35, 0), Vector2(8, 11), body, ink, 3.0)
 	Deco.shape(self, PackedVector2Array([h + Vector2(-32, -26), h + Vector2(-20, -40), h + Vector2(20, -40), h + Vector2(32, -26), h + Vector2(34, 8), h + Vector2(24, 30), h + Vector2(10, 38), h + Vector2(-10, 38), h + Vector2(-24, 30), h + Vector2(-34, 8)]), body, ink, 4.0)
 	# crête
-	Deco.shape(self, PackedVector2Array([h + Vector2(-13, -32), h + Vector2(-18, -56), h + Vector2(-8, -50), h + Vector2(-3, -66), h + Vector2(5, -50), h + Vector2(16, -58), h + Vector2(13, -32)]), Color("5a2fd0"), ink, 3.0)
+	Deco.shape(self, PackedVector2Array([h + Vector2(-13, -32), h + Vector2(-18, -56), h + Vector2(-8, -50), h + Vector2(-3, -66), h + Vector2(5, -50), h + Vector2(16, -58), h + Vector2(13, -32)]), Color(boxer.hair), ink, 3.0)
 	for s in [-1, 1]:
 		var e := h + Vector2(s * 14, -6)
 		if dizzy:

@@ -13,11 +13,17 @@ const INFO := {
 	"goal_fr": "Marque dans le but de droite. Sans le ballon, tacle pour le reprendre !",
 	"goal_en": "Score in the right goal. Without the ball, tackle to win it back!",
 }
+const RULES := {
+	"edges": [["line", "touches et corners", "throw-ins and corners"], ["wall", "les bords renvoient le ballon", "the ball bounces off the sides"], ["loop", "sortie en haut, retour en bas", "the ball wraps top to bottom"]],
+	"keeper": [["yes", "", ""], ["no", "sans gardien, petits buts", "no keepers, small goals"]],
+	"ball": [["sticky", "", ""], ["loose", "ballon libre, pas collé au pied", "loose ball, not glued to your feet"], ["soap", "ballon savonnette", "slippery ball"]],
+	"foes": [["even", "", ""], ["press", "ils pressent à deux", "they press in pairs"], ["bus", "défense en bloc", "they park the bus"]],
+	"team": [["five", "", ""], ["three", "trois contre trois", "three a side"]],
+}
 const PW := 960.0
 const PH := 540.0
 const FIELD := Rect2(50, 70, 860, 440)
 const MID_Y := 290.0
-const GOAL_H := 75.0          # demi-hauteur du but
 const BALL_R := 7.0
 const RUN := 185.0
 const DRIBBLE := 160.0
@@ -25,6 +31,7 @@ const AI_RUN := 148.0
 const AI_DRIBBLE := 125.0
 const SHOT := 560.0
 const PASS := 400.0
+const OFF := Vector2(-5000, -5000)  # joueur absent de cette variation
 const BOX := 270.0            # gardien en possession : les adversaires reculent à cette distance de sa ligne
 const SLIDE := 400.0          # tacle glissé : vitesse, durée, portée, temps pour se relever
 const SLIDE_T := 0.34
@@ -34,6 +41,10 @@ const HOLD := 2.4             # et il relance au plus tard après ce temps
 # places de base de l'équipe qui attaque à droite : gardien puis joueurs de champ
 const POSTS := [Vector2(75, 290), Vector2(260, 190), Vector2(260, 390), Vector2(420, 230), Vector2(420, 350)]
 
+var goal_h := 75.0           # demi-hauteur du but
+var rules: Dictionary = {}
+var last_team := 0           # dernier à avoir touché le ballon, pour les touches
+var out_t := 0.0
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
 var finished := false
@@ -65,13 +76,17 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	target = data.params.get("ko_target", 2)
 	time_left = data.params.get("ko_time", 90.0)
+	rules = data.params.rules
+	if rules.keeper == "no":
+		goal_h = 46.0
 	for team in 2:
 		for i in POSTS.size():
 			var f := Figure.new()
 			f.size = 0.62
 			f.min_x = 0.0
 			f.max_x = PW
-			men.append({"team": team, "i": i, "fig": f, "face": Vector2.RIGHT if team == 0 else Vector2.LEFT, "cd": 0.0, "down": 0.0, "roll": Vector2.ZERO, "pos": Vector2.ZERO})
+			men.append({"team": team, "i": i, "fig": f, "face": Vector2.RIGHT if team == 0 else Vector2.LEFT, "cd": 0.0, "down": 0.0, "roll": Vector2.ZERO, "pos": Vector2.ZERO,
+				"on": not (i == 0 and rules.keeper == "no") and not (i == 2 and rules.team == "three")})
 	_kickoff(0)
 
 func _post(team: int, i: int) -> Vector2:
@@ -80,7 +95,7 @@ func _post(team: int, i: int) -> Vector2:
 
 func _kickoff(team: int) -> void:
 	for m in men:
-		m.pos = _post(m.team, m.i)
+		m.pos = _post(m.team, m.i) if m.on else OFF
 		m.cd = 0.0
 		m.down = 0.0
 		m.fig.reset(m.pos, 1 if m.team == 0 else -1)
@@ -116,10 +131,12 @@ func _physics_process(delta: float) -> void:
 	if time_left <= 0.0:
 		_end(goals[0] > goals[1])
 		return
+	if out_t > 0.0:
+		out_t -= delta
 	_select()
 	_player(delta)
 	for k in men.size():
-		if k != sel:
+		if k != sel and men[k].on:
 			_ai(k, delta)
 	for m in men:
 		m.cd = maxf(0.0, m.cd - delta)
@@ -211,9 +228,18 @@ func _slide(m: Dictionary, dir: Vector2) -> void:
 func _aim(m: Dictionary, dir: Vector2) -> Vector2:
 	var face: Vector2 = dir if dir != Vector2.ZERO else m.face
 	if m.pos.x > 480.0 and face.x > -0.1:
-		var y := MID_Y + signf(face.y) * GOAL_H * 0.72 if absf(face.y) > 0.2 else clampf(m.pos.y, MID_Y - GOAL_H * 0.5, MID_Y + GOAL_H * 0.5)
+		var y := MID_Y + signf(face.y) * goal_h * 0.72 if absf(face.y) > 0.2 else clampf(m.pos.y, MID_Y - goal_h * 0.5, MID_Y + goal_h * 0.5)
 		return (Vector2(FIELD.end.x + 10, y) - ball).normalized()
 	return face.normalized()
+
+## Deuxième adversaire le plus proche du ballon.
+func _second(p: Vector2) -> int:
+	var first := _nearest(1, p, true)
+	var best := -1
+	for k in range(6, 10):
+		if k != first and men[k].on and (best < 0 or men[k].pos.distance_squared_to(p) < men[best].pos.distance_squared_to(p)):
+			best = k
+	return best
 
 ## Partenaire démarqué, de préférence vers l'avant et dans la direction regardée.
 func _mate(m: Dictionary) -> int:
@@ -221,7 +247,7 @@ func _mate(m: Dictionary) -> int:
 	var top := -INF
 	for k in men.size():
 		var o: Dictionary = men[k]
-		if o.team != 0 or o.i == 0 or is_same(o, m):
+		if o.team != 0 or o.i == 0 or not o.on or is_same(o, m):
 			continue
 		var d: Vector2 = o.pos - m.pos
 		var foe: float = men[_nearest(1, o.pos, false)].pos.distance_to(o.pos)
@@ -251,22 +277,25 @@ func _ai(k: int, delta: float) -> void:
 	var speed := AI_RUN
 	if m.i == 0:
 		# le gardien suit le ballon sur sa ligne et sort si le ballon traîne
-		to = Vector2(_post(m.team, 0).x, clampf(ball.y, MID_Y - GOAL_H + 8, MID_Y + GOAL_H - 8))
+		to = Vector2(_post(m.team, 0).x, clampf(ball.y, MID_Y - goal_h + 8, MID_Y + goal_h - 8))
 		speed = 110.0
 		if owner_i < 0 and ball_v.x * atk < -200.0:
 			# plongeon vers l'endroit où le tir va passer
 			var t: float = (to.x - ball.x) / ball_v.x
-			to.y = clampf(ball.y + ball_v.y * t, MID_Y - GOAL_H + 8, MID_Y + GOAL_H - 8)
+			to.y = clampf(ball.y + ball_v.y * t, MID_Y - goal_h + 8, MID_Y + goal_h - 8)
 			speed = 140.0
 		if owner_i < 0 and ball_v.length() < 120.0 and ball.distance_to(to) < 90.0:
 			to = ball
 	elif owner_i >= 0 and men[owner_i].i == 0:
 		to = _restart_spot(m, men[owner_i].team)
-	elif m.team == 1 and (k == _nearest(1, ball, true) or (owner_i >= 0 and men[owner_i].team == 0 and m.pos.distance_to(ball) < 130.0)):
+	elif m.team == 1 and (k == _nearest(1, ball, true) or (rules.foes == "press" and k == _second(ball)) or (owner_i >= 0 and men[owner_i].team == 0 and rules.foes != "bus" and m.pos.distance_to(ball) < 130.0)):
 		to = ball + ball_v * 0.2
 	else:
 		# le bloc glisse avec le ballon ; les attaquants se proposent devant
 		var base := _post(m.team, m.i)
+		if rules.foes == "bus" and m.team == 1:
+			base.x = 690.0 if m.i < 3 else 600.0
+			base.y = MID_Y + (base.y - MID_Y) * 0.7
 		to = base + Vector2((ball.x - PW / 2) * 0.55 + atk * (60.0 if owner_i >= 0 and men[owner_i].team == m.team else 0.0), (ball.y - MID_Y) * 0.35)
 	var d: Vector2 = to - m.pos
 	if m.down > 0.0:
@@ -305,6 +334,8 @@ func _ai_carrier(k: int, m: Dictionary, atk: float, goal_x: float, delta: float)
 			var free := -1.0
 			for i in range(1, 5):
 				var p: Vector2 = men[m.team * 5 + i].pos
+				if not men[m.team * 5 + i].on:
+					continue
 				var lane := _lane(m.team, p)
 				if lane > free and p.distance_to(ball) > 70.0:
 					free = lane
@@ -320,17 +351,25 @@ func _ai_carrier(k: int, m: Dictionary, atk: float, goal_x: float, delta: float)
 	var dir: Vector2 = ((goal - m.pos).normalized() + Vector2(0, ai_aim)).normalized()
 	_run(m, dir, AI_DRIBBLE, delta)
 	if m.pos.distance_to(goal) < 230.0 and ai_think < 0.1:
-		_kick(k, (goal + Vector2(0, rng.randf_range(-1.35, 1.35) * GOAL_H) - ball).normalized() * SHOT * 0.8)
+		_kick(k, (goal + Vector2(0, rng.randf_range(-1.35, 1.35) * goal_h) - ball).normalized() * SHOT * 0.8)
 
 func _ball(delta: float) -> void:
 	if owner_i >= 0:
 		var o: Dictionary = men[owner_i]
-		var spot: Vector2 = o.pos + o.face * 17.0
-		ball = ball.lerp(spot, 1.0 - exp(-22.0 * delta))
+		last_team = o.team
+		var loose: bool = rules.ball == "loose" and o.i != 0
+		# ballon libre : poussé loin devant, il file tout droit si on tourne trop sec
+		if loose and ball.distance_to(o.pos) > 12.0 and o.face.dot((ball - o.pos).normalized()) < -0.2:
+			ball_v = (ball - o.pos).normalized() * 190.0
+			o.cd = 0.15
+			owner_i = -1
+			return
+		var spot: Vector2 = o.pos + o.face * ((23.0 + 7.0 * sin(clock * 9.0)) if loose else 17.0)
+		ball = ball.lerp(spot, 1.0 - exp(-(9.0 if loose else 22.0) * delta))
 		ball_v = Vector2.ZERO
 	else:
 		ball += ball_v * delta
-		ball_v *= exp(-0.75 * delta)
+		ball_v *= exp(-(0.3 if rules.ball == "soap" else 0.75) * delta)
 	for k in men.size():
 		var m: Dictionary = men[k]
 		if m.cd > 0.0 or k == owner_i:
@@ -357,6 +396,12 @@ func _ball(delta: float) -> void:
 				fx.shake(4.0)
 			fx.puff(ball, Color(0.75, 0.6, 0.4, 0.6), 6)
 			Snd.play(self, "swish", 0.7)
+		if owner_i < 0 and rules.ball == "soap" and m.i != 0 and ball_v.length() > 260.0 and not sliding:
+			# trop rapide pour être contrôlé : il rebondit sur le joueur
+			ball_v = (ball - m.pos).normalized() * ball_v.length() * 0.5
+			m.cd = 0.25
+			last_team = m.team
+			continue
 		owner_i = k
 		hold_t = 0.0
 		m.cd = 0.0
@@ -369,19 +414,63 @@ func _ball(delta: float) -> void:
 		ball.y = clampf(ball.y, FIELD.position.y + BALL_R, FIELD.end.y - BALL_R)
 
 func _edges() -> void:
-	var in_goal := absf(ball.y - MID_Y) < GOAL_H - BALL_R
+	var in_goal := absf(ball.y - MID_Y) < goal_h - BALL_R
 	if in_goal and ball.x > FIELD.end.x + 8:
 		_goal(0)
 		return
 	if in_goal and ball.x < FIELD.position.x - 8:
 		_goal(1)
 		return
+	if rules.edges == "line" and (ball.y < FIELD.position.y - BALL_R or ball.y > FIELD.end.y + BALL_R or (not in_goal and (ball.x < FIELD.position.x - BALL_R or ball.x > FIELD.end.x + BALL_R))):
+		_out()
+		return
+	if rules.edges == "line":
+		return
 	if not in_goal and (ball.x < FIELD.position.x + BALL_R or ball.x > FIELD.end.x - BALL_R):
 		ball.x = clampf(ball.x, FIELD.position.x + BALL_R, FIELD.end.x - BALL_R)
 		ball_v.x *= -0.6
+	if rules.edges == "loop":
+		if ball.y < FIELD.position.y or ball.y > FIELD.end.y:
+			ball.y = FIELD.end.y - 2.0 if ball.y < FIELD.position.y else FIELD.position.y + 2.0
+			trail.clear()
+			Snd.play(self, "swish", 1.8)
+		return
 	if ball.y < FIELD.position.y + BALL_R or ball.y > FIELD.end.y - BALL_R:
 		ball.y = clampf(ball.y, FIELD.position.y + BALL_R, FIELD.end.y - BALL_R)
 		ball_v.y *= -0.6
+
+## Touche, corner ou sortie de but : l'autre équipe remet en jeu là où le ballon est sorti.
+func _out() -> void:
+	var team := 1 - last_team
+	var at := Vector2(clampf(ball.x, FIELD.position.x + 12, FIELD.end.x - 12), clampf(ball.y, FIELD.position.y + 12, FIELD.end.y - 12))
+	var side_out := ball.y < FIELD.position.y or ball.y > FIELD.end.y
+	var own_end := (ball.x < PW / 2) == (team == 0)
+	var who := _nearest(team, at, true)
+	if not side_out and own_end and men[team * 5].on:
+		who = team * 5
+		at = _post(team, 0)
+	elif not side_out and not own_end:
+		at.y = FIELD.position.y + 12 if ball.y < MID_Y else FIELD.end.y - 12
+	men[who].pos = at
+	men[who].face = (Vector2(PW / 2, MID_Y) - at).normalized()
+	men[who].fig.reset(at, 1 if men[who].face.x > 0 else -1)
+	# les adversaires laissent de la place
+	for m in men:
+		if m.on and m.team != team and m.pos.distance_to(at) < 95.0:
+			m.pos = at + ((m.pos - at).normalized() if m.pos != at else men[who].face) * 95.0
+			m.pos = m.pos.clamp(FIELD.position, FIELD.end)
+			m.cd = 0.6
+	ball = at
+	ball_v = Vector2.ZERO
+	owner_i = who
+	hold_t = 0.0
+	ai_think = 0.6
+	ai_aim = 0.0
+	slide_t = 0.0
+	up_t = 0.0
+	out_t = 1.0
+	trail.clear()
+	Snd.play(self, "good", 1.4)
 
 func _goal(team: int) -> void:
 	goals[team] += 1
@@ -429,7 +518,7 @@ func _draw() -> void:
 		draw_colored_polygon(Deco.oval(m.pos + Vector2(4, 6), Vector2(19, 17)), Color(0, 0.12, 0, 0.3))
 	for lying in [true, false]:
 		for m in men:
-			if (m.down > 0.0) == lying:
+			if m.on and (m.down > 0.0) == lying:
 				_draw_man(m)
 	var b := Sprites.tex(ART % "ball")
 	draw_circle(ball + Vector2(3, 5), BALL_R + 1, Color(0, 0.12, 0, 0.35))
@@ -513,7 +602,7 @@ func _draw_pitch() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(x + 4, y - 17), Vector2(x + 18, y - 13 + sin(clock * 6.0) * 2.0), Vector2(x + 3, y - 8)]), Color("ffd23b"))
 
 func _draw_goal(g: int) -> void:
-	var r := Rect2(FIELD.position.x - 36, MID_Y - GOAL_H, 36, GOAL_H * 2) if g == 0 else Rect2(FIELD.end.x, MID_Y - GOAL_H, 36, GOAL_H * 2)
+	var r := Rect2(FIELD.position.x - 36, MID_Y - goal_h, 36, goal_h * 2) if g == 0 else Rect2(FIELD.end.x, MID_Y - goal_h, 36, goal_h * 2)
 	draw_rect(r, Color(0, 0.1, 0.05, 0.35))
 	for i in 13:
 		draw_line(r.position + Vector2(0, i * r.size.y / 12.0), r.position + Vector2(r.size.x, i * r.size.y / 12.0), Color(1, 1, 1, 0.55), 1.5)
@@ -537,5 +626,7 @@ func _draw_hud() -> void:
 	if banner != "":
 		var k := 1.0 + 0.12 * absf(sin(clock * 9.0))
 		UiTheme.text(self, Vector2(480, 225), banner, int(54 * k), Color("ffe66b") if last_goal == 0 else Color("ff8a7a"), 0)
+	elif out_t > 0.0:
+		UiTheme.text(self, Vector2(480, 96), "Remise en jeu" if fr else "Throw-in", 14, Color.WHITE, 0)
 	elif owner_i == sel and men[sel].pos.x > 640.0:
 		UiTheme.text(self, Vector2(480, 96), "Espace : tire !" if fr else "Space: shoot!", 14, Color("ffe66b"), 0)

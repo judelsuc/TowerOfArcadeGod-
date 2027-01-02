@@ -24,9 +24,10 @@ func setup(level_data: LevelData) -> void:
 	god_label.text = "⚡ %s" % data.god_name
 	god_label.add_theme_color_override("font_color", Color(palette.get("player", "ffee00")))
 	var challenge_label := _make_label(Vector2(100, 195), Vector2(760, 50), 13)
-	challenge_label.text = data.challenge
+	var rules := Variants.text(data.style_id, data.seed)
+	challenge_label.text = data.challenge if rules == "" else "%s %d : %s" % ["Variation", data.seed + 1, rules]
 	challenge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	challenge_label.add_theme_color_override("font_color", Color(palette.get("wall", "00ffff")).lightened(0.4))
+	challenge_label.add_theme_color_override("font_color", Color(palette.get("wall", "00ffff")).lightened(0.4) if rules == "" else Color("7dffb0"))
 	var anecdote_label := _make_label(Vector2(90, 245), Vector2(780, 112), 14)
 	anecdote_label.text = data.anecdote
 	anecdote_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
