@@ -5,10 +5,18 @@ extends StyleBase
 const INFO := {
 	"title": "Suivez le Guide",
 	"title_en": "Follow the Leader",
-	"fr": "Clic : choisir un métier en bas, puis toucher un lemming   Espace : accélérer",
-	"en": "Click: pick a job below, then tap a lemming   Space: speed up",
+	"fr": "Clic : métier en bas, puis un lemming (retoucher un barreur le libère)   Espace : accélérer",
+	"en": "Click: job below, then a lemming (tap a blocker again to free it)   Space: speed up",
 	"goal_fr": "Conduis assez de lemmings jusqu'à la porte. Ils marchent tout droit, même dans l'eau !",
 	"goal_en": "Lead enough lemmings to the door. They walk straight on, even into water!",
+}
+
+const RULES := {
+	"crowd": [["plain", "", ""], ["fast", "ils ont trop bu de café", "they had too much coffee"], ["split", "ils partent dans les deux sens", "they walk off both ways"]],
+	"tool": [["pick", "", ""], ["bomb", "une bombe à la place du perçoir", "bomb instead of basher"]],
+	"hazard": [["water", "", ""], ["trap", "piège à loup : passe par-dessus", "bear trap: bridge over it"], ["crumble", "sol fragile : 3 passages", "weak floor: 3 walkers max"]],
+	"light": [["plain", "", ""], ["dark", "nuit noire", "pitch dark"]],
+	"goal": [["quota", "", ""], ["king", "sauve le roi", "save the king"], ["most", "3 pertes au plus", "lose 3 at most"], ["rush", "le temps presse", "time is short"]],
 }
 
 const Kit := preload("res://styles/kit.gd")
@@ -57,6 +65,9 @@ var door := Vector2i.ZERO
 var floors: Array[int] = [34, 76, 118]
 var plan := {}  # repères du niveau, en coordonnées non retournées
 var hue := 0.07
+var rules: Dictionary = {}
+var king_in := false
+var worn := 0          # passages sur le sol fragile
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -65,6 +76,18 @@ func setup(data: LevelData) -> void:
 	count = clampi(data.params.get("lm_count", 10), 8, 14)
 	quota = clampi(data.params.get("lm_quota", 4), 3, count - 4)
 	time_left = data.params.get("lm_time", 110.0) + 25.0
+	rules = data.params.rules
+	if rules.tool == "bomb":
+		count += 3
+		stock.bash = 4
+	if rules.goal == "most":
+		quota = count - 3 - (2 if rules.tool == "bomb" else 0)
+	elif rules.goal == "rush":
+		time_left = 70.0
+	if rules.hazard != "water":
+		stock.build += 2
+	if rules.hazard != "water" or rules.goal in ["king", "most"]:
+		stock.block = 4
 	_build()
 	_paint()
 
@@ -118,6 +141,8 @@ func _build() -> void:
 	if plan.last:
 		plan.last_x = rng.randi_range(80, 100)
 		_fill(plan.last_x, plan.last_x + 10, floors[1] + 9, floors[2], 1)
+	if rules.hazard != "water":
+		plan.trap = rng.randi_range(243, 254)
 	door = Vector2i(rx(rng.randi_range(26, 46)), floors[2])
 	# Bosses et creux légers, sans jamais gêner la marche.
 	for i in 2:
@@ -204,7 +229,7 @@ func _physics_process(delta: float) -> void:
 		ticks += 1
 		if ticks % 26 == 10 and spawned < count:
 			spawned += 1
-			lems.append({"x": hatch.x, "y": hatch.y + 4, "px": hatch.x, "py": hatch.y + 4, "dir": rng_dir(), "st": "fall", "drop": 0, "n": 0, "wait": 0, "want": ""})
+			lems.append({"x": hatch.x, "y": hatch.y + 4, "px": hatch.x, "py": hatch.y + 4, "dir": rng_dir(), "st": "fall", "drop": 0, "n": 0, "wait": 0, "want": "", "king": rules.goal == "king" and spawned == 7})
 		for l in lems.duplicate():
 			_step(l)
 		_check()
@@ -213,14 +238,16 @@ func _physics_process(delta: float) -> void:
 		tex.update(image)
 
 func rng_dir() -> int:
+	if rules.crowd == "split" and spawned % 2 == 0:
+		return -1 if mirror else 1
 	return 1 if mirror else -1  # tous partent du même côté, vers la zone à creuser
 
 func _check() -> void:
-	if saved >= quota:
+	if saved >= quota and (rules.goal != "king" or king_in):
 		finished = true
 		GameManager.add_score(100 + (saved - quota) * 20 + int(time_left / 2.0))
 		level_won.emit()
-	elif time_left <= 0.0 or count - dead < quota:
+	elif time_left <= 0.0 or count - dead < quota or rules.goal == "king" and not king_in and spawned >= 7 and not lems.any(func(l): return l.king):
 		finished = true
 		level_lost.emit()
 
@@ -253,6 +280,8 @@ func _step(l: Dictionary) -> void:
 				l.drop += 1
 		"walk":
 			_walk(l)
+			if rules.crowd == "fast" and l.st == "walk" and l in lems and ticks % 2 and solid(l.x, l.y + 1):
+				_walk(l)
 		"dig":
 			if ticks % 2 == 0:
 				var hit := false
@@ -273,13 +302,37 @@ func _step(l: Dictionary) -> void:
 					o.dir = -o.dir
 					if o.st == "build":
 						o.st = "walk"
+	if plan.has("trap") and l in lems:
+		_hazard(l)
 	if absi(l.x - door.x) <= 3 and absi(l.y + 1 - door.y) <= 4 and l.st != "fall" and l in lems:
 		lems.erase(l)
 		saved += 1
+		king_in = king_in or l.king
 		GameManager.add_score(10)
 		Sfx.play("ok")
 		fx.burst(px(door) - Vector2(0, 20), Color("ffe66b"), 14)
 		fx.popup(px(door) - Vector2(0, 70), "%d/%d" % [saved, quota], Color("8ff05a"))
+
+## Piège à loup ou sol fragile, au rez-de-chaussée.
+func _hazard(l: Dictionary) -> void:
+	var x := rx(l.x)
+	var on: bool = absi(x - int(plan.trap)) <= (3 if rules.hazard == "trap" else 8) and l.y >= floors[2] - 2
+	if rules.hazard == "trap":
+		if on and plan.get("snap", 0) < ticks:
+			plan["snap"] = ticks + 24
+			Sfx.play("metal", 0.7)
+			_die(l, false)
+		return
+	if on and not l.has("trod") and worn < 3:
+		l["trod"] = true
+		worn += 1
+		Sfx.play("tick", 0.6)
+		if worn == 3:
+			Sfx.play("drop", 0.6)
+			fx.shake(5.0)
+			for px_ in range(int(plan.trap) - 9, int(plan.trap) + 10):
+				for y in range(floors[2], H):
+					_cut(rx(px_), y)
 
 func _walk(l: Dictionary) -> void:
 	var nx: int = l.x + l.dir
@@ -289,6 +342,9 @@ func _walk(l: Dictionary) -> void:
 	if up > 4 or solid(nx, l.y - up - 6):
 		if l.want == "bash":
 			l.want = ""
+			if rules.tool == "bomb":
+				_explode(l)
+				return
 			l.st = "bash"
 			l.n = 0
 			return
@@ -296,6 +352,17 @@ func _walk(l: Dictionary) -> void:
 		return
 	l.x = nx
 	l.y -= up
+
+## Le porteur de bombe saute au premier mur touché.
+func _explode(l: Dictionary) -> void:
+	var c := Vector2i(l.x + l.dir * 9, l.y - 6)
+	for y in range(-15, 7):
+		for x in range(-15, 16):
+			if x * x + y * y * (1 if y < 0 else 0) < 230:
+				_cut(c.x + x, c.y + y)
+	fx.boom(at(l), 1.3)
+	fx.shake(8.0)
+	_die(l, false)
 
 func _bash(l: Dictionary) -> void:
 	l.n += 1
@@ -361,7 +428,7 @@ func button_rect(i: int) -> Rect2:
 	return Rect2(14 + i * 158, 432, 148, 98)
 
 func can(l: Dictionary, j: String) -> bool:
-	return l.st in ["walk", "bash", "build", "dig"] and l.st != j and l.want != j and stock[j] > 0
+	return not l.king and l.st in ["walk", "bash", "build", "dig"] and l.st != j and l.want != j and stock[j] > 0
 
 ## Le lemming le plus proche du doigt qui peut encore recevoir ce métier.
 func pick(p: Vector2, j: String) -> Variant:
@@ -385,6 +452,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if p.y > 428.0:
 		return
+	for o in lems:
+		if o.st == "block" and at(o).distance_to(p) < 24.0:
+			o.st = "walk"
+			Sfx.play("click")
+			fx.ring(at(o), Color("8ff05a"), 26.0)
+			return
 	var l: Variant = pick(p, job)
 	if l == null:
 		Sfx.play("error")
@@ -420,11 +493,53 @@ func _draw() -> void:
 	draw_texture_rect(tex, Rect2(0, 0, W * PX, H * PX), false)
 	_draw_door()
 	_draw_hatch()
+	if plan.has("trap"):
+		_draw_trap()
 	for l in lems:
 		_draw_lemming(l)
+	if rules.light == "dark":
+		_draw_night()
 	fx.draw(self, o)
 	draw_set_transform(Vector2.ZERO)
 	_draw_panel()
+
+## Nuit par cases de 24 px : seuls les marcheurs, la trappe et la porte éclairent.
+func _draw_night() -> void:
+	var lights: Array = [[px(door) - Vector2(0, 30), 110.0], [px(hatch), 90.0], [get_local_mouse_position(), 90.0]]
+	for l in lems:
+		lights.append([at(l), 105.0])
+	for y in 18:
+		for x in 40:
+			var p := Vector2(x * 24 + 12, y * 24 + 12)
+			var a := 0.93
+			for l in lights:
+				a = minf(a, 0.93 * smoothstep(0.45, 1.0, p.distance_to(l[0]) / l[1]))
+			if a > 0.02:
+				draw_rect(Rect2(p - Vector2(12, 12), Vector2(24, 24)), Color(0.03, 0.02, 0.1, a))
+
+func _draw_trap() -> void:
+	var p := px(Vector2i(rx(plan.trap), floors[2]))
+	if rules.hazard == "trap":
+		var shut: bool = plan.get("snap", 0) > ticks
+		for s in [-1, 1]:
+			var a: Vector2 = p + Vector2(s * 15, -3)
+			var b: Vector2 = p + Vector2(s * (3 if shut else 19), -24 if shut else -13)
+			draw_line(a, b, Color("2a2433"), 9.0)
+			draw_line(a, b, Color("c8d4e8"), 5.0)
+			for i in 3:
+				var q := a.lerp(b, 0.3 + i * 0.3)
+				draw_line(q, q + Vector2(-s * 7, -3), Color.WHITE, 3.0)
+		draw_rect(Rect2(p + Vector2(-17, -5), Vector2(34, 6)), Color("2a2433"))
+		draw_circle(p + Vector2(0, -4), 5, Color("e2443c"))
+		return
+	if worn >= 3:
+		draw_rect(Rect2(p + Vector2(-28, 36), Vector2(56, 40)), Color("2f7fd0"))
+		draw_rect(Rect2(p + Vector2(-28, 33 + 2 * sin(clock * 3.0)), Vector2(56, 5)), Color("8fd0ff"))
+		return
+	draw_rect(Rect2(p + Vector2(-27, 0), Vector2(54, 9)), Color("e0a040"))
+	for i in 3 + worn * 2:
+		var x := -24.0 + i * 48.0 / (2 + worn * 2)
+		draw_line(p + Vector2(x, 0), p + Vector2(x + 5 * sin(i * 9.0), 12 + worn * 6), Color("2a1810"), 3.0)
 
 func _draw_water() -> void:
 	var a := rx(plan.gap_x)
@@ -458,7 +573,13 @@ func _draw_lemming(l: Dictionary) -> void:
 	var sheet: Array = {"walk": WALK, "fall": FALL, "dig": DIG, "bash": BASH, "build": BUILD, "block": BLOCK}[l.st]
 	var f: int = (ticks / 3 + int(l.x) * int(l.st == "walk") * 0) % sheet.size()
 	_pic("lem_%s%d" % [l.st, f], sheet[f], SKIN, c - Vector2(0, 13.5), 3.0, l.dir < 0)
-	if l.want == "bash":
+	if l.king:
+		var q := c - Vector2(0, 30)
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-11, 3), q + Vector2(-13, -10), q + Vector2(-5, -4), q + Vector2(0, -13), q + Vector2(5, -4), q + Vector2(13, -10), q + Vector2(11, 3)]), Color("5a3a08"))
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-9, 1), q + Vector2(-10, -6), q + Vector2(-4, -1), q + Vector2(0, -9), q + Vector2(4, -1), q + Vector2(10, -6), q + Vector2(9, 1)]), Color("ffd84a"))
+	if l.want == "bash" and rules.tool == "bomb":
+		_bomb(c - Vector2(0, 36 + 2 * sin(clock * 6.0)), 8.0)
+	elif l.want == "bash":
 		_icon("bash", c - Vector2(0, 38 + 2 * sin(clock * 6.0)), 2.0)
 	elif l.st == "build":
 		UiTheme.text(self, c - Vector2(0, 32), str(BRICKS - l.n), 10, Color("ffe66b"), 0)
@@ -469,6 +590,13 @@ const ICONS := {
 	"build": [".......YYY", ".......OOO", ".....YYY..", ".....OOO..", "...YYY....", "...OOO....", ".YYY......", ".OOO......", "YYY.......", "OOO......."],
 	"block": ["...RRRR...", ".RRRRRRRR.", ".RRRRRRRR.", "RRRRRRRRRR", "RWWWWWWWWR", "RWWWWWWWWR", "RRRRRRRRRR", ".RRRRRRRR.", ".RRRRRRRR.", "...RRRR..."],
 }
+
+func _bomb(p: Vector2, r: float, tint := Color.WHITE) -> void:
+	draw_circle(p, r + 2.0, Color("0c0a14"))
+	draw_circle(p, r, Color("4a5068") * tint)
+	draw_circle(p - Vector2(r, r) * 0.35, r * 0.3, Color("c8d4e8") * tint)
+	draw_line(p + Vector2(r, -r) * 0.7, p + Vector2(r, -r) * 1.2, Color("b8743c"), r * 0.3)
+	draw_circle(p + Vector2(r, -r) * 1.25, r * 0.3 * (1.0 + 0.3 * sin(clock * 20.0)), Color("ffb03a"))
 
 func _icon(j: String, p: Vector2, k: float, tint := Color.WHITE) -> void:
 	_pic("icon_" + j, ICONS[j], {"W": "ffffff", "T": "b8743c", "K": "5a6478", "L": "c8d4e8", "Y": "ffce6b", "O": "c07a32", "R": "e2443c"}, p, k, false, tint)
@@ -484,9 +612,12 @@ func _draw_panel() -> void:
 		draw_rect(r, Color("5b3f8c") if on else Color("382850"))
 		draw_rect(r, Color("ffe66b") if on else Color("6a5690"), false, 4.0 if on else 3.0)
 		var dim := Color.WHITE if stock[j] > 0 else Color(0.4, 0.4, 0.5)
-		_icon(j, r.position + Vector2(40, 40), 5.0, dim)
+		if j == "bash" and rules.tool == "bomb":
+			_bomb(r.position + Vector2(40, 44), 20.0, dim)
+		else:
+			_icon(j, r.position + Vector2(40, 40), 5.0, dim)
 		UiTheme.text(self, r.position + Vector2(112, 50), str(stock[j]), 26, Color("ffe66b") if stock[j] > 0 else Color("7a6a90"), 0)
-		UiTheme.text(self, r.position + Vector2(74, 88), (NAMES_FR if fr else NAMES_EN)[j], 14, dim, 0)
+		UiTheme.text(self, r.position + Vector2(74, 88), ("Bombe" if fr else "Bomb") if j == "bash" and rules.tool == "bomb" else (NAMES_FR if fr else NAMES_EN)[j], 14, dim, 0)
 	_pic("lem_walk0", WALK[0], SKIN, Vector2(676, 462), 4.0)
 	UiTheme.text(self, Vector2(702, 470), ("Sauvés %d/%d" if fr else "Saved %d/%d") % [saved, quota], 17, Color("8ff05a") if saved else Color.WHITE)
 	UiTheme.text(self, Vector2(664, 498), ("Restent %d" if fr else "Left %d") % (count - dead - saved), 13, Color("ff8a8a") if count - dead == quota else Color("c8b8e8"))
