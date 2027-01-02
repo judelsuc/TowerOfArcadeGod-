@@ -1,23 +1,19 @@
 extends BotBase
 ## Raisonne comme un joueur : seulement avec les cases ouvertes et ses propres drapeaux.
 
-func _at(i: int) -> Vector2:
-	return Vector2(g.OX + (i % g.COLS + 0.5) * g.CELL, g.OY + (i / g.COLS + 0.5) * g.CELL)
-
 func tick(f: int) -> void:
 	if f % 10 != 0:
 		return
 	if not g.started:
-		click(_at(5 * g.COLS + 7))
+		click(g.center(5 * g.cols + 6))
 		return
-	var known: Array = []
-	for i in g.opened.size():
-		known.append(g.number[i] if g.opened[i] else (g.MINE if g.flags[i] else g.UNKNOWN))
-	var d: Dictionary = g.deduce(known)
-	var todo: Array = d.safe if not d.safe.is_empty() else d.mines
+	var d: Dictionary = g.deduce(g.seen())
+	# Un chemin : creuser d'abord vers les bords. Des drapeaux : marquer d'abord.
+	var flag: bool = d.safe.is_empty() or (g.rules.goal == "flags" and not d.mines.is_empty())
+	var todo: Array = d.mines if flag else d.safe
 	if todo.is_empty():
 		return
-	if g.flag_mode != d.safe.is_empty():
+	if g.flag_mode != flag:
 		tap("accept")
 	else:
-		click(_at(todo[0]))
+		click(g.center(todo[0]))
