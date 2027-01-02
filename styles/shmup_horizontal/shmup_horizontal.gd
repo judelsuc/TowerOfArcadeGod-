@@ -626,11 +626,14 @@ func _draw_glow() -> void:
 
 func _draw_over() -> void:
 	for c in clouds:
-		for i in 12:
-			var a: float = i * 2.4 + c.r
-			var q: Vector2 = c.p + Vector2.from_angle(a + clock * 0.06) * c.r * 0.055 * i
-			var w: float = c.r * (2.3 - i * 0.07)
-			_spr("glow.png", q, Vector2(w, w), Color(0.5, 0.42, 0.75).lerp(Color(0.85, 0.75, 1.0), (i % 4) * 0.25), 0.0, over)
+		# Des boules qui respirent, en trois teintes : contour, corps, lumière.
+		for k in [[7.0, Color("40346a"), Vector2.ZERO, 1.0], [0.0, Color("6f5fa6"), Vector2.ZERO, 1.0], [0.0, Color("9c8bd0"), Vector2(-6, -9), 0.74]]:
+			for i in 8:
+				var a: float = i * TAU / 8.0 + c.r
+				var far: float = c.r * (0.62 + 0.04 * sin(clock * 1.3 + i * 2.1))
+				var q: Vector2 = c.p + Vector2(cos(a), sin(a) * 0.8) * far + k[2] + fx.offset
+				over.draw_circle(q, c.r * (0.36 + 0.06 * (i % 3)) * k[3] + k[0], k[1])
+			over.draw_circle(c.p + k[2] + fx.offset, c.r * 0.72 * k[3] + k[0], k[1])
 	if hidden(ship) and hits > 0:
 		_ship("player.png", ship, PI / 2, 0.6, Color(0.7, 0.9, 1.0, 0.75), over)
 	for i in bubble:
