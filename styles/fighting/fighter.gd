@@ -6,6 +6,7 @@ const MOVES := {
 	"punch": {"hit": 0.12, "len": 0.34, "reach": 84.0, "dmg": 5.0, "stun": 0.3, "push": 170.0},
 	"kick": {"hit": 0.18, "len": 0.5, "reach": 108.0, "dmg": 7.0, "stun": 0.38, "push": 260.0},
 	"cast": {"hit": 0.22, "len": 0.6, "reach": 0.0, "dmg": 0.0, "stun": 0.0, "push": 0.0},
+	"grab": {"hit": 0.16, "len": 0.55, "reach": 74.0, "dmg": 14.0, "stun": 0.7, "push": 420.0},
 }
 const GRAV := 1900.0
 const STANCE := [0.0, 0.05, 0.0, 2.6, -1.5, 2.2, -1.5, 2.8, 0.35, -2.75, -0.4]
@@ -31,6 +32,13 @@ var clock := 0.0
 var late := 1.0        # vie affichée qui rattrape la vraie
 var gi := Color(0, 0, 0, 0)     # tenue (transparent = aucune)
 var belt := Color("1b1426")
+# réglages des variantes de duel
+var hold_guard := false      # garde sans reculer
+var grip := 0.0              # accélération au sol (0 = immédiate ; faible = glace)
+var fall := 1.0              # pesanteur
+var power := 1.0             # dégâts donnés
+var reach_k := 1.0           # allonge
+var staff := 0.0             # longueur du bâton tenu
 var band := Color("e23b4e")
 
 func reset(p: Vector2, dir: int) -> void:
@@ -62,7 +70,7 @@ func strike(m: String) -> bool:
 	move = m
 	move_t = 0.0
 	guard = false
-	if m == "cast":
+	if m == "cast" or m == "grab":
 		set_pose(CAST)
 	else:
 		current_anim = ""
@@ -109,17 +117,17 @@ func step(delta: float, dir: float, speed: float, jump: bool, foe_x: float) -> S
 	if is_free():
 		if grounded():
 			facing = 1 if foe_x >= feet.x else -1
-			vel.x = dir * speed
-			guard = dir * facing < 0
+			vel.x = dir * speed if grip <= 0.0 else move_toward(vel.x, dir * speed, grip * delta)
+			guard = dir * facing < 0 or hold_guard
 			if jump:
 				vel.y = -720.0
 				Sfx.play("jump", 0.8)
 				guard = false
 		_pose(dir)
 	elif grounded():
-		vel.x = move_toward(vel.x, 0.0, 900.0 * delta)
+		vel.x = move_toward(vel.x, 0.0, (900.0 if grip <= 0.0 else grip * 0.5) * delta)
 	if not grounded() or vel.y < 0.0:
-		vel.y += GRAV * delta
+		vel.y += GRAV * fall * delta
 	feet += vel * delta
 	if feet.y >= ground:
 		feet.y = ground
@@ -143,7 +151,7 @@ func _pose(dir: float) -> void:
 
 func reaches(m: String, foe) -> bool:
 	var dx: float = (foe.feet.x - feet.x) * facing
-	return dx > -20.0 and dx < MOVES[m].reach and absf(foe.feet.y - feet.y) < 90.0
+	return dx > -20.0 and dx < MOVES[m].reach * reach_k and absf(foe.feet.y - feet.y) < 90.0
 
 func chest() -> Vector2:
 	return feet - Vector2(0, 105)
@@ -154,6 +162,11 @@ func paint(c: CanvasItem, color: Color, cam := Vector2.ZERO) -> void:
 	c.draw_set_transform(feet * (1.0 - size) - cam, 0.0, Vector2(size, size))
 	var tint := Color.WHITE if flash > 0.0 and not ragdoll else color
 	draw_on(c, tint, 5.0, band)
+	if staff > 0.0 and not ragdoll:
+		var h := joints()[4]
+		var aim := Vector2(facing, -0.1) if move != "" else Vector2(facing * 0.5, -1.0).normalized()
+		c.draw_line(h - aim * staff * 0.4, h + aim * staff, Color("3a2418"), 7.0)
+		c.draw_line(h - aim * staff * 0.4, h + aim * staff, Color("d8a05a"), 4.0)
 	if gi.a > 0.0:
 		_dress(c, tint)
 	c.draw_set_transform(-cam)
