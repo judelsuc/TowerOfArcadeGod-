@@ -7,6 +7,9 @@ const DT := 1.0 / 60.0
 const MOVES := [[1, false], [1, true], [0, false], [-1, false], [-1, true], [0, true]]
 
 var run_speed := 230.0
+var air_speed := 0.0     # vitesse en l'air si elle diffère
+var keep := false        # en l'air, garder l'ancien plan si le nouveau ne sait pas où atterrir
+var _sure := false
 var leap := 840.0
 var grip := 3200.0       # accélération au sol
 var slip := 3200.0       # freinage au sol, touche lâchée
@@ -32,7 +35,7 @@ func body(s: Dictionary, dx: int, held: bool) -> void:
 	var acc := 2000.0
 	if s.ground:
 		acc = grip if dx != 0 else slip
-	s.vel.x = move_toward(s.vel.x, dx * run_speed, acc * DT)
+	s.vel.x = move_toward(s.vel.x, dx * (air_speed if air_speed > 0.0 and not s.ground else run_speed), acc * DT)
 	s.buf = 0.1 if press else s.buf - DT
 	if drop and s.vel.y < -leap * 0.45:
 		s.vel.y = -leap * 0.45
@@ -102,9 +105,38 @@ func plan_moves() -> void:
 	_n = 0
 	var s := start()
 	_far = way(s)
+	var rest := plan.slice(redo) if _sure else []
 	plan = search(s, MOVES.size(), _step, _heur, _id)
+	if keep and not s.ground and not _sure and not rest.is_empty():
+		plan = rest
+		_sure = true
+	elif keep and not s.ground and not _sure:
+		var simple := _land(s)
+		if not simple.is_empty():
+			plan = simple
+			_sure = true
 	if plan.is_empty():
 		plan = [2]
+
+## En l'air sans plan sûr : tenir une touche un moment puis tout lâcher, et garder ce qui retombe le plus loin.
+func _land(from: Dictionary) -> Array:
+	var out := []
+	var best := INF
+	for a in [0, 1, 2, 3, 4]:
+		for k in 14:
+			var s := from.duplicate()
+			var ok := true
+			var n := 0
+			while ok and not s.ground and n < 26:
+				for i in slice:
+					ok = ok and _step(s, a if n < k else 2, false, 0)
+				n += 1
+			if ok and s.ground and firm(s) and way(s) < best:
+				best = way(s)
+				out = []
+				for i in n:
+					out.append(a if i < k else 2)
+	return out
 
 ## Comme la recherche commune, mais un plan incomplet doit finir les pieds au sol : jamais au-dessus d'un trou.
 func search(first: Dictionary, n_actions: int, step_one: Callable, heur: Callable, key: Callable) -> Array:
@@ -141,6 +173,7 @@ func search(first: Dictionary, n_actions: int, step_one: Callable, heur: Callabl
 			nodes.append([s, i, a, depth])
 			var h: float = heur.call(s)
 			if h <= 0.0:
+				_sure = true
 				return _trace(nodes, nodes.size() - 1)
 			if h < best_h and s.ground and firm(s):
 				best_h = h
@@ -153,6 +186,7 @@ func search(first: Dictionary, n_actions: int, step_one: Callable, heur: Callabl
 			open[f].append(nodes.size() - 1)
 			low = mini(low, f)
 	print("S n=%d grounded=%s first=%s far=%d" % [nodes.size(), best_h < INF, first.ground, _far]) if OS.has_environment("TRACE") else null
+	_sure = best_h < INF
 	if nodes.size() == 1:
 		return [last[1]]
 	return _trace(nodes, best if best_h < INF else deep)
