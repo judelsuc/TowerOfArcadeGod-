@@ -257,7 +257,7 @@ func tick(delta: float) -> void:
 		end(true, 300 + int(time_left))
 
 func _shoot(delta: float) -> void:
-	if Input.is_action_pressed("ui_accept") and fire_cd <= 0.0 and rules.gun == "nades":
+	if (Input.is_action_pressed("ui_accept") or Input.is_action_pressed("btn_b")) and fire_cd <= 0.0 and rules.gun == "nades":
 		fire_cd = 0.5
 		_throw()
 	elif Input.is_action_pressed("ui_accept") and fire_cd <= 0.0:
