@@ -675,13 +675,13 @@ func _draw_buggy(o: Vector2) -> void:
 	draw_set_transform(o)
 
 func _draw_hud() -> void:
-	for i in 3:
+	for i in 4:
 		draw_circle(Vector2(28 + i * 30, 24), 10, Color("2a1836"))
 		if i < hits:
 			draw_circle(Vector2(28 + i * 30, 24), 7.5, Color("ff5c92"))
 			draw_circle(Vector2(25 + i * 30, 21), 2.5, Color.WHITE)
 	if rules.gun == "beam":
-		UiTheme.bar(self, Rect2(130, 18, 110, 12), minf(heat, 1.0), Color("ff5030") if jam else Color("ffb0e0"))
+		UiTheme.bar(self, Rect2(142, 18, 110, 12), minf(heat, 1.0), Color("ff5030") if jam else Color("ffb0e0"))
 	if rules.goal == "gems":
 		UiTheme.text(self, Vector2(930, 32), ("CRISTAUX %d/%d" if SaveSystem.lang == "fr" else "CRYSTALS %d/%d") % [got, need], 14, Color("5affe0"), 1)
 	UiTheme.bar(self, Rect2(300, 16, 360, 10), bx() / goal, Color("ff5c92"))
