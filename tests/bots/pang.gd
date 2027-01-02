@@ -5,6 +5,11 @@ var dir := 0
 
 func _at(b: Dictionary, s: float) -> Vector2:
 	var r: float = g.R[b.s]
+	if g.rules.balls == "hex":
+		var q: Vector2 = b.p + b.v * s
+		q.x = _fold(q.x, r, 960.0 - r)
+		q.y = _fold(q.y, 34.0 + r, g.FLOOR - r)
+		return q
 	var p: Vector2 = b.p + b.v * s + Vector2(0, 0.5 * g.GRAV * s * s)
 	if p.y > g.FLOOR - r:
 		# Rebond : temps du choc, puis nouvelle parabole.
@@ -18,12 +23,26 @@ func _at(b: Dictionary, s: float) -> Vector2:
 		p.x = 2.0 * (960 - r) - p.x
 	return p
 
+## Repli d'une ligne droite entre deux murs.
+func _fold(v: float, lo: float, hi: float) -> float:
+	if v < lo:
+		return 2.0 * lo - v
+	return 2.0 * hi - v if v > hi else v
+
+## Où sera le joueur dans s secondes s'il tient la direction d.
+func _me(d: int, s: float) -> float:
+	var run := minf(s, 0.55)
+	var go_x: float = d * 265.0 * run
+	if g.rules.place == "ice":
+		go_x = g.vx * s + clampf(d * 300.0 - g.vx, -430.0 * s, 430.0 * s) * s * 0.5
+	return clampf(g.x + go_x + g.gust * 95.0 * s, 24, 936)
+
 func _risk(d: int) -> float:
 	var c := 0.0
 	for b in g.balls:
 		var s := 0.0
 		while s < 0.9:
-			var x := clampf(g.x + d * 265.0 * minf(s, 0.55), 24, 936)
+			var x := _me(d, s)
 			var p := _at(b, s)
 			var q := Vector2(clampf(p.x, x - 7, x + 7), clampf(p.y, g.FLOOR - 70, g.FLOOR))
 			var gap = q.distance_to(p) - g.R[b.s]
@@ -63,12 +82,16 @@ func tick(f: int) -> void:
 			pick = d
 	dir = pick
 	axis_x(dir)
-	if g.hooks.size() == 0:
+	if g.hooks.size() < g._max_hooks() and g.fire_cd <= 0.0:
 		for b in g.balls:
 			var s := 0.05
 			while s < 0.75:
 				var p := _at(b, s)
-				if absf(p.x - g.x - dir * 10.0) < g.R[b.s] and absf(p.y - (g.FLOOR - 60.0 - 640.0 * s)) < g.R[b.s] + 12.0:
+				var lean: float = 0.24 * (g.FLOOR - 60.0 - p.y) if g.rules.gun == "fork" else 0.0
+				if minf(absf(p.x - g.x - dir * 10.0 - lean), absf(p.x - g.x - dir * 10.0 + lean)) < g.R[b.s] and absf(p.y - (g.FLOOR - 60.0 - g.SHOT[g.rules.gun] * s)) < g.R[b.s] + 12.0:
 					hold("accept")
 					return
 				s += 0.04
+		# Aucune bulle à portée sous le mur : ouvrir une brèche.
+		if g.rules.place == "bricks" and g.balls.all(func(b: Dictionary) -> bool: return b.p.y < 300.0) and g.blocks.any(func(r: Rect2) -> bool: return g.x > r.position.x and g.x < r.end.x):
+			hold("accept")
