@@ -3,23 +3,44 @@ extends BotBase
 
 var word := ""
 
+func _choose() -> String:
+	var b: int = g.solved.find(false)
+	var fit: Array = []
+	for w in WordList.words(SaveSystem.lang, g.cols):
+		if g.fits(w, b) and (g.pool == "" or w.split("").size() == g.cols and Array(w.split("")).all(func(c: String) -> bool: return c in g.pool)):
+			fit.append(w)
+	if fit.is_empty():
+		return "a".repeat(g.cols)
+	# Parmi quelques candidats, celui qui sépare le mieux les autres.
+	var best := ""
+	var best_n := INF
+	for i in mini(12, fit.size()):
+		var w: String = fit[(i * 37 + g.used * 11) % fit.size()]
+		var groups := {}
+		for j in mini(80, fit.size()):
+			var key := str(g.clue(w, fit[(j * 7) % fit.size()]))
+			groups[key] = groups.get(key, 0) + 1
+		var n := 0.0
+		for v: int in groups.values():
+			n += v * v
+		if n < best_n:
+			best_n = n
+			best = w
+	return best
+
 func tick(f: int) -> void:
 	if f % 15 != 0 or g.reveal_t > 0.0:
 		return
 	if word == "":
-		for w in WordList.words(SaveSystem.lang, 5):
-			if g.guesses.all(func(e): return g.marks_of(e.word, w) == e.marks) and w.split("").size() == 5:
-				word = w
-				if w[0] == "r" or not g.guesses.is_empty():
-					break
-	var by_click: bool = g.guesses.size() % 2 == 1
+		word = _choose()
+	var by_click: bool = g.used % 2 == 1
 	if g.cur == word:
 		if by_click:
 			_click_key(">")
 		else:
 			tap("enter")
 		word = ""
-	elif g.guesses.is_empty() and g.cur.length() == 1 and not used.has("backspace"):
+	elif g.used == 0 and g.cur.length() == 1 and not used.has("backspace"):
 		used["backspace"] = true
 		tap_key(KEY_BACKSPACE)
 	elif by_click:
