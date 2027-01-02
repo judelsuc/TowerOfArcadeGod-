@@ -8,8 +8,15 @@ const INFO := {
 	"title": "Beat'em All",
 	"fr": "Flèches : bouger  Espace : poing/arme  Maj : pied/lancer  X : sauter",
 	"en": "Arrows: move  Space: punch/weapon  Shift: kick/throw  X: jump",
-	"goal_fr": "Nettoie les trois rues et bats le chef. Casse les caisses : arme ou poulet !",
-	"goal_en": "Clear the three streets and beat the boss. Break crates for a weapon or food!",
+	"goal_fr": "Mets toute la bande au tapis. Chaque bande a son truc : trouve la parade !",
+	"goal_en": "Knock the whole gang out. Each gang has its trick: find the answer!",
+}
+const RULES := {
+	"gang": [["mix", "", ""], ["bulls", "Les Béliers : ils foncent, écarte-toi", "The Rams: they charge, step aside"], ["knives", "Les Lanceurs : couteaux de loin", "The Throwers: knives from afar"],
+		["bombs", "Les Pétards : K.O., ils explosent", "The Firecrackers: knocked out, they blow up"], ["shields", "Les Boucliers : pied, arme ou dans le dos", "The Shields: kick, weapon or from behind"]],
+	"street": [["calm", "", ""], ["traffic", "des voitures foncent", "speeding cars"], ["holes", "égouts ouverts : pousse-les dedans", "open manholes: push them in"], ["dark", "panne de courant", "power cut"]],
+	"gear": [["crates", "", ""], ["barrels", "barils explosifs", "explosive barrels"], ["bat", "ta batte ne casse jamais", "your bat never breaks"], ["gloves", "3e coup = onde de choc", "3rd hit = shockwave"]],
+	"goal": [["clear", "", ""], ["escort", "protège papy", "protect grandpa"], ["siege", "tiens 45 s", "hold out 45 s"], ["bosses", "que des chefs", "bosses only"]],
 }
 const PW := 960.0
 const PH := 540.0
@@ -22,6 +29,8 @@ const SIZE := 1.25
 const DEPTH := 24.0          # écart de profondeur toléré pour toucher
 const REACH := {"punch": 70.0, "kick": 86.0}
 const DMG := {"punch": 10.0, "kick": 14.0}
+const SIEGE := 45.0
+const CAR_BAND := 24.0
 const WEAPONS := {
 	"pipe": {"dmg": 20.0, "hits": 5, "color": "cccccc"},
 	"bat": {"dmg": 24.0, "hits": 4, "color": "cc9955"},
@@ -46,6 +55,17 @@ var sparks: Array = []
 var fx := Fx.new()
 var queued := ""          # touche pressée pendant l'arrêt sur image
 var freeze := 0.0
+
+var rules: Dictionary = {}
+var knives: Array = []       # {pos, dir, ground}
+var blasts: Array = []       # {pos, t, r} : mèche, puis explosion
+var holes: Array = []
+var car := {}                # {y, dir, x, wait, hit}
+var car_t := 4.0
+var friend: Fighter = null   # papy
+var friend_hp := 100.0
+var refill_t := 5.0
+var age := 0.0
 
 var wave := 0
 var to_spawn := 0
@@ -72,15 +92,42 @@ func setup(data: LevelData) -> void:
 	player.size = SIZE
 	player.gi = Color("2f7ae0")
 	player.belt = Color("ffd23b")
+	rules = data.params.rules
+	if rules.goal == "escort":
+		friend = Fighter.new()
+		friend.reset(Vector2(130, 410), 1)
+		friend.size = SIZE * 0.95
+		friend.gi = Color("c8a070")
+		friend.belt = Color("5a3a2a")
+		friend.band = Color("f4f4f4")
+	elif rules.goal == "bosses":
+		total = WAVES
+	elif rules.goal == "siege":
+		total = 99
+		round_time = SIEGE + 60.0
+	if rules.gear == "bat":
+		_take("bat")
+	if rules.street == "holes":
+		for i in WAVES * 2:
+			holes.append(Vector2(i * STREET * 0.5 + rng.randf_range(430, 560), rng.randf_range(TOP + 50, BOT - 20)))
 	var keys := WEAPONS.keys()
 	for i in WAVES:
 		for k in 2:
 			var loot: String = "food" if k == 1 else keys[rng.randi_range(0, keys.size() - 1)]
 			crates.append({"pos": Vector2(i * STREET + rng.randf_range(300, 420) + k * 330.0, rng.randf_range(TOP + 30, BOT - 20)), "hp": 20.0, "loot": loot})
+			if rules.gear == "bat":
+				crates.back().loot = "food"
+	crates = crates.filter(func(c: Dictionary) -> bool: return not holes.any(func(h: Vector2) -> bool: return absf(h.x - c.pos.x) < 90.0 and absf(h.y - c.pos.y) < 34.0))
 	to_spawn = _wave_size(0)
 	spawn_t = 0.3
 
+func _take(type: String) -> void:
+	held = type
+	held_hits = WEAPONS[type].hits
+
 func _wave_size(w: int) -> int:
+	if rules.goal == "siege":
+		return 99
 	return total / WAVES + (1 if w >= WAVES - total % WAVES else 0)
 
 func _tapped(action: String) -> bool:
@@ -119,8 +166,115 @@ func _physics_process(delta: float) -> void:
 	_handle_player(delta)
 	_handle_foes(delta)
 	_handle_thrown(delta)
-	if player_hp <= 0.0 or round_time <= 0.0:
+	_handle_rules(delta)
+	if player_hp <= 0.0 or round_time <= 0.0 or friend_hp <= 0.0:
 		_end(false)
+	elif rules.goal == "siege" and age >= SIEGE:
+		_end(true)
+
+## Ce qui appartient à la variation : couteaux, mèches, voitures, égouts, papy, caisses du siège.
+func _handle_rules(delta: float) -> void:
+	age += delta
+	for k in knives:
+		k.pos.x += k.dir * 340.0 * delta
+		if absf(k.pos.x - player.feet.x) < 20.0 and absf(k.ground - player.ground) < 18.0 and player.feet.y > player.ground - 46.0:
+			k.dead = true
+			_hurt_player(6.0, k.dir)
+		elif friend != null and absf(k.pos.x - friend.feet.x) < 20.0 and absf(k.ground - friend.ground) < 18.0:
+			k.dead = true
+			_hurt_friend(4.0)
+	knives = knives.filter(func(k: Dictionary) -> bool: return not k.has("dead") and absf(k.pos.x - cam - PW / 2) < PW / 2 + 60.0)
+	for b in blasts:
+		b.t -= delta
+		if b.t <= 0.0 and not b.has("dead"):
+			b.dead = true
+			_blast(b)
+	blasts = blasts.filter(func(b: Dictionary) -> bool: return not b.has("dead"))
+	if rules.street == "traffic":
+		_traffic(delta)
+	for h: Vector2 in holes:
+		if absf(player.feet.x - h.x) < 30.0 and absf(player.ground - h.y) < 9.0 and player.grounded():
+			player.feet.x = h.x - 74.0
+			_hurt_player(9.0, -1)
+			fx.popup(h - Vector2(30, 70), "PLOUF !" if SaveSystem.lang == "fr" else "SPLASH!", Color("7ae0ff"), 18)
+			Snd.play(self, "splash")
+		for e in foes:
+			if e.m.down and e.hp > 0.0 and absf(e.m.feet.x - h.x) < 46.0 and absf(e.m.ground - h.y) < 30.0:
+				fx.popup(h - Vector2(30, 70), "PLOUF !" if SaveSystem.lang == "fr" else "SPLASH!", Color("7ae0ff"), 18)
+				Snd.play(self, "splash")
+				_hurt_foe(e, 999.0, true, 1)
+				e.dead = 0.25
+	if friend != null:
+		friend.min_x = cam + 40.0
+		friend.max_x = cam + PW - 40.0
+		var to := player.feet.x - player.facing * 70.0 - friend.feet.x
+		friend.ground = move_toward(friend.ground, player.ground, 70.0 * delta)
+		friend.feet.y = friend.ground if friend.grounded() else friend.feet.y
+		friend.step(delta, signf(to) if absf(to) > 50.0 else 0.0, 170.0, false, player.feet.x)
+	if rules.goal == "siege":
+		refill_t -= delta
+		if refill_t <= 0.0 and crates.size() < 3:
+			refill_t = 7.0
+			var loot: String = "food" if rules.gear == "bat" or rng.randf() < 0.6 else WEAPONS.keys()[rng.randi_range(0, 2)]
+			crates.append({"pos": Vector2(cam + rng.randf_range(160, 800), rng.randf_range(TOP + 30, BOT - 20)), "hp": 20.0, "loot": loot})
+			fx.puff(crates.back().pos, Color(1, 1, 1, 0.6), 10)
+
+func _traffic(delta: float) -> void:
+	if car.is_empty():
+		car_t -= delta
+		if car_t <= 0.0:
+			car_t = rng.randf_range(2.6, 4.5)
+			var way := 1.0 if rng.randf() < 0.5 else -1.0
+			car = {"y": clampf(player.ground + rng.randf_range(-50, 50), TOP + 20, BOT - 10), "dir": way, "x": -way * (PW / 2 + 160.0), "wait": 1.1, "hit": []}
+			Snd.play(self, "good", 0.45)
+		return
+	car.wait -= delta
+	if car.wait > 0.0:
+		return
+	car.x += car.dir * 820.0 * delta
+	var x: float = cam + PW / 2 + car.x
+	if not player in car.hit and absf(player.feet.x - x) < 70.0 and absf(player.ground - car.y) < CAR_BAND and player.feet.y > player.ground - 60.0:
+		car.hit.append(player)
+		_hurt_player(12.0, int(car.dir))
+	for e in foes:
+		if e.hp > 0.0 and not e.m in car.hit and absf(e.m.feet.x - x) < 70.0 and absf(e.m.ground - car.y) < CAR_BAND:
+			car.hit.append(e.m)
+			_hurt_foe(e, 30.0, true, int(car.dir))
+	if absf(car.x) > PW / 2 + 180.0:
+		car = {}
+
+func _blast(b: Dictionary) -> void:
+	fx.boom(b.pos - Vector2(0, 30), 1.6)
+	fx.ring(b.pos - Vector2(0, 30), Color("ffb03a"), b.r)
+	var near := func(x: float, y: float) -> bool: return Vector2(x - b.pos.x, (y - b.pos.y) * 2.0).length() < b.r
+	if near.call(player.feet.x, player.ground):
+		_hurt_player(18.0, 1 if player.feet.x > b.pos.x else -1)
+	if friend != null and near.call(friend.feet.x, friend.ground):
+		_hurt_friend(10.0)
+	for e in foes:
+		if e.hp > 0.0 and near.call(e.m.feet.x, e.m.ground):
+			_hurt_foe(e, 34.0, true, 1 if e.m.feet.x > b.pos.x else -1)
+	for c in crates:
+		if c.hp > 0.0 and near.call(c.pos.x, c.pos.y):
+			_hit_crate(c, 99.0)
+	crates = crates.filter(func(c: Dictionary) -> bool: return c.hp > 0.0)
+
+func _hurt_player(dmg: float, dir: int) -> void:
+	if invuln > 0.0:
+		return
+	player_hp -= dmg
+	invuln = 0.7
+	combo = 0
+	player.hurt(0.0, 0.25, dir * 120.0)
+	sparks.append({"pos": player.feet - Vector2(0, 75), "t": 0.2, "col": Color("ff5555")})
+	fx.shake(6.0)
+	Snd.play(self, "hurt")
+
+func _hurt_friend(dmg: float) -> void:
+	friend_hp -= dmg
+	friend.hurt(0.0, 0.3, 0.0)
+	fx.popup(friend.feet - Vector2(20, 130), "AÏE !" if SaveSystem.lang == "fr" else "OUCH!", Color("ff8a8a"), 16)
+	Snd.play(self, "hurt", 0.8)
 
 func _alive() -> int:
 	return foes.filter(func(e): return e.hp > 0.0).size()
@@ -128,7 +282,7 @@ func _alive() -> int:
 func _waves(delta: float) -> void:
 	if to_spawn > 0:
 		spawn_t -= delta
-		if spawn_t <= 0.0 and _alive() < 3:
+		if spawn_t <= 0.0 and _alive() < _crowd():
 			spawn_t = rng.randf_range(0.5, 1.2)
 			_spawn()
 	elif _alive() == 0 and cam_goal == cam:
@@ -145,9 +299,16 @@ func _waves(delta: float) -> void:
 			to_spawn = _wave_size(wave)
 			spawn_t = 0.4
 
+func _crowd() -> int:
+	match rules.goal:
+		"bosses": return 1
+		"siege": return 2 if age < 20.0 or not rules.gang in ["mix", "bombs", "knives"] else 3
+	# les bandes à technique viennent moins nombreuses
+	return 3 if rules.gang in ["mix", "bombs"] and wave > 0 else 2
+
 func _spawn() -> void:
 	to_spawn -= 1
-	var boss := wave == WAVES - 1 and to_spawn == 0
+	var boss: bool = (wave == WAVES - 1 and to_spawn == 0) or rules.goal == "bosses"
 	var m := Fighter.new()
 	var left := rng.randf() < 0.4
 	m.reset(Vector2(cam + (-40.0 if left else PW + 40.0), rng.randf_range(TOP + 20, BOT)), 1 if left else -1)
@@ -157,8 +318,12 @@ func _spawn() -> void:
 	m.gi = Color(["7a2f8a", "3a3f4a", "b8462f", "2a2030"][look])
 	m.belt = Color(["f4e9d0", "ff5566", "2a2030", "ffd23b"][look])
 	m.band = Color(0, 0, 0, 0) if look != 1 else Color("ffd23b")
-	var hp := 80.0 if boss else rng.randf_range(26.0, 40.0)
-	foes.append({"m": m, "hp": hp, "max": hp, "cd": rng.randf_range(0.3, 0.8), "speed": rng.randf_range(100, 145), "dmg": 14.0 if boss else rng.randf_range(6.0, 9.0), "boss": boss, "look": look, "dead": 0.0, "side": 1.0 if rng.randf() < 0.5 else -1.0})
+	var hp := (105.0 if rules.goal == "bosses" else 80.0) if boss else rng.randf_range(26.0, 40.0)
+	if rules.goal == "bosses":
+		look = [1, 2, 3][wave]
+		m.gi = Color(["3a3f4a", "b8462f", "2a2030"][wave])
+	foes.append({"m": m, "hp": hp, "max": hp, "cd": rng.randf_range(0.3, 0.8), "speed": rng.randf_range(100, 145), "dmg": 14.0 if boss else rng.randf_range(6.0, 9.0), "boss": boss, "look": look, "dead": 0.0, "side": 1.0 if rng.randf() < 0.5 else -1.0,
+		"inside": false, "act": "", "act_t": 0.0, "open": 0.0, "guarding": rules.gang == "shields", "prey": friend != null and rng.randf() < 0.5})
 
 func _blocked(m: Fighter, p: Vector2) -> bool:
 	if m != player:
@@ -193,7 +358,7 @@ func _handle_player(delta: float) -> void:
 		if player.strike("punch"):
 			Snd.play(self, "swish")
 	elif _tapped("btn_c"):
-		if held != "" and player.is_free():
+		if held != "" and rules.gear != "bat" and player.is_free():
 			player.strike("punch")
 			player.move_t = 0.15
 			thrown.append({"pos": player.feet - Vector2(-player.facing * 30, 60), "dir": player.facing, "type": held, "ground": player.ground})
@@ -210,14 +375,13 @@ func _handle_player(delta: float) -> void:
 		if absf(it.pos.x - player.feet.x) < 34.0 and absf(it.pos.y - player.ground) < 22.0:
 			if it.type == "food":
 				it.taken = true
-				player_hp = minf(player_max_hp, player_hp + 35.0)
+				player_hp = minf(player_max_hp, player_hp + 45.0)
 				GameManager.add_score(10)
 				Snd.play(self, "coin")
-				fx.popup(it.pos - Vector2(0, 60), "+35", Color("8df59a"), 20)
+				fx.popup(it.pos - Vector2(0, 60), "+45", Color("8df59a"), 20)
 			elif held == "":
 				it.taken = true
-				held = it.type
-				held_hits = WEAPONS[held].hits
+				_take(it.type)
 				Snd.play(self, "good")
 	items = items.filter(func(it): return not it.get("taken", false))
 
@@ -230,19 +394,33 @@ func _player_hits(m: String) -> void:
 	var reach: float = 100.0 if armed else REACH[m]
 	var dmg: float = WEAPONS[held].dmg if armed else DMG[m]
 	var touched := false
+	var wave_hit: bool = rules.gear == "gloves" and m == "punch" and combo == 2
 	for e in foes:
 		if e.hp > 0.0 and not e.m.down and _in_reach(player, e.m.feet.x, e.m.ground, reach):
 			touched = true
+			if e.guarding and e.open <= 0.0 and m == "punch" and not armed and e.m.facing == -player.facing and not wave_hit:
+				sparks.append({"pos": e.m.feet - Vector2(player.facing * 24, 75), "t": 0.2, "col": Color("88ccff")})
+				Snd.play(self, "tick", 0.4)
+				continue
+			if e.guarding and m == "kick":
+				e.open = 1.6
 			_hurt_foe(e, dmg, armed or m == "kick" or combo >= 2 or not player.grounded(), player.facing)
 	for c in crates:
 		if _in_reach(player, c.pos.x, c.pos.y, reach + 30.0):
 			touched = true
 			_hit_crate(c, dmg)
 	crates = crates.filter(func(c): return c.hp > 0.0)
+	if wave_hit and touched:
+		fx.ring(player.feet - Vector2(0, 40), Color("ff8a2b"), 170.0)
+		fx.shake(12.0)
+		Snd.play(self, "big", 1.1)
+		for e in foes:
+			if e.hp > 0.0 and not e.m.down and absf(e.m.feet.x - player.feet.x) < 170.0 and absf(e.m.ground - player.ground) < 80.0:
+				_hurt_foe(e, 12.0, true, 1 if e.m.feet.x > player.feet.x else -1)
 	if touched:
 		combo = (combo + 1) % 3
 		combo_t = 0.9
-		if armed:
+		if armed and rules.gear != "bat":
 			held_hits -= 1
 			if held_hits <= 0:
 				held = ""
@@ -253,6 +431,8 @@ func _hit_crate(c: Dictionary, dmg: float) -> void:
 	Snd.play(self, "hit", 0.7)
 	if c.hp <= 0.0:
 		GameManager.add_score(5)
+		if rules.gear == "barrels":
+			blasts.append({"pos": c.pos, "t": 0.55, "r": 130.0})
 		items.append({"pos": c.pos, "type": c.loot})
 		for i in 8:
 			bits.append({"pos": c.pos - Vector2(0, 25), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-300, -80)), "t": rng.randf_range(0.4, 0.7)})
@@ -268,6 +448,9 @@ func _hurt_foe(e: Dictionary, dmg: float, fall: bool, dir: int) -> void:
 		e.m.hurt(0.0, 1.0, 0.0)
 		e.m.knock_down(5.0, dir * 260.0)
 		e.dead = 1.1
+		if rules.gang == "bombs":
+			blasts.append({"pos": Vector2(e.m.feet.x + dir * 70.0, e.m.ground), "t": 1.0, "r": 105.0})
+			e.dead = 0.9
 		beaten += 1
 		GameManager.add_score(100 if e.boss else 20)
 	elif fall:
@@ -284,33 +467,106 @@ func _handle_foes(delta: float) -> void:
 	near.sort_custom(func(a, b): return a.m.feet.distance_squared_to(player.feet) < b.m.feet.distance_squared_to(player.feet))
 	for e in foes:
 		var m: Fighter = e.m
-		m.min_x = cam - 40.0
-		m.max_x = cam + PW + 40.0
+		# une fois entré, il reste à l'écran : pas de coup venu d'un voyou invisible
+		e.inside = e.inside and m.feet.x > cam or absf(m.feet.x - cam - PW / 2) < PW / 2 - 40.0
+		m.min_x = cam + (30.0 if e.inside else -40.0)
+		m.max_x = cam + PW + (-30.0 if e.inside else 40.0)
 		if e.hp <= 0.0:
 			e.dead -= delta
 			m.step(delta, 0.0, 0.0, false, player.feet.x)
 			continue
 		e.cd -= delta
+		e.open -= delta
+		if _gang_move(e, delta):
+			continue
+		var prey: Fighter = friend if e.prey else player
 		var bold := near.find(e) < 2
-		var side := signf(m.feet.x - player.feet.x)
+		var side := signf(m.feet.x - prey.feet.x)
 		if side == 0.0:
 			side = e.side
-		var goal := Vector2(player.feet.x + side * (58.0 if bold else 230.0), player.ground + (0.0 if bold else e.side * 60.0))
+		var goal := Vector2(prey.feet.x + side * (58.0 if bold else 230.0), prey.ground + (0.0 if bold else e.side * 60.0))
+		if not e.inside:
+			goal.x = clampf(goal.x, cam + 60.0, cam + PW - 60.0)
 		var to := goal - Vector2(m.feet.x, m.ground)
 		var dir := Vector2(signf(to.x) if absf(to.x) > 8.0 else 0.0, signf(to.y) if absf(to.y) > 5.0 else 0.0)
-		if bold and m.is_free() and e.cd <= 0.0 and _in_reach(m, player.feet.x, player.ground, 68.0):
+		if bold and e.inside and m.is_free() and e.cd <= 0.0 and _in_reach(m, prey.feet.x, prey.ground, 68.0):
 			m.strike("kick" if rng.randf() < 0.35 else "punch")
-			e.cd = rng.randf_range(0.5, 1.0)
-		var hit := _walk(m, dir, Vector2(e.speed, e.speed * 0.7), delta, false, player.feet.x)
+			e.cd = rng.randf_range(0.5, 1.0) + (0.5 if e.guarding else 0.0)  # le bouclier pèse
+		var hit := _walk(m, dir, Vector2(e.speed, e.speed * 0.7), delta, false, prey.feet.x)
+		if hit != "" and friend != null and _in_reach(m, friend.feet.x, friend.ground, REACH[hit] * m.size / SIZE):
+			_hurt_friend(e.dmg * 0.45)
 		if hit != "" and invuln <= 0.0 and player.feet.y > player.ground - 40.0 and _in_reach(m, player.feet.x, player.ground, REACH[hit] * m.size / SIZE):
-			player_hp -= e.dmg
-			invuln = 0.6
-			combo = 0
-			player.hurt(0.0, 0.25, m.facing * 120.0)
-			sparks.append({"pos": player.feet - Vector2(0, 75), "t": 0.2, "col": Color("ff5555")})
-			fx.shake(6.0)
-			Snd.play(self, "hurt")
+			_hurt_player(e.dmg, m.facing)
 	foes = foes.filter(func(e): return e.hp > 0.0 or e.dead > 0.0)
+
+## Coups propres à chaque bande. Renvoie vrai si le voyou est occupé à ça.
+func _gang_move(e: Dictionary, delta: float) -> bool:
+	var m: Fighter = e.m
+	if e.act == "" or not m.is_free():
+		e.act = "" if not m.is_free() else e.act
+	if e.act != "":
+		e.act_t -= delta
+	var prey: Fighter = friend if e.prey else player
+	var gap := prey.feet.x - m.feet.x
+	var inside := m.feet.x > cam + 20.0 and m.feet.x < cam + PW - 20.0
+	match [rules.gang, e.act]:
+		["bulls", ""]:
+			if m.is_free() and e.cd <= 0.0 and inside and absf(gap) > 130.0 and absf(gap) < 460.0 and absf(prey.ground - m.ground) < 12.0:
+				e.act = "aim"
+				e.act_t = 0.6
+				m.facing = 1 if gap > 0.0 else -1
+				Snd.play(self, "good", 0.7)
+				return true
+			return false
+		["bulls", "aim"]:
+			_walk(m, Vector2.ZERO, Vector2.ZERO, delta, false, m.feet.x + m.facing)
+			m.set_pose(StickMan.HIT)
+			if e.act_t <= 0.0:
+				e.act = "rush"
+				e.act_t = 1.1
+				e.way = m.facing
+			return true
+		["bulls", "rush"]:
+			_walk(m, Vector2(e.way, 0), Vector2(520, 0), delta, false, m.feet.x + e.way)
+			var on_me := absf(player.feet.x - m.feet.x) < 44.0 and absf(player.ground - m.ground) < DEPTH and player.feet.y > player.ground - 50.0
+			if on_me and invuln <= 0.0:
+				_hurt_player(e.dmg + 3.0, int(e.way))
+				e.act_t = 0.0
+			elif friend != null and absf(friend.feet.x - m.feet.x) < 40.0 and absf(friend.ground - m.ground) < DEPTH and friend.is_free():
+				_hurt_friend(e.dmg)
+				e.act_t = 0.0
+			if e.act_t <= 0.0 or not inside and gap * e.way < 0.0:
+				e.act = "puff"
+				e.act_t = 1.1
+			return true
+		["bulls", "puff"]:
+			_walk(m, Vector2.ZERO, Vector2.ZERO, delta, false, m.feet.x + m.facing)
+			if e.act_t <= 0.0:
+				e.act = ""
+				e.cd = rng.randf_range(0.6, 1.4)
+			return true
+		["knives", ""]:
+			if absf(gap) < 110.0 and not e.boss:
+				return false     # acculé : il se bat au poing
+			var goal := prey.feet.x - signf(gap) * 300.0
+			var to := Vector2(clampf(goal, cam + 50.0, cam + PW - 50.0) - m.feet.x, prey.ground - m.ground)
+			if m.is_free() and e.cd <= 0.0 and inside and absf(to.y) < 10.0:
+				e.act = "aim"
+				e.act_t = 0.55
+				Snd.play(self, "good", 1.5)
+				return true
+			_walk(m, Vector2(signf(to.x) if absf(to.x) > 14.0 else 0.0, signf(to.y) if absf(to.y) > 5.0 else 0.0), Vector2(e.speed, e.speed * 0.6), delta, false, prey.feet.x)
+			return true
+		["knives", "aim"]:
+			_walk(m, Vector2.ZERO, Vector2.ZERO, delta, false, prey.feet.x)
+			if e.act_t <= 0.0:
+				e.act = ""
+				e.cd = rng.randf_range(1.8, 3.0)
+				m.strike("punch")
+				Snd.play(self, "swish", 1.5)
+				knives.append({"pos": m.feet + Vector2(m.facing * 30, -62), "dir": m.facing, "ground": m.ground})
+			return true
+	return false
 
 func _handle_thrown(delta: float) -> void:
 	for t in thrown:
@@ -318,6 +574,7 @@ func _handle_thrown(delta: float) -> void:
 		for e in foes:
 			if e.hp > 0.0 and not t.get("dead", false) and absf(e.m.feet.x - t.pos.x) < 26.0 and absf(e.m.ground - t.ground) < DEPTH + 6.0:
 				t.dead = true
+				e.open = 1.6
 				_hurt_foe(e, WEAPONS[t.type].dmg + 6.0, true, t.dir)
 		for c in crates:
 			if not t.get("dead", false) and absf(c.pos.x - t.pos.x) < 34.0 and absf(c.pos.y - t.ground) < DEPTH:
@@ -356,6 +613,12 @@ func _draw_weapon(p: Vector2, rot: float, type: String) -> void:
 func _draw_crate(c: Dictionary) -> void:
 	var p: Vector2 = c.pos
 	draw_colored_polygon(Deco.oval(p + Vector2(4, 4), Vector2(42, 9)), Color(0, 0, 0, 0.35))
+	if rules.gear == "barrels":
+		Deco.box(self, Rect2(p.x - 26, p.y - 62, 52, 66), Color("d8402f"), 10)
+		for i in 2:
+			draw_rect(Rect2(p.x - 25, p.y - 50 + i * 32, 50, 6), Color("8a2018"))
+		Deco.shape(self, Deco.star(p + Vector2(0, -27), 13), Color("ffd23b"), Deco.INK, 2.0)
+		return
 	Deco.shape(self, PackedVector2Array([p + Vector2(-30, -52), p + Vector2(-20, -66), p + Vector2(40, -66), p + Vector2(30, -52)]), Color("d8a05a"))
 	Deco.shape(self, PackedVector2Array([p + Vector2(30, -52), p + Vector2(40, -66), p + Vector2(40, -10), p + Vector2(30, 4)]), Color("8a5228"))
 	Deco.box(self, Rect2(p.x - 30, p.y - 52, 60, 56), Color("b87838"), 2)
@@ -381,11 +644,16 @@ func _draw() -> void:
 	var view := Vector2(-cam, 0) + fx.offset
 	draw_set_transform(view)
 	_draw_street()
+	_draw_ground_rules()
 	var order: Array = [{"y": player.ground, "k": 0}]
 	for e in foes:
 		order.append({"y": e.m.ground, "k": 1, "o": e})
 	for c in crates:
 		order.append({"y": c.pos.y, "k": 2, "o": c})
+	if friend != null:
+		order.append({"y": friend.ground, "k": 4})
+	if not car.is_empty() and car.wait <= 0.0:
+		order.append({"y": car.y, "k": 5})
 	for it in items:
 		order.append({"y": it.pos.y - 5.0, "k": 3, "o": it})
 	order.sort_custom(func(a, b): return a.y < b.y)
@@ -402,6 +670,7 @@ func _draw() -> void:
 					continue
 				o.o.m.paint(self, Color(["f0a070", "c98a5a", "ffb98a", "d8906a"][o.o.look]), -view)
 				_draw_look(o.o)
+				_draw_gang(o.o)
 				if o.o.hp > 0.0:
 					var top: Vector2 = o.o.m.feet - Vector2(26, 116 * o.o.m.size)
 					UiTheme.bar(self, Rect2(top, Vector2(52, 8)), o.o.hp / o.o.max, Color("ff5566"))
@@ -409,6 +678,23 @@ func _draw() -> void:
 				_draw_crate(o.o)
 			3:
 				_draw_item(o.o)
+			4:
+				friend.paint(self, Color("f0c8a8"), -view)
+				if not friend.down:
+					var h := friend.head()
+					draw_circle(h + Vector2(friend.facing * 6, 8), 8, Color("f4f4f4"))
+					UiTheme.bar(self, Rect2(h - Vector2(30, 40), Vector2(60, 9)), friend_hp / 100.0, Color("7ee06b"))
+			5:
+				_draw_car(Vector2(cam + PW / 2 + car.x, car.y), car.dir)
+	for k in knives:
+		var d := Vector2(k.dir, 0)
+		draw_colored_polygon(Deco.oval(Vector2(k.pos.x, k.ground), Vector2(16, 4)), Color(0, 0, 0, 0.4))
+		Deco.limb(self, [k.pos - d * 16, k.pos - d * 4], Color("7a4520"), 6.0)
+		Deco.shape(self, PackedVector2Array([k.pos + Vector2(0, -5), k.pos + d * 24, k.pos + Vector2(0, 5)]), Color("e8f0ff"), Deco.INK, 2.0)
+	for b in blasts:
+		var on: bool = fmod(b.t, 0.2) < 0.1
+		Deco.ball(self, b.pos - Vector2(0, 14), Vector2(15, 15), Color("ff5a3a") if on else Color("3a3448"))
+		draw_circle(b.pos + Vector2(8, -34), 6 if on else 4, Color("ffe66b"))
 	for t in thrown:
 		_draw_weapon(t.pos, clock * 18.0, t.type)
 	for b in bits:
@@ -417,7 +703,72 @@ func _draw() -> void:
 		Deco.impact(self, s.pos, 34.0, s.t / 0.2, s.col)
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, Vector2(-cam, 0))
+	if rules.street == "dark":
+		_draw_dark()
 	_draw_hud()
+
+func _draw_ground_rules() -> void:
+	for h: Vector2 in holes:
+		draw_colored_polygon(Deco.oval(h, Vector2(46, 17)), Color("8a86a0"))
+		draw_colored_polygon(Deco.oval(h + Vector2(0, 2), Vector2(38, 13)), Color("0a0814"))
+		draw_arc(h + Vector2(62, 8), 18, 0, TAU, 20, Color("5a5670"), 8.0)
+	for b in blasts:
+		draw_arc(b.pos, b.r, 0, TAU, 40, Color(1, 0.3, 0.1, 0.5), 3.0)
+		draw_colored_polygon(Deco.oval(b.pos, Vector2(b.r, b.r * 0.5)), Color(1, 0.3, 0.1, 0.22))
+	if not car.is_empty():
+		var hot: bool = fmod(clock, 0.24) < 0.14 or car.wait <= 0.0
+		draw_rect(Rect2(cam - 20, car.y - CAR_BAND, PW + 40, CAR_BAND * 2), Color(1, 0.25, 0.15, 0.32 if hot else 0.15))
+		if car.wait > 0.0:
+			var at := Vector2(cam + (46.0 if car.dir > 0 else PW - 46.0), car.y)
+			Deco.shape(self, PackedVector2Array([at + Vector2(-22 * car.dir, -20), at + Vector2(24 * car.dir, 0), at + Vector2(-22 * car.dir, 20)]), Color("ff4a4a"))
+			UiTheme.text(self, at - Vector2(0, 28), "TUT !" if SaveSystem.lang == "fr" else "HONK!", 16, Color("ffe66b"), 0)
+
+func _draw_car(p: Vector2, d: float) -> void:
+	draw_colored_polygon(Deco.oval(p, Vector2(92, 14)), Color(0, 0, 0, 0.4))
+	Deco.shape(self, PackedVector2Array([p + Vector2(-50 * d, -44), p + Vector2(-36 * d, -74), p + Vector2(22 * d, -74), p + Vector2(46 * d, -44)]), Color("bfe8ff"))
+	Deco.box(self, Rect2(p.x - 84, p.y - 46, 168, 36), Color("e8402f"), 10)
+	for s in [-50.0, 50.0]:
+		Deco.ball(self, p + Vector2(s, -10), Vector2(17, 17), Color("3a3448"))
+		draw_circle(p + Vector2(s, -10), 6, Color("c3ccd8"))
+	Deco.glow(self, p + Vector2(86 * d, -32), 46, Color(1, 0.95, 0.6, 0.9))
+
+func _draw_gang(e: Dictionary) -> void:
+	var m: Fighter = e.m
+	if m.down or e.hp <= 0.0:
+		return
+	var over := m.head() - Vector2(0, 34)
+	match rules.gang:
+		"bulls":
+			for s in [-1.0, 1.0]:
+				Deco.shape(self, PackedVector2Array([m.head() + Vector2(s * 9, -6), m.head() + Vector2(s * 26, -22), m.head() + Vector2(s * 14, 2)]), Color("fff4e0"), Deco.INK, 2.0)
+			if e.act == "aim":
+				UiTheme.text(self, over, "!", 34, Color("ff4a4a"), 0)
+			elif e.act == "puff":
+				UiTheme.text(self, over, "PFIOU…" if SaveSystem.lang == "fr" else "PHEW...", 14, Color("7dffb0"), 0)
+		"knives":
+			if e.act == "aim":
+				UiTheme.text(self, over, "!", 34, Color("ff4a4a"), 0)
+				draw_line(Vector2(m.feet.x + m.facing * 30, m.ground), Vector2(m.feet.x + m.facing * 620, m.ground), Color(1, 0.3, 0.3, 0.55), 3.0)
+		"bombs":
+			var b := m.chest() + Vector2(-m.facing * 16, 8)
+			Deco.limb(self, [b + Vector2(0, -12), b + Vector2(0, 12)], Color("e8402f"), 11.0)
+			draw_circle(b + Vector2(0, -20), 4.0 + sin(clock * 30.0) * 1.5, Color("ffe66b"))
+		"shields":
+			if e.open <= 0.0 and m.move == "":
+				var s := m.chest() + Vector2(m.facing * 26, 14)
+				Deco.ball(self, s, Vector2(11, 32) * m.size / SIZE, Color("6a8ab0"))
+				Deco.ball(self, s + Vector2(m.facing * 3, 0), Vector2(4, 8), Color("ffd23b"), Deco.INK, 2.0)
+
+## Panne de courant : un halo autour de toi, et des yeux qui brillent dans le noir.
+func _draw_dark() -> void:
+	var c := player.chest() - Vector2(cam, 0)
+	draw_arc(c, 175.0 + 560.0, 0, TAU, 72, Color(0.02, 0.01, 0.07, 0.95), 1120.0)
+	draw_arc(c, 167.0, 0, TAU, 60, Color(0.02, 0.01, 0.07, 0.5), 18.0)
+	for e in foes:
+		if e.hp > 0.0 and not e.m.down:
+			var h: Vector2 = e.m.head() - Vector2(cam, 0)
+			for s in [1.0, 9.0]:
+				draw_circle(h + Vector2(e.m.facing * s, -1), 3.0, Color("ff5a3a"))
 
 ## Ce qui distingue chaque voyou : crête, bandeau, casquette ; le chef a des lunettes et des clous.
 func _draw_look(e: Dictionary) -> void:
@@ -539,12 +890,16 @@ func _draw_street() -> void:
 func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
 	Deco.life(self, Rect2(40, 24, 300, 22), player_hp / player_max_hp, player_hp / player_max_hp, Color("7ee06b") if player_hp > 30.0 else Color("ff5a4a"), true)
-	UiTheme.text(self, Vector2(44, 72), ("Voyous : %d" if fr else "Thugs: %d") % (total - beaten), 15, Color.WHITE)
+	if rules.goal != "siege":
+		UiTheme.text(self, Vector2(44, 72), ("Voyous : %d" if fr else "Thugs: %d") % (total - beaten), 15, Color.WHITE)
+	if rules.goal == "siege":
+		UiTheme.text(self, Vector2(540, 40), ("TIENS BON : %d" if fr else "HOLD ON: %d") % ceili(maxf(0.0, SIEGE - age)), 20, Color("ffe66b"), 0)
+		return
 	UiTheme.text(self, Vector2(480, 40), ("RUE %d/%d" if fr else "STREET %d/%d") % [wave + 1, WAVES], 16, Color.WHITE, 0)
 	UiTheme.text(self, Vector2(924, 46), "%d" % ceili(maxf(0.0, round_time)), 26, Color("ffe66b"), 1)
 	if held != "":
 		_draw_weapon(Vector2(240, 68), 0.0, held)
-		UiTheme.text(self, Vector2(312, 74), "x%d" % held_hits, 14)
+		UiTheme.text(self, Vector2(312, 74), "x%d" % held_hits if rules.gear != "bat" else "x∞" if UiTheme.font().has_char(0x221E) else "x99", 14)
 	if combo >= 2:
 		UiTheme.text(self, Vector2(44, 104), "COMBO !", 20, Color("ffd23b"))
 	if cam_goal > cam and fmod(clock, 0.6) < 0.4:

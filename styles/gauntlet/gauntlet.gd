@@ -4,10 +4,16 @@ extends "res://styles/topdown.gd"
 const INFO := {
 	"title": "Tapage au Donjon",
 	"title_en": "Dungeon Ruckus",
-	"fr": "Flèches : marcher et viser   Espace (maintenir) : tirer   X : potion magique",
-	"en": "Arrows: move and aim   Space (hold): shoot   X: magic potion",
-	"goal_fr": "Trouve la clé, ouvre la grille et sors. Ta santé baisse sans cesse : bois les fioles rouges !",
-	"goal_en": "Find the key, open the gate and get out. Your health keeps dropping: drink the red flasks!",
+	"fr": "Flèches : marcher et viser   Espace (maintenir) : attaquer   X : potion magique",
+	"en": "Arrows: move and aim   Space (hold): attack   X: magic potion",
+	"goal_fr": "Ouvre la grille et sors vivant. Les nids crachent des monstres sans fin : détruis-les !",
+	"goal_en": "Open the gate and get out alive. Nests spit out endless monsters: destroy them!",
+}
+const RULES := {
+	"hero": [["elf", "", ""], ["shield", "ton bouclier bloque devant toi", "your shield blocks the front"], ["wizard", "fragile, mais tes tirs explosent", "frail, but your shots explode"], ["axe", "à la hache, au corps à corps", "axe in hand, close combat"]],
+	"maze": [["lit", "", ""], ["dark", "torche éteinte", "torches out"], ["reaper", "la Mort te suit : seule la potion l'arrête", "Death follows you: only a potion stops it"], ["spikes", "pics qui sortent du sol", "spikes pop out of the floor"]],
+	"hunger": [["slow", "", ""], ["vampire", "rien à boire : tuer te soigne", "no flasks: killing heals you"], ["costly", "chaque attaque te coûte de la vie", "every attack costs health"], ["greedy", "grosse faim, fioles partout", "big hunger, flasks everywhere"]],
+	"gate": [["key", "trouve la clé", "find the key"], ["thief", "un voleur court avec la clé", "a thief runs off with the key"], ["nests", "détruis tous les nids", "destroy every nest"], ["gold", "ramasse 6 coffres", "grab 6 chests"]],
 }
 
 const TILES := "res://assets/sprites/gauntlet/tiles.png"
@@ -36,12 +42,21 @@ var nests: Array = []
 var items: Array = []  # {cell, kind}
 var exit := Vector2i.ZERO
 var exit_room := 0
+var rules: Dictionary = {}
+var spikes := {}           # case -> décalage
+var reaper := {}           # {pos, gone}
+var thief := {}            # {pos, hp, hit, left}
+var gold := 0
+var swing := 0.0
+const GOLD := 6
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 9191
 	texture_filter = TEXTURE_FILTER_NEAREST
-	hp_max = data.params.get("ga_hp", 120.0) + 30.0
+	rules = data.params.rules
+	hp_max = (data.params.get("ga_hp", 120.0) + 30.0) * {"wizard": 0.75, "axe": 1.35}.get(rules.hero, 1.0)
+	potions = 3 if rules.hero == "wizard" else (2 if rules.maze == "reaper" else 1)
 	hp = hp_max
 	_generate()
 	follow(pos)
@@ -77,19 +92,32 @@ func _generate() -> void:
 					grid[c.y][c.x] = WALL
 	var others := range(rooms.size()).filter(func(r): return r != start and r != exit_room)
 	others.sort_custom(func(a, b): return dist[a] > dist[b])
-	items.append({"cell": spot(others[rng.randi_range(0, 2)], taken), "kind": "key"})
+	var key_cell := spot(others[rng.randi_range(0, 2)], taken)
+	if rules.gate == "key":
+		items.append({"cell": key_cell, "kind": "key"})
+	elif rules.gate == "thief":
+		thief = {"pos": center(key_cell), "hp": 4, "hit": 0.0, "left": false}
 	var k := 0
 	for r in others:
-		if k < 9:
+		if k < (6 if rules.gate == "nests" else 9):
 			var kind: String = ["ghost", "brute", "spider"][rng.randi_range(0, 2)]
 			nests.append({"cell": spot(r, taken), "kind": kind, "hp": 5, "t": rng.randf_range(0.5, 2.0), "hit": 0.0})
 		if k % 2 == 0:
 			items.append({"cell": spot(r, taken), "kind": "food"})
 		else:
 			items.append({"cell": spot(r, taken), "kind": "potion" if k == 3 else "food"})
-		if rng.randf() < 0.7:
+		if rng.randf() < 0.7 or rules.gate == "gold" and k < 9:
 			items.append({"cell": spot(r, taken), "kind": "chest"})
+		if rules.hunger == "greedy":
+			items.append({"cell": spot(r, taken), "kind": "food"})
+		if rules.maze == "spikes":
+			for i in rng.randi_range(4, 7):
+				spikes[spot(r, taken)] = rng.randf() * 2.8
 		k += 1
+	if rules.hunger == "vampire":
+		items = items.filter(func(i: Dictionary) -> bool: return i.kind != "food")
+	if rules.maze == "reaper":
+		reaper = {"pos": center(room_center(exit_room)), "gone": 4.0}
 	for r in others + [exit_room]:
 		var kind: String = KINDS.keys()[rng.randi_range(0, 2)]
 		for i in rng.randi_range(1, 3):
@@ -106,7 +134,8 @@ func _physics_process(delta: float) -> void:
 		return
 	hurt_t -= delta
 	fire_t -= delta
-	hp -= delta * 0.8
+	swing -= delta
+	hp -= delta * (2.6 if rules.hunger == "greedy" else 0.8)
 	var v := input_dir()
 	walking = v != Vector2.ZERO
 	if walking:
@@ -121,25 +150,110 @@ func _physics_process(delta: float) -> void:
 	see_room(pos)
 	if Input.is_action_pressed("ui_accept") and fire_t <= 0.0:
 		fire_t = FIRE_TIME
-		Sfx.play("throw")
-		shots.append({"pos": pos, "vel": _aim() * SHOT_SPEED})
+		if rules.hunger == "costly":
+			hp -= 0.45
+		if rules.hero == "axe":
+			_chop()
+		else:
+			Sfx.play("throw")
+			shots.append({"pos": pos, "vel": _aim() * SHOT_SPEED})
 	if Input.is_action_just_pressed("btn_b") and potions > 0:
 		_magic()
 	_take_items()
 	_update_shots(delta)
 	_update_nests(delta)
 	_update_monsters(delta)
+	_update_rules(delta)
 	follow(pos, delta)
 	if hp <= 0.0:
 		_end(false)
 	elif pos.distance_to(center(exit)) < cs * 0.5:
 		_end(true)
 
+func spike_up(c: Vector2i, at_t := anim_t) -> bool:
+	return spikes.has(c) and fposmod(at_t + spikes[c], 2.8) < 1.1
+
+func _update_rules(delta: float) -> void:
+	if spike_up(cell_at(pos)) and hurt_t < -0.5:
+		hp -= 9.0
+		hurt_t = 0.25
+		Sfx.play("hurt")
+		fx.shake(4.0)
+		fx.burst(pos, Color("ff5a5a"), 8)
+	if reaper:
+		reaper.gone -= delta
+		if reaper.gone <= 0.0:
+			var d: Vector2 = pos - reaper.pos
+			reaper.pos += d.normalized() * minf(62.0 * delta, d.length())
+			if d.length() < 30.0:
+				hp -= 16.0 * delta
+				hurt_t = maxf(hurt_t, 0.05)
+				if fmod(anim_t, 0.3) < delta:
+					Sfx.play("hurt", 0.6)
+	if thief:
+		thief.hit -= delta
+		if flow.get(cell_at(thief.pos), 99) < 8:
+			# Il file vers la case voisine la plus éloignée de toi.
+			var here := cell_at(thief.pos)
+			var to := here
+			for n in DIRS4:
+				if not solid(here + n) and flow.get(here + n, 99) > flow.get(to, 99):
+					to = here + n
+			var goal: Vector2 = center(to) if to != here else thief.pos + (thief.pos - pos).orthogonal()
+			thief.left = goal.x < thief.pos.x
+			thief.pos = slide(thief.pos, thief.pos.direction_to(goal) * 138.0 * delta, 12.0)
+		if thief.pos.distance_to(pos) < 30.0:
+			_rob(9)
+	if rules.gate == "nests" and nests.is_empty() and gates:
+		_open_gates()
+
+func _rob(n: int) -> void:
+	thief.hp -= n
+	thief.hit = 0.12
+	Sfx.play("hit", 1.4)
+	if thief.hp <= 0:
+		items.append({"cell": cell_at(thief.pos), "kind": "key"})
+		fx.popup(thief.pos, "MES SOUS !" if SaveSystem.lang == "fr" else "MY LOOT!", Color("ffd84a"), 16)
+		fx.burst(thief.pos, Color("ffd84a"), 16)
+		thief = {}
+
+func _chop() -> void:
+	fire_t = 0.36
+	swing = 0.22
+	Sfx.play("swish", 0.8)
+	for m in monsters.duplicate():
+		var d: Vector2 = m.pos - pos
+		if d.length() < 74.0 and (d.length() < 26.0 or absf(face.angle_to(d)) < 1.25):
+			m.hp -= 3
+			m.hit = 0.12
+			m.cd = 0.5
+			m.pos = slide(m.pos, d.normalized() * 22.0, 13.0)
+			if m.hp <= 0:
+				_kill(m)
+	for n in nests.duplicate():
+		if center(n.cell).distance_to(pos) < 78.0 and absf(face.angle_to(center(n.cell) - pos)) < 1.25:
+			_hit_nest(n, 2)
+	if thief and thief.pos.distance_to(pos) < 74.0:
+		_rob(2)
+
+## Tir du sorcier : il éclate et touche tout autour.
+func _splash(p: Vector2) -> void:
+	fx.boom(p, 0.6)
+	for m in monsters.duplicate():
+		if m.pos.distance_to(p) < 64.0:
+			m.hp -= 2
+			m.hit = 0.12
+			if m.hp <= 0:
+				_kill(m)
+	for n in nests.duplicate():
+		if center(n.cell).distance_to(p) < 60.0:
+			_hit_nest(n, 1)
+
 ## La visée s'accroche au monstre le plus proche dans un petit cône devant le héros.
 func _aim() -> Vector2:
 	var best := 380.0
 	var out := face
-	for m in monsters + nests:
+	for m in monsters + nests + ([thief] if thief else []):
 		var p: Vector2 = m.pos if m.has("pos") else center(m.cell)
 		var d := p - pos
 		if d.length() < best and absf(face.angle_to(d)) < 0.42 and sight(pos, p):
@@ -148,7 +262,7 @@ func _aim() -> Vector2:
 	return out
 
 func _open_gates() -> void:
-	keys -= 1
+	keys = 0
 	for c in gates:
 		grid[c.y][c.x] = FLOOR
 		Sfx.play("door")
@@ -163,6 +277,11 @@ func _magic() -> void:
 	Sfx.play("bigboom")
 	fx.shake(8.0)
 	fx.ring(pos, Color("63c6ff"), 420.0)
+	if reaper and reaper.gone <= 0.0 and reaper.pos.distance_to(pos) < 420.0:
+		reaper.gone = 14.0
+		fx.boom(reaper.pos, 1.4)
+		fx.popup(reaper.pos, "JE REVIENDRAI…" if SaveSystem.lang == "fr" else "I'LL BE BACK...", Color("d8c8ff"), 16)
+		reaper.pos = center(room_center(exit_room))
 	for m in monsters.duplicate():
 		if m.pos.distance_to(pos) < 420.0:
 			_kill(m)
@@ -188,7 +307,10 @@ func _take_items() -> void:
 				fx.popup(p, "Magie" if SaveSystem.lang == "fr" else "Magic", Color("63c6ff"))
 			"chest":
 				GameManager.add_score(20)
-				fx.popup(p, "+20")
+				gold += 1
+				fx.popup(p, "+20" if rules.gate != "gold" else "%d/%d" % [gold, GOLD])
+				if rules.gate == "gold" and gold == GOLD:
+					_open_gates()
 		fx.burst(p, Color("ffe9a8"), 10)
 
 func _update_shots(delta: float) -> void:
@@ -197,10 +319,19 @@ func _update_shots(delta: float) -> void:
 		if solid(cell_at(s.pos)):
 			s.dead = true
 			fx.burst(s.pos, Color("c0cbdc"), 4, 90.0, 2.5)
+			if rules.hero == "wizard":
+				_splash(s.pos)
+			continue
+		if thief and thief.pos.distance_to(s.pos) < 22.0:
+			s.dead = true
+			_rob(1)
 			continue
 		for m in monsters:
 			if m.hp > 0 and m.pos.distance_to(s.pos) < 22.0:
 				s.dead = true
+				if rules.hero == "wizard":
+					_splash(s.pos)
+					break
 				m.hp -= 1
 				m.hit = 0.12
 				if m.hp <= 0:
@@ -211,13 +342,19 @@ func _update_shots(delta: float) -> void:
 		for n in nests:
 			if center(n.cell).distance_to(s.pos) < 24.0:
 				s.dead = true
-				_hit_nest(n, 1)
+				if rules.hero == "wizard":
+					_splash(s.pos)
+				else:
+					_hit_nest(n, 1)
 				break
 	shots = shots.filter(func(s): return not s.has("dead"))
 
 func _kill(m: Dictionary) -> void:
 	m.hp = 0
 	monsters.erase(m)
+	if rules.hunger == "vampire" and not finished:
+		hp = minf(hp_max, hp + 5.0)
+		fx.popup(m.pos, "+5", Color("ff6b81"), 12)
 	GameManager.add_score(KINDS[m.kind].pts)
 	Sfx.play("hit")
 	fx.burst(m.pos, Color("8ff0c0") if m.kind == "ghost" else Color("e8644a"), 12)
@@ -266,15 +403,20 @@ func _update_monsters(delta: float) -> void:
 			m.left = dir.x < 0
 		if d.length() < 32.0 and m.cd <= 0.0:
 			m.cd = 0.8
-			hp -= k.dmg
-			hurt_t = 0.25
-			fx.shake(4.0)
-			fx.burst(pos, Color("ff5a5a"), 8)
+			var parried: bool = rules.hero == "shield" and absf(face.angle_to(-d)) < 1.1
+			if parried:
+				Sfx.play("tick", 0.6)
+				fx.burst(pos + face * 22.0, Color("9ad8ff"), 7)
+			else:
+				hp -= k.dmg
+				hurt_t = 0.25
+				fx.shake(4.0)
+				fx.burst(pos, Color("ff5a5a"), 8)
 			# Le choc écarte le monstre : on peut toujours se dégager.
 			var away := -d.normalized() if d.length() > 2.0 else -face
 			for i in 5:
-				m.pos = slide(m.pos, away * 9.0, 13.0)
-			if m.kind == "ghost":
+				m.pos = slide(m.pos, away * (9.0 if not parried else 14.0), 13.0)
+			if m.kind == "ghost" and not parried:
 				_kill(m)
 
 func _end(victory: bool) -> void:
@@ -324,6 +466,18 @@ func _draw() -> void:
 	_draw_map()
 	Kit.glow(self, center(exit) - Vector2(0, 40), 90.0 + 8.0 * sin(anim_t * 4.0), Color(0.5, 1.0, 0.9, 0.55))
 	_tile(Vector2i(9, 0), center(exit) - Vector2(0, cs))
+	for c in spikes:
+		var p := center(c)
+		draw_rect(Rect2(p - Vector2(19, 19), Vector2(38, 38)), Color(0.15, 0.08, 0.12, 0.55))
+		var up := spike_up(c)
+		var soon := spike_up(c, anim_t + 0.5)
+		for k in 4:
+			var q := p + Vector2(-9 + (k % 2) * 18, -4 + (k / 2) * 18)
+			if up:
+				draw_colored_polygon(PackedVector2Array([q + Vector2(-7, 3), q + Vector2(0, -19), q + Vector2(7, 3)]), Color("3f2832"))
+				draw_colored_polygon(PackedVector2Array([q + Vector2(-4, 2), q + Vector2(0, -14), q + Vector2(4, 2)]), Color("dfe8f0"))
+			else:
+				draw_circle(q, 4, Color("ff6a5a") if soon else Color("3f2832"))
 	for i in items:
 		var p := center(i.cell)
 		Kit.glow(self, p + Vector2(0, 15), 20, Color(0, 0, 0, 0.45))
@@ -343,7 +497,17 @@ func _draw() -> void:
 		var hop := absf(sin(anim_t * 9.0 + m.pos.x * 0.05)) * 4.0
 		Kit.glow(self, m.pos + Vector2(0, 18), 20, Color(0, 0, 0, 0.5))
 		_tile(KINDS[m.kind].tile, m.pos - Vector2(0, hop), 48.0, m.left, Color(3, 3, 3) if m.hit > 0.0 else (Color(1, 1, 1, 0.8) if m.kind == "ghost" else Color.WHITE))
+	if thief:
+		var hop := absf(sin(anim_t * 14.0)) * 5.0
+		Kit.glow(self, thief.pos, 44, Color(1, 0.85, 0.3, 0.7))
+		_tile(Vector2i(4, 7), thief.pos - Vector2(0, hop), 46.0, thief.left, Color(3, 3, 3) if thief.hit > 0.0 else Color(0.75, 0.7, 1.0))
+		draw_circle(thief.pos + Vector2(12 if thief.left else -12, 2 - hop), 11, Color("3f2832"))
+		draw_circle(thief.pos + Vector2(12 if thief.left else -12, 2 - hop), 9, Color("c89050"))
 	for s in shots:
+		if rules.hero == "wizard":
+			Kit.glow(self, s.pos, 34, Color(0.8, 0.4, 1.0, 0.9))
+			draw_circle(s.pos, 8, Color("f0c8ff"))
+			continue
 		var a: float = s.vel.angle()
 		Kit.glow(self, s.pos, 22, Color(1.0, 0.9, 0.5, 0.6))
 		draw_set_transform(o + s.pos, a + PI / 2.0)
@@ -353,9 +517,45 @@ func _draw() -> void:
 		var hop := absf(sin(anim_t * 11.0)) * 4.0 if walking else 0.0
 		Kit.glow(self, pos + Vector2(0, 19), 22, Color(0, 0, 0, 0.55))
 		_tile(Vector2i(3, 7), pos - Vector2(0, hop + 2), 48.0, face.x < -0.1, Color(2.5, 1.2, 1.2) if hurt_t > 0.0 else Color.WHITE)
-		_tile(Vector2i(10, 9), pos + face * 20.0 - Vector2(0, hop), 34.0, face.x < -0.1)
+		if rules.hero == "axe":
+			if swing > 0.0:
+				draw_arc(pos, 58, face.angle() - 1.2, face.angle() + 1.2, 18, Color(1, 1, 1, swing * 3.5), 22.0)
+			var a := face.angle() + (1.2 - swing * 11.0 if swing > 0.0 else 0.7)
+			var tip := pos + Vector2.from_angle(a) * 42.0
+			draw_line(pos + Vector2.from_angle(a) * 12.0, tip, Color("3f2832"), 8.0)
+			draw_line(pos + Vector2.from_angle(a) * 12.0, tip, Color("b87848"), 4.0)
+			var n := Vector2.from_angle(a + PI / 2)
+			draw_colored_polygon(PackedVector2Array([tip - Vector2.from_angle(a) * 12.0, tip - Vector2.from_angle(a) * 20.0 + n * 20.0, tip + Vector2.from_angle(a) * 8.0 + n * 20.0]), Color("dfe8f0"))
+		else:
+			_tile(Vector2i(10, 9), pos + face * 20.0 - Vector2(0, hop), 34.0, face.x < -0.1)
+		if rules.hero == "shield":
+			var n := face.orthogonal()
+			draw_line(pos + face * 24.0 - n * 19.0, pos + face * 24.0 + n * 19.0, Color("3f2832"), 13.0)
+			draw_line(pos + face * 24.0 - n * 17.0, pos + face * 24.0 + n * 17.0, Color("5aa8f0"), 8.0)
+			draw_circle(pos + face * 25.0, 5, Color("ffd84a"))
 	else:
 		_tile(Vector2i(5, 5), pos)
+	if rules.maze == "dark":
+		var lights: Array = [[pos, 190.0, 1.0], [center(exit) - Vector2(0, 40), 150.0, 0.9]]
+		for n in nests:
+			lights.append([center(n.cell), 95.0, 0.7])
+		for s in shots:
+			lights.append([s.pos, 110.0, 0.8])
+		for i in items:
+			lights.append([center(i.cell), 60.0, 0.5])
+		draw_darkness(lights, Color(0.05, 0.01, 0.06, 0.95))
+		for m in monsters:
+			for s in [-5.0, 5.0]:
+				draw_circle(m.pos + Vector2(s, -6), 2.5, Color("ffd84a"))
+	if reaper and reaper.gone <= 0.0:
+		var p: Vector2 = reaper.pos + Vector2(0, sin(anim_t * 3.0) * 5.0)
+		Kit.glow(self, p, 80, Color(0.5, 0.2, 0.9, 0.7))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -34), p + Vector2(18, -16), p + Vector2(22, 26), p + Vector2(9, 18), p + Vector2(0, 30), p + Vector2(-9, 18), p + Vector2(-22, 26), p + Vector2(-18, -16)]), Color("1a1024"))
+		draw_circle(p + Vector2(0, -13), 11, Color("f0e8d8"))
+		for s in [-4.0, 4.0]:
+			draw_circle(p + Vector2(s, -14), 3, Color("7a1020"))
+		draw_line(p + Vector2(24, 30), p + Vector2(24, -36), Color("7a5030"), 4.0)
+		draw_arc(p + Vector2(4, -30), 22, -1.4, 0.3, 12, Color("dfe8f0"), 5.0)
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	_tile(Vector2i(3, 7), Vector2(30, 26), 40.0)
@@ -364,10 +564,22 @@ func _draw() -> void:
 		_tile(Vector2i(8, 9), Vector2(268 + i * 26, 26), 32.0)
 	if keys > 0:
 		UiTheme.text(self, Vector2(16, 66), "Clé : va à la grille" if SaveSystem.lang == "fr" else "Key: go to the gate", 11, Color("ffd84a"))
+	elif gates and rules.gate in ["nests", "gold"]:
+		var fr := SaveSystem.lang == "fr"
+		UiTheme.text(self, Vector2(16, 66), ("Nids : %d" if fr else "Nests: %d") % nests.size() if rules.gate == "nests" else ("Coffres : %d/%d" if fr else "Chests: %d/%d") % [gold, GOLD], 13, Color("ffd84a"))
 	var marks := [[cell_at(pos), Color("5fff8a")]]
 	for i in items:
 		if i.kind == "key" and rooms[room_of(i.cell)].seen:
 			marks.append([i.cell, Color("ffd84a")])
+	if thief:
+		marks.append([cell_at(thief.pos), Color("ffd84a")])
+	if rules.gate == "nests":
+		for n in nests:
+			marks.append([n.cell, Color("7dffb0")])
+	elif rules.gate == "gold":
+		for i in items:
+			if i.kind == "chest" and gold < GOLD:
+				marks.append([i.cell, Color("ffb04a")])
 	if rooms[exit_room].seen:
 		marks.append([exit, Color("63ffe0")])
 	draw_minimap(Vector2(960 - w * 3.6 - 10, 12), 3.6, marks)

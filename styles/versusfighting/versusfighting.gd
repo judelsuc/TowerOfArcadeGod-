@@ -2,15 +2,25 @@ extends StyleBase
 ## Versus fighting à la Street Fighter II : deux manches gagnantes, saut, garde, poing, pied et boule de feu.
 
 const Fighter := preload("res://styles/fighting/fighter.gd")
+const Rival := preload("res://styles/fighting/rival.gd")
 const Deco := preload("res://styles/fighting/deco.gd")
 const Snd := preload("res://styles/fighting/snd.gd")
 const INFO := {
 	"title": "Rue de la Castagne",
 	"title_en": "Knuckle Street",
-	"fr": "←→ : bouger/garde  ↑ : saut  Espace : poing  Maj : pied  X : boule de feu",
-	"en": "←→: move/guard  ↑: jump  Space: punch  Shift: kick  X: fireball",
-	"goal_fr": "Gagne deux manches : mets le rival K.O. ou finis avec plus de vie.",
-	"goal_en": "Win two rounds: knock your rival out or finish with more health.",
+	"fr": "←→ : bouger/garde  ↑ : saut  Espace : poing  Maj : pied  X : ton coup spécial",
+	"en": "←→: move/guard  ↑: jump  Space: punch  Shift: kick  X: your special",
+	"goal_fr": "Gagne ! Son style se répète : pare ou saute après le « ! », punis quand il souffle.",
+	"goal_en": "Win! His style repeats: guard or jump after the \"!\", punish when he catches his breath.",
+}
+const RULES := {
+	"style": [["monk", "Le Moine : boules en rafale", "The Monk: fireball volleys"], ["wrestler", "Le Lutteur : ses prises percent la garde", "The Wrestler: grabs beat guards"],
+		["acrobat", "L'Acrobate : tout vient d'en haut", "The Acrobat: all from above"], ["boxer", "Le Boxeur : rafales de poings", "The Boxer: fist flurries"],
+		["mirror", "Le Miroir : il rejoue tes coups", "The Mirror: he replays your moves"], ["drunk", "L'Ivrogne : que des feintes", "The Drunk: feints galore"]],
+	"street": [["dock", "", ""], ["moon", "gravité lunaire", "moon gravity"], ["scooter", "un livreur fonce : saute !", "delivery scooter: jump!"],
+		["crates", "des caisses tombent", "crates fall"], ["belt", "sol roulant", "moving floor"]],
+	"special": [["ball", "", ""], ["boomerang", "X : boomerang", "X: boomerang"], ["dash", "X : ruée qui traverse tout", "X: dash through anything"], ["mine", "X : pose une mine", "X: drop a mine"]],
+	"law": [["rounds", "", ""], ["gauntlet", "3 rivaux, une seule vie", "3 rivals, one life"], ["fury", "blessé = coups doublés", "hurt = double damage"], ["single", "une seule longue manche", "one long round"]],
 }
 const FLOOR_Y := 450.0
 const SPEED := 230.0
@@ -18,6 +28,33 @@ const AI_SPEED := 190.0
 const BALL_SPEED := 380.0
 const BALL_DMG := 8.0
 const BALL_CD := 1.6
+const FURY := 30.0
+const STYLES := {
+	"monk": {"fr": "LE MOINE", "en": "THE MONK", "gi": "e07a20", "skin": "e8b080", "slow": 1.3, "power": 1.15, "reach": 1.0, "phrases": [
+		[["away", 330], ["tell", 0.3], ["cast"], ["wait", 0.55], ["cast"], ["tired", 0.5]],
+		[["away", 400], ["cast"], ["wait", 0.9], ["tell", 0.3], ["cast"], ["leap"], ["kick"], ["tired", 0.9]],
+		[["far", 100], ["tell", 0.3], ["kick"], ["back", 0.5]]]},
+	"wrestler": {"fr": "LE LUTTEUR", "en": "THE WRESTLER", "gi": "b02a2a", "skin": "c87a4a", "slow": 1.45, "power": 1.3, "reach": 1.3, "phrases": [
+		[["far", 84], ["tell", 0.5], ["grab"], ["tired", 1.0]],
+		[["far", 240], ["tell", 0.5], ["rush"], ["grab"], ["tired", 1.1]],
+		[["far", 110], ["tell", 0.35], ["kick"], ["far", 84], ["tell", 0.35], ["grab"], ["tired", 0.8]]]},
+	"acrobat": {"fr": "L'ACROBATE", "en": "THE ACROBAT", "gi": "2fc8a8", "skin": "f0b48a", "slow": 1.2, "power": 1.15, "reach": 1.05, "phrases": [
+		[["far", 260], ["tell", 0.25], ["leap"], ["kick"], ["punch"], ["tired", 0.8]],
+		[["far", 200], ["hop"], ["tell", 0.25], ["kick"], ["hop"], ["tell", 0.25], ["punch"], ["tired", 0.8]],
+		[["far", 240], ["leap"], ["wait", 0.1], ["hop"], ["tell", 0.3], ["kick"], ["back", 0.4]]]},
+	"boxer": {"fr": "LE BOXEUR", "en": "THE BOXER", "gi": "3a3f4a", "skin": "9a5a3a", "slow": 1.15, "power": 1.15, "reach": 1.1, "phrases": [
+		[["far", 80], ["tell", 0.35], ["punch"], ["punch"], ["tired", 0.7]],
+		[["far", 80], ["tell", 0.35], ["punch"], ["punch"], ["punch"], ["wait", 0.3], ["punch"], ["tired", 1.0]],
+		[["far", 240], ["tell", 0.35], ["rush"], ["punch"], ["punch"], ["back", 0.4]]]},
+	"mirror": {"fr": "LE MIROIR", "en": "THE MIRROR", "gi": "d8e8ff", "skin": "b8d8ff", "slow": 1.3, "power": 1.3, "reach": 1.05, "phrases": [
+		[["far", 90], ["tell", 0.4], ["copy", 0], ["tired", 0.6]],
+		[["far", 90], ["tell", 0.35], ["copy", 2], ["copy", 1], ["copy", 0], ["tired", 1.0]],
+		[["far", 240], ["tell", 0.35], ["cast"], ["far", 90], ["copy", 1], ["copy", 0], ["tired", 0.8]]]},
+	"drunk": {"fr": "L'IVROGNE", "en": "THE DRUNK", "gi": "7a8a3a", "skin": "ff9a8a", "slow": 1.25, "power": 1.6, "reach": 1.1, "phrases": [
+		[["far", 105], ["fake", 0.35], ["wait", 0.25], ["tell", 0.3], ["kick"], ["tired", 0.9]],
+		[["far", 130], ["fake", 0.3], ["back", 0.3], ["far", 105], ["fake", 0.3], ["far", 80], ["tell", 0.3], ["punch"], ["kick"], ["tired", 1.1]],
+		[["far", 150], ["fake", 0.35], ["hop"], ["wait", 0.3], ["tell", 0.3], ["punch"], ["tired", 0.7]]]},
+}
 
 var rng := RandomNumberGenerator.new()
 var palette: Dictionary = {}
@@ -39,26 +76,50 @@ var freeze := 0.0
 var clock := 0.0
 var cheer := 0.0
 
-var ai_t := 0.8
-var ai_dir := 0.0
-var ai_jump := false
-var ai_saw := false
-var ai_seen_ball = null
-var ai_fire := 0.35
+var rules: Dictionary = {}
+var style: Dictionary = {}
+var brain := Rival.new()
+var ladder: Array = []     # rivaux successifs en mode « 3 rivaux »
+var dash_t := 0.0
+var dash_hit := false
+var mines: Array = []
+var scooter := {}          # {x, dir, wait}
+var crates: Array = []
+var event_t := 4.0
+var belt := 1.0
+var belt_v := 0.0
+var belt_x := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 5656
 	palette = data.params.get("palette", {})
+	rules = data.params.rules
 	round_len = data.params.get("vf_time", 60.0)
-	ai_fire = rng.randf_range(0.4, 0.65)
-	enemy.slow = 1.3
+	if rules.law == "single":
+		round_len += 20.0
+	elif rules.law == "gauntlet":
+		round_len += 45.0
+	var all: Array = STYLES.keys()
+	var at := all.find(rules.style)
+	ladder = [rules.style, all[(at + 1 + rng.randi_range(0, 1)) % all.size()], all[(at + 3 + rng.randi_range(0, 2)) % all.size()]]
 	player.gi = Color("3a6fe0")
 	player.belt = Color("ffd23b")
-	enemy.gi = Color("8a2f6a")
 	enemy.belt = Color("f4e9d0")
 	enemy.band = Color("f4e9d0")
+	if rules.street == "moon":
+		player.fall = 0.45
+		enemy.fall = 0.45
+	_new_rival(rules.style)
 	_start_round()
+
+func _new_rival(id: String) -> void:
+	style = STYLES[id]
+	enemy.slow = style.slow
+	enemy.power = style.power
+	enemy.reach_k = style.reach
+	enemy.gi = Color(style.gi)
+	brain.setup(enemy, player, style.phrases, rng, AI_SPEED)
 
 func _start_round() -> void:
 	player.reset(Vector2(260, FLOOR_Y), 1)
@@ -66,8 +127,12 @@ func _start_round() -> void:
 	balls.clear()
 	ball_cd = [0.0, 1.0]
 	time_left = round_len
-	ai_t = 0.5
-	ai_dir = 0.0
+	brain.restart()
+	mines.clear()
+	crates.clear()
+	scooter = {}
+	event_t = 3.5
+	dash_t = 0.0
 	banner = "ROUND %d" % round_no
 	pause_t = 0.8
 
@@ -102,114 +167,187 @@ func _physics_process(delta: float) -> void:
 		if pause_t <= 0.0:
 			banner = ""
 			if player.hp <= 0.0 or enemy.hp <= 0.0 or time_left <= 0.0:
+				var keep := [minf(100.0, player.hp + 15.0), time_left]
+				if rules.law == "gauntlet":
+					_new_rival(ladder[wins[0]])
 				_start_round()
+				if rules.law == "gauntlet":
+					player.hp = keep[0]
+					time_left = keep[1]
 		return
 	time_left -= delta
 	for i in 2:
 		ball_cd[i] = maxf(0.0, ball_cd[i] - delta)
 	if _tapped("ui_accept"):
 		if player.strike("punch"):
+			brain.remember("punch")
 			Snd.play(self, "swish")
 	elif _tapped("btn_c"):
 		if player.strike("kick"):
+			brain.remember("kick")
 			Snd.play(self, "swish", 0.8)
 	elif _tapped("btn_b"):
-		_cast(player)
-	_ai(delta)
-	var a: String = player.step(delta, Input.get_axis("ui_left", "ui_right"), SPEED, _tapped("ui_up"), enemy.feet.x)
-	var b: String = enemy.step(delta, ai_dir, AI_SPEED, ai_jump, player.feet.x)
-	ai_jump = false
+		_special()
+	brain.think(delta)
+	_street(delta)
+	dash_t -= delta
+	var a: String = player.step(delta, Input.get_axis("ui_left", "ui_right"), SPEED, _tapped("ui_up"), enemy.feet.x) if dash_t <= 0.0 else player.step(delta, player.facing, 640.0, false, player.feet.x + player.facing)
+	var b: String = enemy.step(delta, brain.dir, brain.speed, brain.jump, player.feet.x)
 	Fighter.separate(player, enemy)
 	_impact(player, enemy, a)
 	_impact(enemy, player, b)
 	_update_balls(delta)
+	_dash_and_mines(delta)
 	if player.hp <= 0.0 or enemy.hp <= 0.0 or time_left <= 0.0:
 		_end_round()
 
-func _cast(who: Fighter) -> void:
-	var i := 0 if who == player else 1
-	if ball_cd[i] <= 0.0 and who.grounded() and who.strike("cast"):
-		ball_cd[i] = BALL_CD
+## X : boule, boomerang, ruée ou mine selon la variation.
+func _special() -> void:
+	if ball_cd[0] > 0.0 or not player.is_free() or (not player.grounded() and rules.special != "dash"):
+		return
+	ball_cd[0] = BALL_CD
+	match rules.special:
+		"dash":
+			dash_t = 0.34
+			dash_hit = false
+			Snd.play(self, "swish", 0.5)
+		"mine":
+			ball_cd[0] = 2.2
+			mines = mines.slice(-1)
+			mines.append({"x": clampf(player.feet.x + player.facing * 34.0, 60.0, 900.0), "t": 0.0})
+			Snd.play(self, "tick", 1.4)
+		_:
+			player.strike("cast")
+			brain.remember("cast")
+
+func _dash_and_mines(delta: float) -> void:
+	if dash_t > 0.0 and not dash_hit and absf(enemy.feet.x - player.feet.x) < 62.0 and absf(enemy.feet.y - player.feet.y) < 80.0:
+		dash_hit = true
+		_land(player, enemy, 11.0, 0.5, 380.0, player.facing, enemy.chest())
+	for m in mines:
+		m.t += delta
+		if m.t > 0.5 and absf(enemy.feet.x - m.x) < 32.0 and enemy.feet.y > FLOOR_Y - 20.0:
+			m.dead = true
+			fx.boom(Vector2(m.x, FLOOR_Y - 20), 1.1)
+			_land(player, enemy, 15.0, 0.7, 300.0, 1 if enemy.feet.x >= m.x else -1, enemy.chest(), true)
+	mines = mines.filter(func(m: Dictionary) -> bool: return not m.has("dead"))
+
+## Le décor se mêle du combat : scooter, caisses, tapis roulant. Il frappe les deux camps.
+func _street(delta: float) -> void:
+	event_t -= delta
+	match rules.street:
+		"belt":
+			if event_t <= 0.0:
+				event_t = 5.0
+				belt = -belt
+				Snd.play(self, "tick", 0.6)
+			belt_v = move_toward(belt_v, belt * 105.0, 200.0 * delta)
+			belt_x += belt_v * delta
+			for who in [player, enemy]:
+				if who.grounded():
+					who.feet.x = clampf(who.feet.x + belt_v * delta, who.min_x, who.max_x)
+		"scooter":
+			if event_t <= 0.0:
+				event_t = rng.randf_range(4.5, 7.0)
+				var way := 1.0 if rng.randf() < 0.5 else -1.0
+				scooter = {"x": 480.0 - way * 560.0, "dir": way, "wait": 1.1, "hit": []}
+				Snd.play(self, "good", 0.5)
+			if scooter.is_empty():
+				return
+			scooter.wait -= delta
+			if scooter.wait > 0.0:
+				return
+			scooter.x += scooter.dir * 560.0 * delta
+			if absf(scooter.x - enemy.feet.x + scooter.dir * 90.0) < 20.0 and enemy.is_free() and rng.randf() < 0.3:
+				brain.jump = true
+			for who in [player, enemy]:
+				if not who in scooter.hit and absf(who.feet.x - scooter.x) < 46.0 and who.feet.y > FLOOR_Y - 48.0:
+					scooter.hit.append(who)
+					_land(enemy if who == player else player, who, 9.0, 0.5, 300.0, int(scooter.dir), who.chest(), true)
+			if absf(scooter.x - 480.0) > 600.0:
+				scooter = {}
+		"crates":
+			if event_t <= 0.0:
+				event_t = rng.randf_range(2.0, 3.2)
+				crates.append({"x": clampf((player.feet.x if rng.randf() < 0.6 else enemy.feet.x) + rng.randf_range(-40, 40), 90, 870), "t": 1.0, "y": -60.0})
+			for c in crates:
+				c.t -= delta
+				if c.t <= 0.0:
+					c.y += 1000.0 * delta
+				for who in [player, enemy]:
+					if c.y > who.feet.y - 125.0 and absf(c.x - who.feet.x) < 44.0 and not c.has("dead"):
+						c.dead = true
+						_land(enemy if who == player else player, who, 10.0, 0.5, 150.0, 1 if who.feet.x >= c.x else -1, who.chest(), true)
+				if c.y > FLOOR_Y - 24.0:
+					c.dead = true
+				if c.has("dead"):
+					fx.burst(Vector2(c.x, c.y), Color("c88a4a"), 14, 260.0, 6.0)
+					Snd.play(self, "hit", 0.6)
+			crates = crates.filter(func(c: Dictionary) -> bool: return not c.has("dead"))
 
 func _impact(from: Fighter, to: Fighter, m: String) -> void:
 	if m == "cast":
 		Snd.play(self, "jump", 0.7)
-		balls.append({"pos": from.feet + Vector2(from.facing * 60, -105), "dir": from.facing, "from": from})
+		balls.append({"pos": from.feet + Vector2(from.facing * 60, -105), "dir": from.facing, "from": from, "gone": 0.0, "back": from == player and rules.special == "boomerang"})
 	elif m != "" and from.reaches(m, to):
 		var mv: Dictionary = Fighter.MOVES[m]
-		_land(from, to, mv.dmg, mv.stun, mv.push, from.facing, Vector2(to.feet.x - from.facing * 14.0, to.feet.y - (118.0 if m == "punch" else 88.0)))
+		_land(from, to, mv.dmg, mv.stun, mv.push, from.facing, Vector2(to.feet.x - from.facing * 14.0, to.feet.y - (118.0 if m == "punch" else 88.0)), m == "grab")
 
-func _land(from: Fighter, to: Fighter, dmg: float, stun: float, push: float, dir: int, at: Vector2) -> void:
-	if to.guard and to.facing == -dir:
+func _land(from: Fighter, to: Fighter, dmg: float, stun: float, push: float, dir: int, at: Vector2, pierce := false) -> void:
+	dmg *= from.power
+	if from == player:
+		dmg *= 0.8 * (1.8 if brain.tired() else 1.0)
+	if rules.law == "fury" and from.hp < FURY:
+		dmg *= 2.0
+	elif rules.law == "single":
+		dmg *= 0.6
+	elif rules.law == "gauntlet":
+		dmg *= 1.9 if from == player else 0.65
+	if not pierce and to.guard and to.facing == -dir:
 		to.vel.x = dir * push
 		to.stun = 0.12
 		sparks.append({"pos": at, "t": 0.25, "col": Color("88ccff"), "r": 20.0})
 		Snd.play(self, "tick", 0.5)
 		return
 	to.hurt(dmg, stun, dir * push)
+	if to == enemy:
+		brain.on_hit()
 	sparks.append({"pos": at, "t": 0.25, "col": Color("ff7ad8"), "r": 30.0 + dmg * 2.0})
 	fx.burst(at, Color("fff0a0"), 12, 280.0, 4.0)
 	fx.shake(dmg)
 	freeze = 0.05 + dmg * 0.005
 	cheer = 0.6
-	Snd.play(self, "hit", 1.3 - dmg * 0.06)
+	Snd.play(self, "hit", maxf(0.55, 1.3 - dmg * 0.05))
 	if from == player:
 		GameManager.add_score(int(dmg))
 
 func _update_balls(delta: float) -> void:
 	for b in balls:
 		b.pos.x += b.dir * BALL_SPEED * delta
+		b.gone += BALL_SPEED * delta
+		if b.back and (b.gone > 360.0 or absf(b.pos.x - 480.0) > 460.0):
+			b.back = false
+			b.dir = -b.dir
+			b.erase("struck")
+			b.home = true
 		var to: Fighter = enemy if b.from == player else player
-		if absf(b.pos.x - to.feet.x) < 30.0 and to.feet.y > b.pos.y + 20.0:
+		if b.has("home") and absf(b.pos.x - player.feet.x) < 26.0:
 			b.dead = true
+			ball_cd[0] = minf(ball_cd[0], 0.15)
+		if to == player and dash_t > 0.0:
+			continue
+		if not b.has("struck") and absf(b.pos.x - to.feet.x) < 30.0 and to.feet.y > b.pos.y + 20.0:
+			b.struck = true
+			b.dead = not (b.back or b.has("home"))
 			_land(b.from, to, BALL_DMG, 0.4, 240.0, b.dir, b.pos)
 	for b in balls:
 		for c in balls:
-			if b.dir != c.dir and absf(b.pos.x - c.pos.x) < 24.0:
+			if b.from != c.from and b.dir != c.dir and absf(b.pos.x - c.pos.x) < 24.0:
 				b.dead = true
 				c.dead = true
 				sparks.append({"pos": b.pos, "t": 0.25, "col": Color.WHITE, "r": 40.0})
 				Snd.play(self, "splash", 1.6)
 	balls = balls.filter(func(b): return not b.get("dead", false) and b.pos.x > -30.0 and b.pos.x < 990.0)
-
-func _ai(delta: float) -> void:
-	ai_t -= delta
-	var to := player.feet.x - enemy.feet.x
-	var away := -signf(to)
-	if player.move == "punch" or player.move == "kick":
-		if not ai_saw:
-			ai_saw = true
-			if absf(to) < 140.0 and rng.randf() < 0.55:
-				ai_dir = away
-				ai_t = 0.3
-	else:
-		ai_saw = false
-	for b in balls:
-		if b.from == player and not is_same(b, ai_seen_ball) and absf(b.pos.x - enemy.feet.x) < 150.0:
-			ai_seen_ball = b
-			var r := rng.randf()
-			if r < 0.45:
-				ai_jump = enemy.is_free()
-			elif r < 0.82:
-				ai_dir = away
-				ai_t = 0.4
-	if ai_t > 0.0 or not enemy.is_free() or not enemy.grounded():
-		return
-	ai_t = rng.randf_range(0.2, 0.4)
-	if absf(to) > 210.0:
-		ai_dir = signf(to)
-		if rng.randf() < ai_fire:
-			ai_dir = 0.0
-			_cast(enemy)
-	elif absf(to) > 100.0:
-		ai_dir = signf(to)
-		ai_jump = rng.randf() < 0.08
-	else:
-		ai_dir = 0.0
-		if rng.randf() < 0.8:
-			enemy.strike("kick" if absf(to) > 80.0 or rng.randf() < 0.4 else "punch")
-		elif rng.randf() < 0.5:
-			ai_dir = away
 
 func _end_round() -> void:
 	var win := player.hp > enemy.hp
@@ -230,10 +368,13 @@ func _end_round() -> void:
 	round_no += 1
 	balls.clear()
 	# trois manches au plus : une égalité ne sert pas à jouer sans fin
-	if wins[0] >= 2 or wins[1] >= 2 or round_no > 4:
+	if rules.law == "gauntlet" and win and loser.hp <= 0.0 and wins[0] < 3:
+		pause_t = 1.4
+		return
+	if rules.law == "gauntlet" or rules.law == "single" or wins[0] >= 2 or wins[1] >= 2 or round_no > 4:
 		finished = true
 		banner = ""
-		if wins[0] > wins[1]:
+		if wins[0] > wins[1] and (rules.law != "gauntlet" or wins[0] >= 3):
 			GameManager.add_score(300)
 			level_won.emit()
 		else:
@@ -243,9 +384,15 @@ func _draw() -> void:
 	draw_set_transform(fx.offset)
 	_draw_harbour()
 	var player_col := Color(palette.get("player", "ffee00"))
-	enemy.paint(self, Color("ff8a5a"), -fx.offset)
+	_draw_street()
+	enemy.paint(self, Color(style.skin), -fx.offset)
 	player.paint(self, player_col, -fx.offset)
+	_draw_signs()
 	for b in balls:
+		if b.from == player and rules.special == "boomerang":
+			var a := clock * 22.0
+			Deco.limb(self, [b.pos + Vector2.from_angle(a) * 24.0, b.pos, b.pos + Vector2.from_angle(a + 1.9) * 24.0], Color("ffd23b"), 9.0)
+			continue
 		var c: Color = Color("4fc3ff") if b.from == player else Color("ff8a2b")
 		Deco.glow(self, b.pos, 62, Color(c, 0.7))
 		for i in 4:
@@ -261,16 +408,87 @@ func _draw() -> void:
 	Deco.life(self, Rect2(40, 28, 360, 24), player.hp / 100.0, player.late, Color("4fd8ff") if player.hp > 30.0 else Color("ff5a4a"), true)
 	Deco.life(self, Rect2(560, 28, 360, 24), enemy.hp / 100.0, enemy.late, Color("ff8a2b") if enemy.hp > 30.0 else Color("ff5a4a"), false)
 	UiTheme.text(self, Vector2(44, 80), "TOI" if SaveSystem.lang == "fr" else "YOU", 14, Color("9be8ff"))
-	UiTheme.text(self, Vector2(916, 80), "RIVAL", 14, Color("ffc08a"), 1)
+	UiTheme.text(self, Vector2(916, 80), style.fr if SaveSystem.lang == "fr" else style.en, 14, Color("ffc08a"), 1)
 	UiTheme.text(self, Vector2(480, 56), "%d" % ceili(maxf(0.0, time_left)), 30, Color("ffe66b"), 0)
 	for i in 2:
-		_pip(Vector2(392 - i * 28, 74), wins[0] > i)
-		_pip(Vector2(568 + i * 28, 74), wins[1] > i)
+		if rules.law in ["rounds", "fury"]:
+			_pip(Vector2(392 - i * 28, 74), wins[0] > i)
+			_pip(Vector2(568 + i * 28, 74), wins[1] > i)
+	if rules.law == "gauntlet":
+		for i in 3:
+			_pip(Vector2(392 - i * 28, 74), wins[0] > i)
 	if banner != "":
 		draw_colored_polygon(PackedVector2Array([Vector2(0, 176), Vector2(960, 160), Vector2(960, 236), Vector2(0, 252)]), Color(0.05, 0.02, 0.12, 0.75))
 		UiTheme.text(self, Vector2(480, 228), banner, 50, Color("ffe66b"), 0)
 	elif player.is_free() and ball_cd[0] <= 0.0 and clock < 8.0 and wins == [0, 0]:
-		UiTheme.text(self, Vector2(44, 104), "X : boule prête" if SaveSystem.lang == "fr" else "X: fireball ready", 11, Color.WHITE)
+		var what: Array = {"ball": ["boule", "fireball"], "boomerang": ["boomerang", "boomerang"], "dash": ["ruée", "dash"], "mine": ["mine", "mine"]}[rules.special]
+		UiTheme.text(self, Vector2(44, 104), "X : %s" % what[0] if SaveSystem.lang == "fr" else "X: %s" % what[1], 14, Color.WHITE)
+
+func _draw_street() -> void:
+	match rules.street:
+		"moon":
+			Deco.grad(self, Rect2(-20, 420, 1000, 140), Color("c8c4d8"), Color("6a6488"))
+			for i in 9:
+				var c := Vector2(40 + i * 113.0, 446 + (i * 37) % 70)
+				draw_colored_polygon(Deco.oval(c, Vector2(44, 9)), Color("8a84a8"))
+				draw_colored_polygon(Deco.oval(c + Vector2(0, 3), Vector2(38, 6)), Color("aaa4c4"))
+			Deco.ball(self, Vector2(690, 130), Vector2(52, 52), Color("3a8ae0"))
+			for q in [Vector2(-16, -10), Vector2(14, 12), Vector2(20, -20)]:
+				draw_colored_polygon(Deco.oval(Vector2(690, 130) + q, Vector2(17, 11), 0.5), Color("4fc86a"))
+		"belt":
+			draw_rect(Rect2(-20, 440, 1000, 30), Color("2a2438"))
+			for i in 26:
+				var x := fposmod(i * 40.0 + belt_x, 1040.0) - 40.0
+				var k := 9.0 * belt
+				draw_polyline(PackedVector2Array([Vector2(x - k, 446), Vector2(x + k, 455), Vector2(x - k, 464)]), Color("ffd23b"), 4.0)
+	for m in mines:
+		var at := Vector2(m.x, FLOOR_Y - 3)
+		Deco.ball(self, at, Vector2(20, 9), Color("5a6a7a"))
+		draw_circle(at - Vector2(0, 9), 5, Color("ff3a3a") if fmod(m.t, 0.4) < 0.2 else Color("6a1a1a"))
+	for c in crates:
+		draw_colored_polygon(Deco.oval(Vector2(c.x, FLOOR_Y + 2), Vector2(46, 11) * (1.2 - 0.5 * clampf(c.t, 0, 1))), Color(1, 0.2, 0.2, 0.55))
+
+func _draw_signs() -> void:
+	var fr := SaveSystem.lang == "fr"
+	if not scooter.is_empty():
+		var x: float = scooter.x
+		if scooter.wait > 0.0:
+			var at := 60.0 if scooter.dir > 0 else 900.0
+			if fmod(clock, 0.24) < 0.16:
+				Deco.shape(self, PackedVector2Array([Vector2(at - 26 * scooter.dir, 384), Vector2(at + 30 * scooter.dir, 412), Vector2(at - 26 * scooter.dir, 440)]), Color("ff4a4a"))
+				UiTheme.text(self, Vector2(at, 372), "TUT !" if fr else "HONK!", 18, Color("ffe66b"), 0)
+		else:
+			var k: float = scooter.dir
+			for s in [-30.0, 30.0]:
+				Deco.ball(self, Vector2(x + s, FLOOR_Y - 12), Vector2(13, 13), Color("3a3a48"))
+			Deco.limb(self, [Vector2(x - 30 * k, FLOOR_Y - 26), Vector2(x + 18 * k, FLOOR_Y - 20), Vector2(x + 30 * k, FLOOR_Y - 56)], Color("ff4f6a"), 12.0)
+			Deco.box(self, Rect2(x - 34 * k - 17, FLOOR_Y - 70, 34, 32), Color("ffd23b"), 5)
+			Deco.limb(self, [Vector2(x - 4 * k, FLOOR_Y - 32), Vector2(x, FLOOR_Y - 62), Vector2(x + 24 * k, FLOOR_Y - 54)], Color("3fe0ff"), 9.0)
+			Deco.ball(self, Vector2(x + 3 * k, FLOOR_Y - 80), Vector2(13, 13), Color("f4f4ff"))
+	for c in crates:
+		if c.t <= 0.0:
+			Deco.box(self, Rect2(c.x - 30, c.y - 30, 60, 60), Color("c88a4a"), 4)
+			draw_line(Vector2(c.x - 24, c.y - 24), Vector2(c.x + 24, c.y + 24), Color("8a5a2a"), 7.0)
+			draw_line(Vector2(c.x + 24, c.y - 24), Vector2(c.x - 24, c.y + 24), Color("8a5a2a"), 7.0)
+	if dash_t > 0.0:
+		for i in 4:
+			Deco.glow(self, player.chest() - Vector2(player.facing * i * 34.0, 0), 50.0 - i * 8.0, Color(0.3, 0.8, 1.0, 0.8 - i * 0.15))
+	if rules.law == "fury":
+		for who in [player, enemy]:
+			if who.hp > 0.0 and who.hp < FURY:
+				Deco.glow(self, who.chest(), 80.0 + 10.0 * sin(clock * 12.0), Color(1, 0.25, 0.1, 0.7))
+	if finished or pause_t > 0.0:
+		return
+	var over := enemy.head() - Vector2(0, 30)
+	if brain.telling():
+		var fake := brain.step_name() == "fake"
+		var grab := brain.coming() == "grab"
+		UiTheme.text(self, over, "?" if fake else ("SAUTE !" if fr else "JUMP!") if grab else "!", 22 if grab else 40, Color("c8b8ff") if fake else Color("ff4a4a"), 0)
+	elif brain.tired():
+		UiTheme.text(self, over, "PFIOU…" if fr else "PHEW...", 16, Color("7dffb0"), 0)
+		for i in 3:
+			var k := fmod(clock * 1.6 + i * 0.33, 1.0)
+			draw_circle(enemy.head() + Vector2((i - 1) * 18.0 * (1.0 + k), -10 + 26.0 * k * k), 4.0, Color(0.5, 0.85, 1.0, 1.0 - k))
 
 func _pip(p: Vector2, on: bool) -> void:
 	draw_colored_polygon(Deco.star(p, 13), Deco.INK)
