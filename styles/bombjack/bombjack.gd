@@ -4,14 +4,14 @@ extends "res://styles/side_base.gd"
 const INFO := {
 	"title": "Cape et Pétards",
 	"title_en": "Cape and Firecrackers",
-	"fr": "←→ : bouger   Haut ou X : sauter très haut, garder appuyé pour planer",
-	"en": "←→: move   Up or X: jump very high, keep pressed to glide",
+	"fr": "←→ : bouger   Haut ou X : sauter très haut",
+	"en": "←→: move   Up or X: jump very high",
 	"goal_fr": "Ramasse toutes les bombes. L'étoile change les monstres en or.",
 	"goal_en": "Collect every bomb. The star turns monsters into gold.",
 }
 const RULES := {
 	"fuse": [["free", "", ""], ["strict", "seule la bombe allumée se prend", "only the lit bomb can be taken"], ["timed", "la bombe allumée saute en 9 s", "the lit bomb blows up in 9 s"]],
-	"cape": [["glide", "", ""], ["wings", "rappuie en l'air : bats des ailes", "press again in the air: flap"], ["stomp", "pas de cape : écrase-les en tombant", "no cape: squash them by falling"],
+	"cape": [["glide", "garde appuyé pour planer", "keep pressed to glide"], ["wings", "rappuie en l'air : bats des ailes", "press again in the air: flap"], ["stomp", "pas de cape : écrase-les en tombant", "no cape: squash them by falling"],
 		["spring", "chaussures à ressort", "spring shoes"]],
 	"foes": [["birds", "", ""], ["ghosts", "fantômes : regarde-les, ils se figent", "ghosts: look at them, they freeze"], ["bats", "nuées de mouches", "swarms of flies"], ["cannons", "canons au bord", "cannons on the sides"]],
 	"place": [["calm", "", ""], ["moving", "plateformes mobiles", "moving platforms"], ["wrap", "les bords se rejoignent", "the sides connect"], ["lava", "le sol brûle !", "the floor burns!"]],
