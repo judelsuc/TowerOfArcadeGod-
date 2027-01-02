@@ -2,13 +2,23 @@ extends StyleBase
 
 const INFO := {
 	"title": "Jackpot",
-	"fr": "Espace : lancer, puis arrêter chaque rouleau au bon moment",
-	"en": "Space: spin, then stop each reel at the right time",
-	"goal_fr": "Aligne 3 symboles. Atteins le gain avant de manquer de jetons.",
-	"goal_en": "Line up 3 symbols. Reach the total before you run out of coins.",
+	"fr": "Espace : lancer, puis arrêter chaque rouleau. Flèches haut et bas : mise, pousser",
+	"en": "Space: spin, then stop each reel. Up and down arrows: bet, nudge",
+	"goal_fr": "Aligne 3 symboles. Atteins le but avant de manquer de jetons.",
+	"goal_en": "Line up 3 symbols. Reach the goal before you run out of coins.",
 }
+const RULES := {
+	"goal": [["total", "", ""], ["album", "trois symboles à aligner", "three symbols to line up"], ["streak", "peu importe le gain, gagne souvent", "any win counts, win often"]],
+	"lines": [["all", "", ""], ["vee", "lignes en V", "V-shaped lines"], ["middle", "milieu seul, payé double", "middle row only, pays double"]],
+	"reels": [["steady", "", ""], ["reverse", "un rouleau à l'envers", "one reel runs backward"], ["surge", "vitesse changeante", "changing speed"], ["steps", "par à-coups", "jerky reels"]],
+	"extra": [["none", "", ""], ["wild", "étoile joker", "wild star"], ["bomb", "bombe : 1 jeton", "bomb: 1 coin"], ["double", "x2 visible : gain doublé", "x2 in view: double win"]],
+	"help": [["none", "", ""], ["nudge", "pousse un rouleau", "nudge one reel"], ["bet", "mise de 1 à 3", "bet 1 to 3"]],
+}
+const RULES_OUT := [{"goal": "album", "help": "bet"}]  # miser plus n'y servirait à rien
 
-enum { SEVEN, BAR, BELL, GRAPE, CHERRY }
+enum { SEVEN, BAR, BELL, GRAPE, CHERRY, STAR, BOMB, DOUBLE }
+const EXTRA := {"wild": STAR, "bomb": BOMB, "double": DOUBLE}
+const NUDGE_T := 0.8       # temps pour pousser le dernier rouleau
 const PAY := [100, 60, 40, 25, 25]
 ## Ordre fixe des symboles sur chaque rouleau : le joueur peut l'apprendre.
 const STRIPS := [
@@ -17,7 +27,11 @@ const STRIPS := [
 	[BELL, GRAPE, CHERRY, SEVEN, GRAPE, CHERRY, BAR, GRAPE, BELL, CHERRY],
 ]
 const SPEEDS := [4.5, 5.2, 6.0]  # symboles par seconde
-const LINES := [[0, 0, 0], [1, 1, 1], [-1, -1, -1], [1, 0, -1], [-1, 0, 1]]  # rangée par rouleau, 1 = en haut
+const LINES := {  # rangée par rouleau, 1 = en haut
+	"all": [[0, 0, 0], [1, 1, 1], [-1, -1, -1], [1, 0, -1], [-1, 0, 1]],
+	"vee": [[0, 0, 0], [1, 0, 1], [-1, 0, -1], [0, 1, 0], [0, -1, 0]],
+	"middle": [[0, 0, 0]],
+}
 const LINE_COLORS := ["ff4455", "44ccff", "66ee66", "ffcc33", "ff77ee"]
 const H := 104.0
 const W := 150.0
@@ -43,6 +57,17 @@ var pay_t := 0.0
 var fx := Fx.new()
 var clock := 0.0
 var lever := 0.0
+var rules: Dictionary = {}
+var strips: Array = []
+var lines: Array = []
+var turn := [0.0, 0.0, 0.0]   # tours continus ; pos les suit, d'un coup ou par à-coups
+var album: Array = []         # symboles à aligner
+var got := {}
+var streak := 0
+var run := 4                  # gains à obtenir
+var bet := 1
+var nudges := 0
+var nudge_t := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -50,12 +75,62 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	target = 120 + int(data.params.get("jp_target", 200)) / 20 * 10
 	coins = data.params.get("jp_credits", 10)
+	rules = data.params.rules
+	lines = LINES[rules.lines]
+	strips = STRIPS.duplicate(true)
 	for i in 3:
 		pos[i] = float(rng.randi_range(0, 9))
 		stop_at[i] = pos[i]
+		if EXTRA.has(rules.extra):  # à la place d'un fruit, jamais collé au 7
+			var at: Array = range(10).filter(func(k: int) -> bool: return strips[i][k] in [CHERRY, GRAPE] and absi(wrapi(k - strips[i].find(SEVEN), -5, 5)) > 1)
+			strips[i][at[rng.randi_range(0, at.size() - 1)]] = EXTRA[rules.extra]
+	var ease := int(rules.extra in ["wild", "double"]) + 2 * int(rules.help == "bet")
+	target = target * (4 + ease) / 40 * 10  # un quart de plus par avantage, en dizaines
+	if rules.extra == "wild":  # l'étoile peut tout aligner : moins de jetons
+		coins -= 1
+	if rules.goal == "streak":
+		run = (4 if rules.lines == "middle" else 6) + 2 * int(rules.help == "bet")
+	album = [SEVEN, BAR, BELL, GRAPE, CHERRY]
+	while album.size() > (3 if rules.lines == "middle" else 4):
+		album.remove_at(rng.randi_range(0, album.size() - 1))
 
 func symbol(reel: int, k: int) -> int:
-	return STRIPS[reel][posmod(k, STRIPS[reel].size())]
+	return strips[reel][posmod(k, strips[reel].size())]
+
+## Vitesse signée du rouleau en ce moment, en symboles par seconde.
+func speed(reel: int) -> float:
+	match rules.reels:
+		"reverse":
+			return -SPEEDS[reel] if reel == 1 else SPEEDS[reel]
+		"surge":
+			return SPEEDS[reel] * (1.0 + 0.6 * sin(clock * 2.6 + reel))
+	return SPEEDS[reel]
+
+## Ce que rapporte un arrêt des trois rouleaux : lignes gagnées [ligne, symbole], gain pour une mise de 1, bombes.
+func result(stops: Array) -> Dictionary:
+	var won: Array = []
+	var total := 0
+	var seen := {BOMB: 0, DOUBLE: 0}
+	for i in 3:
+		for row in [-1, 0, 1]:
+			var s := symbol(i, int(stops[i]) + row)
+			seen[s] = seen.get(s, 0) + 1
+	for l in lines.size():
+		var kinds := {}
+		for i in 3:
+			kinds[symbol(i, int(stops[i]) + lines[l][i])] = true
+		if kinds.size() > 1:
+			kinds.erase(STAR)
+		var s: int = kinds.keys()[0]
+		if kinds.size() == 1 and s != BOMB and s != DOUBLE:
+			s = SEVEN if s == STAR else s
+			won.append([l, s])
+			total += PAY[s]
+	if rules.lines == "middle":
+		total *= 2
+	if seen[DOUBLE] > 0:
+		total *= 2
+	return {"won": won, "gain": total, "bombs": seen[BOMB]}
 
 func _process(delta: float) -> void:
 	queue_redraw()
@@ -65,28 +140,43 @@ func _process(delta: float) -> void:
 	fx.update(delta)
 	for i in 3:
 		if state == S.SPIN and i >= stopped:
-			pos[i] += SPEEDS[i] * delta
+			turn[i] += speed(i) * delta
+			pos[i] = floorf(turn[i]) + smoothstep(0.6, 1.0, fposmod(turn[i], 1.0)) if rules.reels == "steps" else turn[i]
 		else:
 			pos[i] = move_toward(pos[i], stop_at[i], 8.0 * delta)
+			turn[i] = pos[i]
 	if finished:
 		return
+	var push := int(Input.is_action_just_pressed("ui_down")) - int(Input.is_action_just_pressed("ui_up"))
 	match state:
 		S.WAIT:
+			if rules.help == "bet" and push != 0:
+				bet = clampi(bet - push, 1, 3)
+				Sfx.play("coin", 0.8 + bet * 0.2)
+			bet = mini(bet, coins)
 			if Input.is_action_just_pressed("ui_accept"):
 				Sfx.play("switch")
-				coins -= 1
+				coins -= bet
+				nudges = int(rules.help == "nudge")
+				nudge_t = 0.0
 				lever = 1.0
 				state = S.SPIN
 				stopped = 0
 				won_lines = []
 		S.SPIN:
+			if stopped > 0 and nudges > 0 and push != 0:
+				nudges -= 1
+				stop_at[stopped - 1] += push
+				Sfx.play("bump")
 			if stopped < 3:
 				if Input.is_action_just_pressed("ui_accept"):
 					# Le rouleau se cale sur le symbole le plus proche de la ligne du milieu.
-					stop_at[stopped] = roundf(pos[stopped] + 0.1)
+					stop_at[stopped] = roundf(pos[stopped] + 0.1 * signf(speed(stopped)))
 					Sfx.play("metal", 1.2, -3.0)
 					fx.puff(Vector2(X0 + stopped * (W + 10) + W / 2, CY + H * 1.5), Color(1, 0.9, 0.6, 0.6))
 					stopped += 1
+			elif nudges > 0 and nudge_t < NUDGE_T:
+				nudge_t += delta
 			elif absf(pos[2] - stop_at[2]) < 0.01:
 				_payout()
 		S.PAYOUT:
@@ -94,29 +184,46 @@ func _process(delta: float) -> void:
 				_next()
 
 func _payout() -> void:
-	gain = 0
-	for l in LINES.size():
-		var s: int = symbol(0, int(stop_at[0]) + LINES[l][0])
-		if symbol(1, int(stop_at[1]) + LINES[l][1]) == s and symbol(2, int(stop_at[2]) + LINES[l][2]) == s:
-			won_lines.append(l)
-			gain += PAY[s]
-			if s == SEVEN:
-				coins += 2
+	var r := result(stop_at)
+	gain = r.gain * bet
+	for w: Array in r.won:
+		won_lines.append(w[0])
+		got[w[1]] = true
+		if w[1] == SEVEN:
+			coins += 2 * bet
+	if r.bombs > 0:
+		coins = maxi(0, coins - r.bombs)
+		Sfx.play("error")
+		fx.shake(6.0)
+		for i in 3:
+			for row in [-1, 0, 1]:
+				if symbol(i, int(stop_at[i]) + row) == BOMB:
+					fx.boom(Vector2(X0 + i * (W + 10) + W / 2, CY - row * H), 1.0)
+					fx.popup(Vector2(X0 + i * (W + 10) + W / 2, CY - row * H), "-1", Color("ff6a5a"), 30)
 	win += gain
+	streak += bet if gain > 0 else 0
 	if gain > 0:
 		fx.popup(Vector2(480, CY + 10), "+%d" % gain, Color("fff06a"), 44)
 		fx.shake(gain / 12.0)
 		Sfx.play("fanfare" if gain >= 40 else "gem")
 		for l in won_lines:
 			for i in 3:
-				fx.burst(Vector2(X0 + i * (W + 10) + W / 2, CY - LINES[l][i] * H), Color("ffd23f"), 12, 320, 6)
+				fx.burst(Vector2(X0 + i * (W + 10) + W / 2, CY - lines[l][i] * H), Color("ffd23f"), 12, 320, 6)
 	GameManager.add_score(gain)
 	state = S.PAYOUT
-	pay_t = 1.2 if gain > 0 else 0.3
+	pay_t = 1.2 if gain > 0 else 0.7 if r.bombs > 0 else 0.3
+
+func _won() -> bool:
+	match rules.goal:
+		"album":
+			return album.all(func(s: int) -> bool: return got.has(s))
+		"streak":
+			return streak >= run
+	return win >= target
 
 func _next() -> void:
 	state = S.WAIT
-	if win >= target:
+	if _won():
 		finished = true
 		GameManager.add_score(100)
 		level_won.emit()
@@ -126,6 +233,21 @@ func _next() -> void:
 
 func _symbol(p: Vector2, s: int, z := 1.0) -> void:
 	match s:
+		STAR:
+			Art.glow(self, p, 62 * z, Color(1, 0.8, 0.2, 0.8))
+			var tips := PackedVector2Array()
+			for k in 10:
+				tips.append(p + Vector2.from_angle(-PI / 2 + k * PI / 5) * (46.0 if k % 2 == 0 else 21.0) * z)
+			draw_colored_polygon(tips, Color.from_hsv(fposmod(clock * 0.3, 1.0), 0.45, 1.0))
+			tips.append(tips[0])
+			draw_polyline(tips, Color("8a5a00"), 4 * z, true)
+		BOMB:
+			draw_line(p + Vector2(14, -22) * z, p + Vector2(28, -40) * z, Color("a8865a"), 6 * z)
+			Art.glow(self, p + Vector2(30, -43) * z, (16 + 5 * sin(clock * 18)) * z, Color(1, 0.6, 0.1))
+			Art.ball(self, p + Vector2(0, 8) * z, 33 * z, Color("3a3448"))
+		DOUBLE:
+			Art.ball(self, p, 42 * z, Color("27b36a"))
+			UiTheme.text(self, p + Vector2(0, 14) * z, "x2", int(36 * z), Color.WHITE, 0)
 		SEVEN:
 			for k in 6:
 				UiTheme.text(self, p + Vector2(4 - k, 38 - k) * z, "7", int(78 * z), Color("6a0014") if k < 5 else Color("ff2440"), 0)
@@ -200,7 +322,7 @@ func _draw() -> void:
 				var pop := 1.0
 				if state == S.PAYOUT and gain > 0:
 					for l in won_lines:
-						if k == int(stop_at[i]) + LINES[l][i]:
+						if k == int(stop_at[i]) + lines[l][i]:
 							pop = 1.0 + 0.12 * absf(sin(clock * 9))
 				_symbol(Vector2(x + W / 2, y), symbol(i, k), pop)
 	# Le cadre cache les symboles qui dépassent, puis l'ombre arrondit les rouleaux.
@@ -228,7 +350,7 @@ func _draw() -> void:
 			continue
 		var pts := PackedVector2Array()
 		for i in 3:
-			pts.append(Vector2(X0 + i * (W + 10) + W / 2, CY - LINES[l][i] * H))
+			pts.append(Vector2(X0 + i * (W + 10) + W / 2, CY - lines[l][i] * H))
 		draw_polyline(pts, Color(1, 1, 1, 0.8), 12.0, true)
 		draw_polyline(pts, Color(LINE_COLORS[l]), 7.0, true)
 	var tip_text := "JACKPOT"
@@ -236,6 +358,8 @@ func _draw() -> void:
 		tip_text = "LANCE !" if fr else "SPIN!"
 	elif state == S.SPIN and stopped < 3:
 		tip_text = "ARRÊTE LE ROULEAU %d" % (stopped + 1) if fr else "STOP REEL %d" % (stopped + 1)
+	elif state == S.SPIN and nudges > 0:
+		tip_text = "POUSSE ?" if fr else "NUDGE?"
 	UiTheme.text(self, Vector2(480, 82), tip_text, 22, Color("fff06a"), 0)
 	draw_set_transform(Vector2.ZERO)
 	# Rideaux et compteurs
@@ -245,16 +369,45 @@ func _draw() -> void:
 		draw_texture_rect(t, Rect2(-46, 0, 131, 426), false, Color(0.95, 0.35, 0.5))
 		draw_set_transform(Vector2.ZERO)
 	Art.panel(self, Rect2(10, 120, 168, 226), Color("2a0a35f0"), Color("ffcf40"), 14, 3)
-	Art.stat(self, Vector2(28, 152), "GAIN" if fr else "WON", str(win), Color("ffd84a"))
-	UiTheme.text(self, Vector2(28, 212), "/ %d" % target, 14, Color("c9d2f0"))
-	UiTheme.bar(self, Rect2(28, 222, 132, 12), clampf(float(win) / target, 0, 1), Color("ffd84a"))
+	match rules.goal:
+		"total":
+			Art.stat(self, Vector2(28, 152), "GAIN" if fr else "WON", str(win), Color("ffd84a"))
+			UiTheme.text(self, Vector2(28, 212), "/ %d" % target, 14, Color("c9d2f0"))
+			UiTheme.bar(self, Rect2(28, 222, 132, 12), clampf(float(win) / target, 0, 1), Color("ffd84a"))
+		"album":
+			UiTheme.text(self, Vector2(94, 152), "ALIGNE" if fr else "LINE UP", 15, Color("c9d2f0"), 0)
+			for k in album.size():
+				var p := Vector2(94 + (k - (album.size() - 1) / 2.0) * 38, 196)
+				Art.panel(self, Rect2(p - Vector2(18, 24), Vector2(36, 48)), Color("4a8a3a") if got.has(album[k]) else Color("fff9e8"), Color("ffcf40"), 8, 2, 0)
+				_symbol(p, album[k], 0.31)
+		"streak":
+			UiTheme.text(self, Vector2(94, 152), "GAINS" if fr else "WINS", 15, Color("c9d2f0"), 0)
+			for k in run:
+				Art.ball(self, Vector2(40 + k % 4 * 36, 184 + k / 4 * 32), 13, Color("52f07c") if k < streak else Color("4a3a5a"))
+	if rules.help != "none":
+		Art.panel(self, Rect2(10, 358, 168, 74), Color("2a0a35f0"), Color("ffcf40"), 14, 3)
+		UiTheme.text(self, Vector2(28, 402), ("MISE" if fr else "BET") if rules.help == "bet" else "POUSSE" if fr else "NUDGE", 15, Color("c9d2f0"))
+		var ready := state == S.WAIT if rules.help == "bet" else nudges > 0 and stopped > 0
+		for k in [-1, 1]:
+			draw_colored_polygon([Vector2(136, 395 + k * 17), Vector2(164, 395 + k * 17), Vector2(150, 395 + k * 31)], Color("ffe27a") if ready else Color("6a5a7a"))
+		if rules.help == "bet":
+			UiTheme.text(self, Vector2(150, 403), str(bet), 20, Color.WHITE, 0)
 	Art.stat(self, Vector2(28, 270), "JETONS" if fr else "COINS", str(coins), Color("ff8a70") if coins <= 2 else Color.WHITE)
 	for i in mini(coins, 14):
 		Art.ball(self, Vector2(34 + i * 9, 328), 7, Color("ffc93a"))
 	Art.panel(self, Rect2(792, 60, 158, 372), Color("2a0a35f0"), Color("ffcf40"), 14, 3)
 	for s in 5:
 		_symbol(Vector2(834, 100 + s * 73), s, 0.52)
-		UiTheme.text(self, Vector2(880, 108 + s * 73), str(PAY[s]), 18, Color("ffe27a"))
-	UiTheme.text(self, Vector2(871, 456), "3 lignes et" if fr else "3 rows and", 12, Color("e8c9ff"), 0)
-	UiTheme.text(self, Vector2(871, 474), "2 diagonales" if fr else "2 diagonals", 12, Color("e8c9ff"), 0)
+		UiTheme.text(self, Vector2(880, 108 + s * 73), str(PAY[s] * (2 if rules.lines == "middle" else 1)), 18, Color("ffe27a"))
+	# Plan des lignes qui paient
+	Art.panel(self, Rect2(792, 440, 158, 84), Color("2a0a35f0"), Color("ffcf40"), 14, 3)
+	for i in 3:
+		for row in 3:
+			draw_circle(Vector2(826 + i * 45, 460 + row * 22), 4, Color("8a6aa0"))
+	for l in lines.size():
+		var pts := PackedVector2Array()
+		for i in 3:
+			pts.append(Vector2(826 + i * 45, 482 - lines[l][i] * 22 + (l - 2) * 1.5))
+		draw_polyline(pts, Color(LINE_COLORS[l]), 3.0, true)
+
 	fx.draw(self)
