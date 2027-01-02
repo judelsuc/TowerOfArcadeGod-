@@ -3,12 +3,24 @@ extends "res://styles/road3d.gd"
 const INFO := {
 	"title": "Genou par Terre",
 	"title_en": "Knee Down",
-	"fr": "Flèches : pencher, accélérer, freiner   Espace : accélérer",
-	"en": "Arrows: lean, accelerate, brake   Space: accelerate",
+	"fr": "Flèches : pencher, accélérer, freiner   Espace : accélérer (ou turbo)",
+	"en": "Arrows: lean, accelerate, brake   Space: accelerate (or turbo)",
 	"goal_fr": "Passe chaque point de contrôle à temps. Freine avant les virages.",
 	"goal_en": "Reach every checkpoint in time. Brake before the bends.",
 }
 
+const RULES := {
+	"pack": [["free", "", ""], ["quota", "double 3 motos par étape", "pass 3 bikes per stage"], ["duel", "finis devant le champion rouge", "finish ahead of the red champion"], ["bully", "des brutes te bousculent", "bullies shove you"]],
+	"bike": [["plain", "", ""], ["knee", "virages = turbo (Espace)", "bends charge turbo (Space)"], ["brakeless", "plus de freins", "no brakes"], ["hot", "les freins chauffent", "brakes overheat"]],
+	"land": [["dry", "", ""], ["rain", "orage : tout glisse", "storm: slippery"], ["gravel", "gravier à l'extérieur", "gravel on the outside"]],
+	"track": [["classic", "", ""], ["hairpin", "épingles à cheveux", "hairpin bends"], ["blind", "brouillard : lis les flèches", "fog: read the arrows"]],
+}
+## Une épingle sans freins ne se négocie pas.
+const RULES_OUT := [{"bike": "brakeless", "track": "hairpin"}]
+const QUOTA := 3
+const TURBO := 2.2            # durée d'un turbo plein
+const CHAMP := "bike_orange.svg"
+const SHOVE := 0.62           # durée d'un coup d'épaule
 const STAGES := 5
 const BIKES := 8
 ## Une course du matin à la nuit : ciel haut, ciel bas, herbe, herbe 2, montagnes, collines, objets
@@ -31,18 +43,49 @@ var msg := ""
 var msg_t := 0.0
 var time := 0.0
 
+var rules: Dictionary = {}
+var charge := 0.0
+var turbo_t := 0.0
+var heat := 0.0
+var burnt := 0.0
+var passed := 0               # motos doublées depuis le dernier contrôle
+var champ := {}
+var ease := 1.0              # allure du champion selon le terrain
+var pace := 0.0
+var shove_t := 0.0
+var shove_dir := 0.0
+var slide := 0.0
+var bends: Array = []         # [début, fin, force] des virages serrés, pour le copilote
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 6161
+	rules = data.params.rules
 	turn = 2.7
 	centrifugal = 0.32
 	accel = VMAX / 3.2
 	var len: int = 620 + data.params.get("ho_len", 50) * 4
 	var easy := remap(data.params.get("ho_time", 60.0), 45.0, 75.0, 1.4, 1.6)
+	var tight := 4.0
+	match rules.track:
+		"hairpin":
+			tight = 5.6
+			easy += 0.22
+		"blind":
+			easy += 0.08
+			fog = 0.03
+	if rules.land == "rain":
+		easy += 0.14
+	if rules.bike == "brakeless":
+		easy += 0.12
+	if rules.bike == "knee":
+		easy -= 0.04
+	if rules.pack == "quota":
+		easy += 0.05
 	add_section(20, 40, 20, 0.0)
 	for i in STAGES:
 		starts.append(curve.size() if i else 0)
-		add_random(len, 4.0 + i * 0.4, 18.0)
+		add_random(len, tight + i * 0.4, 18.0)
 		add_section(5, 20, 5, 0.0)
 		put(curve.size() - 1, 0.0, "check" if i < STAGES - 1 else "goal")
 	goal_seg = curve.size()
@@ -63,11 +106,120 @@ func setup(data: LevelData) -> void:
 			put(i, s * rng.randf_range(3.6, 5.0), "house")
 	stage_time = len * SEG / VMAX * easy
 	time_left = stage_time + 4.0
+	pace = goal_seg * SEG / (stage_time * STAGES) * 1.03
+	_note_bends()
+	if rules.land == "gravel":
+		for i in curve.size():
+			if absf(curve[i]) > 2.0:
+				put(i, -signf(curve[i]) * 0.68, "gravel")
+	if rules.pack == "duel":
+		# il subit les mêmes virages et la même pluie que toi
+		ease = (0.93 if rules.track == "hairpin" else 0.97 if rules.track == "blind" else 1.0) * (0.95 if rules.land == "rain" else 1.0) * (0.95 if rules.bike in ["brakeless", "hot"] else 1.0)
+		champ = {"z": PZ + 2200.0, "off": 0.4, "side": 1.0, "v": pace, "now": 0.0, "img": CHAMP, "kind": "champ", "done": false}
+		cars.append(champ)
 	for i in BIKES:
 		_spawn(PZ + 1500.0 + i * 900.0 if i < 4 else 9000.0 + i * 3000.0)
 
 func _spawn(z: float) -> void:
-	cars.append({"z": z, "off": [-0.6, 0.0, 0.6][rng.randi_range(0, 2)], "side": 1.0, "v": rng.randf_range(0.5, 0.68) * VMAX, "now": 0.0, "img": RIVALS[rng.randi_range(0, 3)]})
+	cars.append({"z": z, "off": [-0.6, 0.0, 0.6][rng.randi_range(0, 2)], "side": 1.0, "v": rng.randf_range(0.5, 0.68) * VMAX, "now": 0.0, "img": RIVALS[rng.randi_range(0, 3)], "kind": "", "done": false, "cd": 0.0})
+	if rules.pack == "bully" and rng.randf() < 0.55:
+		cars[-1].kind = "bully"
+		cars[-1].img = "bike_violet.svg"
+
+func _note_bends() -> void:
+	var from := -1
+	for i in curve.size():
+		if absf(curve[i]) > 2.4 and from < 0:
+			from = i
+		elif from >= 0 and absf(curve[i]) <= 2.4:
+			bends.append([from, i, curve[(from + i) / 2]])
+			from = -1
+
+## Prochain virage serré : [distance en segments, force] ou vide.
+func next_bend() -> Array:
+	var s := my_seg()
+	for b in bends:
+		if b[1] > s:
+			return [b[0] - s, b[2]]
+	return []
+
+## Gravier : la moitié extérieure des virages serrés.
+func on_gravel() -> bool:
+	var c := curve[my_seg()]
+	return rules.land == "gravel" and absf(c) > 2.0 and x * -signf(c) > 0.3 and absf(x) < 1.05
+
+func _bike_rules(delta: float) -> void:
+	turbo_t = maxf(0.0, turbo_t - delta)
+	burnt = maxf(0.0, burnt - delta)
+	if rules.bike == "knee":
+		var c := curve[my_seg()]
+		if absf(c) > 1.2 and steer * c > 0.3 and speed > VMAX * 0.4 and absf(x) < 1.05 and turbo_t <= 0.0:
+			if charge < 1.0 and charge + delta * 0.55 >= 1.0:
+				Sfx.play("power")
+			charge = minf(1.0, charge + delta * 0.55)
+			fx.burst(Vector2(PW / 2 + signf(c) * 70.0, 436), Color("ffd060"), 1, 160.0, 3.0)
+		if charge > 0.3 and Input.is_action_just_pressed("ui_accept"):
+			turbo_t = TURBO * charge
+			charge = 0.0
+			Sfx.play("power", 1.3)
+			fx.shake(5.0)
+	if rules.bike == "hot":
+		if Input.is_action_pressed("ui_down") and burnt <= 0.0 and speed > 500.0:
+			heat += delta / 1.5
+			if heat >= 1.0:
+				burnt = 3.0
+				Sfx.play("error", 0.7)
+				msg = "FREINS MORTS !" if SaveSystem.lang == "fr" else "BRAKES GONE!"
+				msg_t = 1.5
+		else:
+			heat = maxf(0.0, heat - delta * 0.33)
+	# appuis perdus : pluie et gravier laissent filer la moto vers l'extérieur
+	var out := 0.0
+	if on_gravel():
+		out = 0.55
+		speed = move_toward(speed, VMAX * 0.5, VMAX * 0.45 * delta)
+		fx.puff(Vector2(PW / 2 + signf(steer) * 20.0, 445), Color("c8a878"), 2)
+	elif rules.land == "rain" and absf(steer) > 0.8 and speed > VMAX * 0.75:
+		out = 0.2
+	slide = move_toward(slide, out, 2.0 * delta)
+	x -= signf(curve[my_seg()]) * slide * speed / VMAX * delta
+	if shove_t > 0.0:
+		shove_t -= delta
+		x += shove_dir * 0.8 * delta
+
+func can_brake() -> bool:
+	return rules.bike != "brakeless" and burnt <= 0.0
+
+func _rivals(delta: float) -> void:
+	for c in cars:
+		var dz: float = c.z - pos - PZ
+		if c.kind == "champ":
+			# il tient sa moyenne, ferme la porte et attend un peu s'il est seul
+			c.v = VMAX * ease * (0.64 if dz > 14000.0 else 0.76 if dz > -2500.0 else 0.87)
+			c.off = move_toward(c.off, clampf(x, -0.7, 0.7), 0.3 * delta) if dz > 600.0 and dz < 6000.0 else move_toward(c.off, 0.3, 0.2 * delta)
+		elif c.kind == "bully":
+			c.cd = maxf(0.0, c.cd - delta)
+			if absf(dz) < 900.0 and crash_t <= 0.0:
+				c.now = move_toward(c.now, speed * 0.94, VMAX * 0.5 * delta)
+				c.off = move_toward(c.off, x, (0.75 if c.cd <= 0.0 else -0.5) * delta)
+				if c.cd <= 0.0 and absf(c.off - x) < 0.2 and dz > -500.0:
+					c.cd = 1.6
+					shove_t = SHOVE
+					shove_dir = signf(x - c.off) if x != c.off else 1.0
+					Sfx.play("hit")
+					fx.shake(7.0)
+					fx.popup(Vector2(PW / 2, 330), "PAF !" if SaveSystem.lang == "fr" else "WHAM!", Color("ff8040"), 20)
+			elif c.off != clampf(c.off, -0.7, 0.7):
+				c.off = move_toward(c.off, 0.0, 0.5 * delta)
+		if not c.done and dz < 0.0:
+			c.done = true
+			passed += 1
+			if rules.pack == "quota":
+				fx.popup(Vector2(PW / 2, 330), "%d/%d" % [mini(passed, QUOTA), QUOTA], Color("ffe066"), 22)
+				Sfx.play("coin")
+		elif c.done and dz > 0.0:
+			c.done = false
+			passed = maxi(0, passed - 1)
 
 func solid(kind: String) -> bool:
 	return kind in ["sign", "board0", "board1", "board2", "tree"]
@@ -82,16 +234,21 @@ func _physics_process(delta: float) -> void:
 		_advance(speed * delta)
 		return
 	time_left -= delta
-	var hit := drive(delta, Input.get_axis("ui_left", "ui_right"), gas_key(), Input.is_action_pressed("ui_down"))
+	_bike_rules(delta)
+	var gas: bool = Input.is_action_pressed("ui_up") or (rules.bike != "knee" and gas_key())
+	var hit := drive(delta, Input.get_axis("ui_left", "ui_right"), gas, Input.is_action_pressed("ui_down") and can_brake(), 0.45 if rules.land == "rain" else 1.0)
+	if turbo_t > 0.0 and crash_t <= 0.0:
+		_advance(speed * 0.35 * delta)
+	_rivals(delta)
 	for c in cars:
 		c.now = move_toward(c.now, c.v, VMAX * 0.25 * delta)
 		c.z += c.now * delta
 	var front: Variant = hit_car(0.17)
 	if front != null and crash_t <= 0.0:
-		if speed - front.now > VMAX * 0.3:
+		if front.kind != "bully" and speed - front.now > VMAX * 0.3:
 			hit = true
 		elif speed > front.now:
-			speed = front.now * 0.7
+			speed = front.now * (0.7 if front.kind != "bully" else 0.95)
 			front.z += 150.0
 			Sfx.play("metal")
 			fx.burst(Vector2(PW / 2, 420), Color("ffd060"), 14)
@@ -102,25 +259,39 @@ func _physics_process(delta: float) -> void:
 		fx.shake(14.0)
 		msg = "CRASH !"
 		msg_t = 1.5
-	cars = cars.filter(func(c): return c.z > pos - 3000.0)
+	cars = cars.filter(func(c): return c.z > pos - 3000.0 or c.kind == "champ")
 	while cars.size() < BIKES:
 		_spawn(pos + DRAW * SEG + rng.randf_range(0.0, 16000.0))
 		cars[-1].now = cars[-1].v
 	if stage + 1 < STAGES and my_seg() >= starts[stage + 1]:
 		stage += 1
+		if rules.pack == "quota":
+			if passed < QUOTA:
+				_lose("PAS ASSEZ DOUBLÉ !" if SaveSystem.lang == "fr" else "NOT ENOUGH PASSES!")
+				return
+			passed = mini(passed - QUOTA, 2)      # l'avance compte pour la suite
 		time_left += stage_time
 		GameManager.add_score(150)
 		Sfx.play("life")
 		msg = "CHECKPOINT  +%d s" % int(stage_time)
 		msg_t = 1.8
-	if my_seg() >= goal_seg:
+	if my_seg() >= goal_seg and rules.pack == "quota" and passed < QUOTA:
+		_lose("PAS ASSEZ DOUBLÉ !" if SaveSystem.lang == "fr" else "NOT ENOUGH PASSES!")
+	elif my_seg() >= goal_seg:
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 10)
 		level_won.emit()
 	elif time_left <= 0.0:
 		time_left = 0.0
-		finished = true
-		level_lost.emit()
+		_lose("")
+	elif not champ.is_empty() and seg_at(champ.z) >= goal_seg:
+		_lose("TROP TARD !" if SaveSystem.lang == "fr" else "TOO LATE!")
+
+func _lose(why: String) -> void:
+	finished = true
+	msg = why
+	msg_t = 3.0 if why != "" else 0.0
+	level_lost.emit()
 
 ## Fraction 0..1 : passage progressif d'une étape à la suivante.
 func _mix(seg: int) -> Array:
@@ -149,6 +320,11 @@ func draw_sprite(kind: String, p: Vector2, s: float, seg: int) -> void:
 			gate(p, s, "GOAL", Color("2f9f4f"))
 		"start":
 			gate(p, s, "START", Color("d8303a"))
+		"gravel":
+			for j in 5:
+				var o := (fmod(i_of(seg, j) * 0.149, 0.62) - 0.31) * RW * s
+				var r := maxf(1.2, (50.0 + i_of(seg, j) % 50) * s)
+				draw_circle(p + Vector2(o, -r * 0.3), r, [Color("d8bc88"), Color("b8945c"), Color("8a6a44")][(seg + j) % 3])
 		"tree":
 			spr(TREES[m[1]], p, 900.0 if seg % 2 == 0 else 780.0, s, mod)
 		"bush":
@@ -159,6 +335,9 @@ func draw_sprite(kind: String, p: Vector2, s: float, seg: int) -> void:
 			spr("sign_wr.svg" if curve[seg] > 0.0 else "sign_wl.svg", p, 1000.0, s)
 		_:
 			spr(["board_cola.svg", "board_tyre.svg", "board_star.svg"][int(kind[-1])], p, 2300.0, s)
+
+func i_of(seg: int, j: int) -> int:
+	return seg * 7 + j * 13
 
 ## Moto et pilote vus de derrière, penchés dans le virage.
 func _bike(p: Vector2, s: float, lean: float, img: String, w := 470.0) -> void:
@@ -171,6 +350,12 @@ func _bike(p: Vector2, s: float, lean: float, img: String, w := 470.0) -> void:
 	draw_set_transform(fx.offset)
 
 func draw_vehicle(c: Dictionary, p: Vector2, s: float) -> void:
+	if c.kind != "":
+		# repère au-dessus du champion et des brutes
+		var q := p + Vector2(0, -700.0 * s - 10.0)
+		var col := Color("ff4040") if c.kind == "champ" else Color("c060ff")
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-11, -14), q + Vector2(11, -14), q + Vector2(0, 2)]), Color("1a1626"))
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-7, -12), q + Vector2(7, -12), q + Vector2(0, -2)]), col)
 	_bike(p, s, clampf(curve[seg_at(c.z)] * 0.09, -0.5, 0.5), c.img)
 
 func draw_player(p: Vector2, s: float) -> void:
@@ -208,12 +393,67 @@ func _draw() -> void:
 	draw_set_transform(fx.offset)
 	draw_road()
 	draw_set_transform(Vector2.ZERO)
+	_draw_weather()
 	fx.draw(self)
 	var low := time_left < 6.0 and int(time * 4) % 2 == 0
 	hud(("TEMPS %d" if SaveSystem.lang == "fr" else "TIME %d") % int(ceil(time_left)), Color("ff5050") if low else Color("ffe066"), speed / VMAX * 280.0, k)
 	for i in range(1, STAGES):
 		draw_rect(Rect2(279 + 400.0 * starts[i] / goal_seg, 13, 3, 20), Color.WHITE)
+	_draw_rules()
 	if msg_t > 0.0:
 		txt(Vector2(PW / 2, 100), msg, 26, Color("ffee66"), 0)
 	elif time < 2.5 and speed < 500.0:
 		txt(Vector2(PW / 2, 170), "GO !", 30, Color("66ff66"), 0)
+
+func _draw_weather() -> void:
+	if rules.land == "rain":
+		draw_rect(Rect2(0, 0, PW, PH), Color(0.08, 0.1, 0.2, 0.28))
+		for i in 70:
+			var q := Vector2(fposmod(i * 97.0 - time * 260.0, PW + 60.0), fposmod(i * 61.0 + time * 1150.0, PH))
+			draw_line(q, q + Vector2(-7, 24), Color(0.8, 0.9, 1, 0.45), 2.0)
+	if rules.track == "blind":
+		for i in 7:
+			draw_rect(Rect2(0, HORIZON - 50 + i * 15, PW, 50), Color(fog_col, 0.2))
+	if turbo_t > 0.0:
+		for i in 16:
+			var y := HORIZON + 10 + fmod(i * 67.0 + time * 900.0, 290.0)
+			var sx := fmod(i * 61.0, 260.0)
+			draw_line(Vector2(sx, y), Vector2(sx - 60, y + 30), Color(1, 0.8, 0.3, 0.6), 3.0)
+			draw_line(Vector2(PW - sx, y), Vector2(PW - sx + 60, y + 30), Color(1, 0.8, 0.3, 0.6), 3.0)
+
+## Jauges, consignes du copilote et classement.
+func _draw_rules() -> void:
+	var fr := SaveSystem.lang == "fr"
+	var v := -1.0
+	var label := ""
+	var col := Color("ffb040")
+	match rules.bike:
+		"knee":
+			v = turbo_t / TURBO if turbo_t > 0.0 else charge
+			label = "TURBO"
+			col = Color("ffe066") if charge > 0.3 or turbo_t > 0.0 else Color("a08a50")
+		"hot":
+			v = 1.0 if burnt > 0.0 else heat
+			label = "FREINS" if fr else "BRAKES"
+			col = Color("ff4040") if burnt > 0.0 or heat > 0.7 else Color("ffb040")
+		"brakeless":
+			txt(Vector2(20, 72), "SANS FREINS" if fr else "NO BRAKES", 15, Color("ff6a5a"))
+	if v >= 0.0:
+		draw_rect(Rect2(10, 50, 290, 30), Color(0.04, 0.04, 0.1, 0.55))
+		txt(Vector2(20, 72), label, 15, col)
+		UiTheme.bar(self, Rect2(120, 58, 170, 14), v, col)
+	if rules.pack == "quota":
+		txt(Vector2(PW - 16, 72), ("DOUBLÉES %d/%d" if fr else "PASSED %d/%d") % [mini(passed, QUOTA), QUOTA], 16, Color("7dff8a") if passed >= QUOTA else Color("ffe066"), 1)
+	elif not champ.is_empty():
+		txt(Vector2(PW - 16, 72), "POSITION %d/2" % (1 if champ.z < pos + PZ else 2), 16, Color("7dff8a") if champ.z < pos + PZ else Color("ff8a6a"), 1)
+		draw_circle(Vector2(280 + 400.0 * clampf(champ.z / SEG / goal_seg, 0.0, 1.0), 23), 7, Color("ff4040"))
+	if rules.track != "classic" and not finished:
+		var b := next_bend()
+		if b.size() > 0 and b[0] < 70:
+			var d := signf(b[1])
+			var n := 1 if absf(b[1]) < 3.3 else 2 if absf(b[1]) < 4.8 else 3
+			var hot: bool = b[0] < 30 and int(time * 6.0) % 2 == 0
+			for k in n:
+				var c := Vector2(PW / 2 + d * (k - (n - 1) / 2.0) * 34.0, 138)
+				draw_polyline(PackedVector2Array([c + Vector2(-d * 11, -20), c + Vector2(d * 11, 0), c + Vector2(-d * 11, 20)]), Color("1a1626"), 15.0)
+				draw_polyline(PackedVector2Array([c + Vector2(-d * 11, -20), c + Vector2(d * 11, 0), c + Vector2(-d * 11, 20)]), Color.WHITE if hot else [Color("7dff8a"), Color("ffe066"), Color("ff5a4a")][n - 1], 9.0)
