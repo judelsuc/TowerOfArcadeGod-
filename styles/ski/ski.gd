@@ -6,10 +6,19 @@ const INFO := {
 	"title_en": "Yeti or Not",
 	"fr": "Flèches : tourner (Bas : foncer, Haut : freiner)   Espace : sauter",
 	"en": "Arrows: turn (Down: tuck, Up: brake)   Space: jump",
-	"goal_fr": "Atteins l'arrivée. Évite les arbres, sinon le yéti te rattrape !",
-	"goal_en": "Reach the finish. Avoid the trees or the yeti will catch you!",
+	"goal_fr": "Atteins l'arrivée à temps et évite les arbres : ce qui te suit a faim !",
+	"goal_en": "Reach the finish in time and dodge the trees: what follows you is hungry!",
 }
 
+const RULES := {
+	"aim": [["down", "", ""], ["gates", "slalom : passe une porte sur deux", "slalom: clear at least half the gates"], ["flips", "trois vrilles aux tremplins", "land three spins off the ramps"], ["rival", "arrive avant le champion", "beat the champion to the finish"]],
+	"beast": [["yeti", "", ""], ["avalanche", "pas de yéti : une avalanche !", "no yeti: an avalanche!"], ["ambush", "yétis en embuscade", "yetis ambush you from the woods"], ["clock", "pas de yéti, mais chrono serré", "no yeti, but a tight clock"]],
+	"snow": [["packed", "", ""], ["ice", "piste verglacée", "icy slope"], ["fog", "brouillard épais", "thick fog"]],
+	"gear": [["skis", "", ""], ["board", "snowboard : jamais tout droit", "snowboard: never goes straight"], ["cast", "2 vies, 4 portes de suite en rendent une", "2 lives, 4 gates in a row give one back"]],
+}
+const SPINS := 3
+const RIVAL_V := 290.0
+const AMBUSH_V := 175.0
 const PW := 960.0
 const PH := 540.0
 const T := 48.0
@@ -56,17 +65,34 @@ var skiers: Array = []
 var trail: Array = []
 var flakes: Array = []
 
+var rules: Dictionary = {}
+var lean := 1.0               # côté où glisse le snowboard
+var spins := 0
+var rival := 200.0
+var hunters: Array = []       # yétis embusqués : {x, y, dir, on}
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rng.seed = data.seed + 8585
 	length = float(data.params.get("sk_dist", 4000.0)) * 4.6
-	time_left = length / 215.0
+	rules = data.params.rules
+	time_left = length / (215.0 if rules.beast != "clock" else 262.0)
+	if rules.gear == "cast":
+		lives = 2
+	elif rules.snow == "ice":
+		lives = 5
 	var rows := int(length / T) + 24
 	edge_l = _edge(rows, 5, 2, 7, [24, 37, 50], [14, 25, 12], 1)
 	edge_r = _edge(rows, 14, 12, 17, [15, 28, 17], [29, 40, 51], 4)
 	p.x = 480.0
 	_fill(rows)
+	if rules.beast == "ambush":
+		var y := 1600.0
+		while y < length - 700.0:
+			var dir := -1.0 if rng.randf() < 0.5 else 1.0
+			hunters.append({"x": left_at(y) - 30.0 if dir > 0.0 else right_at(y) + 30.0, "y": y, "dir": dir, "on": false})
+			y += rng.randf_range(900, 1500)
 	for i in 60:
 		flakes.append(Vector3(rng.randf() * PW, rng.randf() * PH, rng.randf_range(0.5, 1.2)))
 
@@ -125,8 +151,13 @@ func _fill(rows: int) -> void:
 				if rng.randf() < 0.2 and not _taken(x, ry, 40.0):
 					obs.append({"k": ["pine", "pine", "pine", "bush", "bush", "dead", "log", "stump", "rock", "snowman"][rng.randi_range(0, 9)], "x": x, "y": ry})
 	y = 750.0
+	var row := 0
 	while y < length - 350.0:
 		var x := rng.randf_range(left_at(y) + 30.0, right_at(y) - 30.0)
+		# un obstacle sur quatre barre la ligne droite : se laisser glisser ne suffit pas
+		row += 1
+		if row % 4 == 0:
+			x = 480.0
 		var ok := true
 		for g in gates:
 			ok = ok and not (absf(g.y - y) < 230.0 and absf(g.x - x) < 120.0)
@@ -186,10 +217,18 @@ func _physics_process(delta: float) -> void:
 	else:
 		_ski(delta)
 		_collide()
-	_yeti(delta)
+	if rules.beast in ["yeti", "avalanche"]:
+		_yeti(delta)
+	_hunters(delta)
+	if rules.aim == "rival":
+		rival += RIVAL_V * minf(1.0, 0.4 + time * 0.3) * delta
 	if finished:
 		return
-	if p.y >= length:
+	if p.y >= length and not aim_ok():
+		finished = true
+		fx.popup(Vector2(PW / 2, 230), {"gates": ["PAS ASSEZ DE PORTES", "NOT ENOUGH GATES"], "flips": ["PAS ASSEZ DE VRILLES", "NOT ENOUGH SPINS"], "rival": ["BATTU !", "BEATEN!"]}[rules.aim][0 if SaveSystem.lang == "fr" else 1], Color("e2333a"), 24)
+		level_lost.emit()
+	elif p.y >= length:
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 10 + gates_ok * 20)
 		for i in 6:
@@ -199,6 +238,27 @@ func _physics_process(delta: float) -> void:
 		time_left = 0.0
 		finished = true
 		level_lost.emit()
+
+func aim_ok() -> bool:
+	match rules.aim:
+		"gates":
+			return gates_ok * 2 >= gates.size()
+		"flips":
+			return spins >= SPINS
+		"rival":
+			return rival < length
+	return true
+
+## Yétis embusqués : ils sortent du bois et traversent la piste.
+func _hunters(delta: float) -> void:
+	for h in hunters:
+		if not h.on and h.y - p.y < 330.0:
+			h.on = true
+			Sfx.play("error", 0.6)
+		if h.on and h.y > p.y - 300.0:
+			h.x += h.dir * AMBUSH_V * delta
+			if inv <= 0.0 and fall <= 0.0 and not finished and z < 40.0 and absf(h.y - p.y) < 24.0 and absf(h.x - p.x) < 36.0:
+				_crash()
 
 func _ski(delta: float) -> void:
 	var dir := Input.get_axis("ui_left", "ui_right")
@@ -218,6 +278,7 @@ func _ski(delta: float) -> void:
 			var tours := int(spun / TAU + 0.35)
 			if tours > 0:
 				GameManager.add_score(tours * 150)
+				spins += tours
 				fx.popup(scr(p) + Vector2(0, -60), "%d° +%d" % [tours * 360, tours * 150], Color("ff8a2e"), 18)
 				boost = 1.0
 			spin = 0.0
@@ -235,7 +296,12 @@ func _ski(delta: float) -> void:
 		want += 70.0
 	want -= absf(v.x) * 0.12
 	v.y = move_toward(v.y, want, (260.0 if want > v.y else 420.0) * delta)
-	v.x = move_toward(v.x, dir * 285.0, 1050.0 * delta)
+	var side := dir * 285.0
+	if rules.gear == "board":
+		# la planche part toujours d'un côté : il faut changer de carre sans cesse
+		lean = signf(dir) if dir != 0.0 else lean
+		side = lean * (285.0 if dir != 0.0 else 150.0)
+	v.x = move_toward(v.x, side, (430.0 if rules.snow == "ice" else 1050.0) * delta)
 	p += v * delta
 	p.x = clampf(p.x, 20.0, PW - 20.0)
 	trail.append(p)
@@ -256,6 +322,10 @@ func _collide() -> void:
 				g.st = 1
 				gates_ok += 1
 				combo += 1
+				if rules.gear == "cast" and combo % 4 == 0 and lives < LIVES:
+					lives += 1
+					Sfx.play("life")
+					fx.popup(scr(p) + Vector2(0, -90), "+1 VIE" if SaveSystem.lang == "fr" else "+1 LIFE", Color("7dff8a"), 20)
 				boost = 1.2
 				GameManager.add_score(40 + mini(combo, 8) * 10)
 				fx.popup(scr(p) + Vector2(0, -60), "+%d" % (40 + mini(combo, 8) * 10), Color("2f9bff"), 18)
@@ -317,15 +387,16 @@ func _crash() -> void:
 
 func _yeti(delta: float) -> void:
 	if not yeti_on:
-		if p.y > length * 0.3:
+		if p.y > length * (0.3 if rules.beast == "yeti" else 0.06):
 			yeti_on = true
 			yeti = p.y - 760.0
 			yeti_x = p.x
-			fx.popup(Vector2(PW / 2, 230), "LE YÉTI ARRIVE !" if SaveSystem.lang == "fr" else "THE YETI IS COMING!", Color("e2333a"), 26)
+			fx.popup(Vector2(PW / 2, 230), ("LE YÉTI ARRIVE !" if SaveSystem.lang == "fr" else "THE YETI IS COMING!") if rules.beast == "yeti" else ("AVALANCHE !" if SaveSystem.lang == "fr" else "AVALANCHE!"), Color("e2333a"), 26)
 		return
-	yeti = maxf(yeti + YETI * delta, p.y - 640.0)
+	var slide: bool = rules.beast == "avalanche"
+	yeti = maxf(yeti + (312.0 if slide else YETI) * delta, p.y - (520.0 if slide else 640.0))
 	yeti_x = move_toward(yeti_x, p.x, 190.0 * delta)
-	if p.y - yeti < 30.0 and z < 40.0 and absf(yeti_x - p.x) < 44.0:
+	if p.y - yeti < 30.0 and (slide or z < 40.0 and absf(yeti_x - p.x) < 44.0):
 		finished = true
 		eaten = 0.01
 		fx.shake(12.0)
@@ -375,6 +446,11 @@ func _draw() -> void:
 		items.append([g.y, "g", g])
 	if eaten <= 0.0:
 		items.append([p.y, "me", null])
+	if rules.aim == "rival":
+		items.append([rival, "r", null])
+	for h in hunters:
+		if h.on:
+			items.append([h.y, "h", h])
 	if yeti_on:
 		items.append([yeti, "y", null])
 	items.sort_custom(func(a, b): return a[0] < b[0])
@@ -403,11 +479,32 @@ func _draw() -> void:
 				_tile(f + 1, Vector2(g.x + 56, y - 42), T, m)
 			"me":
 				_draw_me(Vector2(p.x, y))
+			"r":
+				var x := clampf(480.0 + sin(rival * 0.006) * 150.0, left_at(rival) + 40.0, right_at(rival) - 40.0)
+				_blob(Vector2(x, y), 18.0)
+				_tile(70 if cos(rival * 0.006) > 0.0 else 71, Vector2(x - 24, y - 40), T, Color(1.0, 0.75, 0.3))
+				UiTheme.text(self, Vector2(x, y - 48), "N.1", 15, Color("e2333a"), 0)
+			"h":
+				var h: Dictionary = it[2]
+				_blob(Vector2(h.x, y), 26.0)
+				_tile(78 if int(time * 9.0) % 2 == 0 else 79, Vector2(h.x - 36, y - 62), 72.0)
 			"y":
-				_draw_yeti(y)
+				if rules.beast == "yeti":
+					_draw_yeti(y)
 	for q in lifts:
 		_draw_lift(q.y - cy, q.o)
 	_draw_finish(cy)
+	if yeti_on and rules.beast == "avalanche":
+		_draw_avalanche(yeti - cy)
+	if rules.snow == "fog":
+		for i in 14:
+			draw_rect(Rect2(-20, PY + 130 + i * 20.0, PW + 40, 21 if i < 13 else 400), Color(0.9, 0.94, 0.98, minf(0.97, i * 0.085)))
+	elif rules.snow == "ice":
+		for i in 9:
+			var y := fposmod(i * 131.0 - cy, PH + 120.0) - 60.0
+			var x := lerpf(left_at(y + cy), right_at(y + cy), 0.15 + 0.1 * (i * 3 % 8))
+			for k in 3:
+				draw_rect(Rect2(snappedf(x + k * 9.0, 3.0), snappedf(y - k * 9.0, 3.0), 30 - k * 6, 3), Color(0.55, 0.85, 1, 0.8))
 	for f in flakes:
 		draw_rect(Rect2(Vector2(f.x, f.y).snapped(Vector2(3, 3)), Vector2(3, 3) if f.z < 0.9 else Vector2(6, 6)), Color(1, 1, 1, 0.85))
 	draw_set_transform(Vector2.ZERO)
@@ -471,6 +568,24 @@ func _draw_yeti(y: float) -> void:
 	_blob(at, 26.0)
 	_tile(80 if p.y - yeti < 130.0 else (78 if int(time * 9.0) % 2 == 0 else 79), at - Vector2(36, 62), 72.0)
 
+## Un mur de neige large comme l'écran, en gros pixels.
+func _draw_avalanche(y: float) -> void:
+	if y < -60.0:
+		# hors de l'écran : un grondement blanc descend du haut
+		for i in 20:
+			var h := 16.0 + 14.0 * absf(sin(time * 5.0 + i * 1.3))
+			draw_rect(Rect2(i * T, 44, T, snappedf(h, 6.0)), Color(1, 1, 1, 0.75))
+		return
+	draw_rect(Rect2(-20, -20, PW + 40, y), Color("f4f9ff"))
+	for i in 21:
+		var k := absf(sin(time * 6.0 + i * 1.9))
+		var r := snappedf(30.0 + 22.0 * k, 6.0)
+		draw_rect(Rect2(i * T - r / 2 - 6, y - r / 2 - 6, r + 12, r + 12), Color("a9c9e6"))
+		draw_rect(Rect2(i * T - r / 2, y - r / 2, r, r), Color.WHITE)
+		draw_rect(Rect2(i * T - 30 + 12.0 * k, y - 60.0 - 20.0 * k, 36, 36), Color("d5e6f5"))
+	if int(time * 20.0) % 2 == 0:
+		fx.puff(Vector2(fposmod(time * 3137.0, PW), y + 20), Color(1, 1, 1, 0.9), 2)
+
 func _draw_lift(y: float, o: float) -> void:
 	if y < -200.0 or y > PH + 200.0:
 		return
@@ -521,12 +636,17 @@ func _draw_finish(cy: float) -> void:
 
 func _draw_hud() -> void:
 	draw_rect(Rect2(0, 0, PW, 44), Color(0.23, 0.15, 0.19, 0.85))
-	for i in LIVES:
-		_tile(82, Vector2(8 + i * 38, 2), 40.0, Color.WHITE if i < lives else Color(0.25, 0.2, 0.25, 0.8))
+	for i in maxi(LIVES, lives):
+		_tile(82, Vector2(8 + i * (38 if lives <= LIVES else 32), 2), 40.0, Color.WHITE if i < lives else Color(0.25, 0.2, 0.25, 0.8))
 	_tile(21, Vector2(176, 4), 36.0)
-	UiTheme.text(self, Vector2(218, 31), "%d/%d" % [gates_ok, gates.size()], 16, Color("8fd0ff"))
+	UiTheme.text(self, Vector2(218, 31), "%d/%d" % [gates_ok, gates.size() if rules.aim != "gates" else ceili(gates.size() / 2.0)], 16, Color("7dff8a") if rules.aim == "gates" and aim_ok() else Color("8fd0ff"))
+	if rules.aim == "flips":
+		draw_rect(Rect2(0, 46, 190, 34), Color(0.23, 0.15, 0.19, 0.75))
+		UiTheme.text(self, Vector2(12, 70), ("VRILLES %d/%d" if SaveSystem.lang == "fr" else "SPINS %d/%d") % [mini(spins, SPINS), SPINS], 17, Color("7dff8a") if aim_ok() else Color("ffe066"))
+	elif rules.aim == "rival":
+		_tile(70, Vector2(350 + 300 * clampf(rival / length, 0.0, 1.0) - 14, 9), 28.0, Color(1.0, 0.75, 0.3))
 	UiTheme.bar(self, Rect2(350, 16, 300, 14), clampf(p.y / length, 0.0, 1.0), Color("ffd52e"))
 	if yeti_on:
-		_tile(78, Vector2(350 + 300 * clampf(yeti / length, 0.0, 1.0) - 14, 9), 28.0)
+		_tile(78 if rules.beast == "yeti" else 5, Vector2(350 + 300 * clampf(yeti / length, 0.0, 1.0) - 14, 9), 28.0)
 	UiTheme.text(self, Vector2(800, 31), "%d km/h" % int(v.y * 0.2), 14, Color.WHITE, 1)
 	UiTheme.text(self, Vector2(PW - 14, 31), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff6b5a"), 1)
