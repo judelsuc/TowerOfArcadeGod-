@@ -7,7 +7,47 @@ func _danger(r: Rect2) -> bool:
 			return true
 	return false
 
+## Banane à prendre à cet étage, ou rien.
+func _banana(all := false):
+	var best = null
+	for b in g.bananas:
+		if (b.f == g.level or all) and (best == null or absf(b.pos.x - g.feet.x) < absf(best.pos.x - g.feet.x)):
+			best = b
+	return best
+
+func _near_foe() -> bool:
+	if g.board == null:
+		return g.barrels.any(func(b): return absf(b.pos.x - g.feet.x) < 90 and absf(b.pos.y - g.feet.y) < 50)
+	return _foes().any(func(q): return absf(q.pos.x - g.feet.x) < 90 and absf(q.pos.y - g.feet.y) < 50)
+
 func tick(_f: int) -> void:
+	# Une noix de coco ou le feu follet arrive là où l'on attend : faire un pas de côté.
+	if g.ladder == null and g.on_ground and g.hammer <= 0.0 and g.board == null or g.board != null and g.board.kind != "lifts" and g.ladder == null and g.on_ground:
+		for c in g.cocos:
+			if absf(c.x - g.feet.x) < 26 and c.t < 0.5 and absf(g.vel.x) < 60:
+				var d := -1.0 if c.x > g.feet.x else 1.0
+				if g.on_floor(g.level, g.feet.x + d * 40.0):
+					axis_y(0)
+					axis_x(d)
+					return
+	if g.wisp != Vector2.INF and g.ladder == null and g.on_ground and g.hammer <= 0.0 and not _near_foe():
+		var w: Vector2 = g.wisp - g.feet
+		if absf(w.x) < 56 and w.y > -66 and w.y < 20:
+			var d := signf(w.x) if w.x != 0.0 else 1.0
+			if w.y > -24 and g.on_floor(g.level, g.feet.x + d * 84.0):
+				axis_y(0)
+				axis_x(d)
+				if g.vel.x * d > 100 or absf(w.x) < 34:
+					tap("b", 3)
+				return
+			elif g.on_floor(g.level, g.feet.x - d * 20.0):
+				axis_y(0)
+				axis_x(-d)
+				return
+	if g.wisp != Vector2.INF and g.ladder != null and absf(g.wisp.x - g.feet.x) < 40 and absf(g.wisp.y - g.feet.y + 12) < 70:
+		axis_x(0)
+		axis_y(1 if g.wisp.y < g.feet.y - 12 else -1)   # sur l'échelle : s'éloigner du feu follet
+		return
 	if g.board == null:
 		_girders()
 	elif g.board.kind == "lifts":
@@ -41,6 +81,10 @@ func _girders() -> void:
 		if l.f == g.level and not l.broken and (best == null or absf(l.x - p.x) < absf(best.x - p.x)):
 			best = l
 	var dir := signf(best.x - p.x)
+	var fruit = _banana()
+	if fruit != null:
+		best = {"x": fruit.pos.x}
+		dir = signf(best.x - p.x)
 	if not g.on_ground:
 		axis_x(signf(g.vel.x) if absf(g.vel.x) > 20 else 0.0)
 		return
@@ -63,7 +107,7 @@ func _girders() -> void:
 		if t < 0.3:
 			tap("b", 3)
 			return
-	if absf(best.x - p.x) < 9:
+	if absf(best.x - p.x) < 9 and fruit == null:
 		axis_x(0)
 		var bar := Rect2(p.x - 16, g.fy(g.level + 1, p.x) - 40, 32, 90)
 		if not _danger(bar):
@@ -134,6 +178,13 @@ func _floors() -> void:
 	else:
 		best = _route(g.level, p.x, g.goal_f, g.lady.x)
 		tx = g.lady.x
+	if not g.bananas.is_empty():
+		for f in g.bananas:
+			if g.rules.goal == "bananas" or f.f == g.level:
+				var way := _route(g.level, p.x, f.f, f.pos.x)
+				if way[0] < best[0] or g.rules.goal == "bananas" and not f.get("x", false) and tx == g.lady.x:
+					best = way
+					tx = f.pos.x
 	if best[1] == null:
 		_walk(tx, 2.0)
 		return
