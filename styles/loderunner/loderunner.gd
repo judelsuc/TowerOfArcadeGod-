@@ -15,7 +15,7 @@ const INFO := {
 
 const RULES := {
 	"dig": [["plain", "", ""], ["wide", "pioche double largeur", "your pick opens two bricks"], ["quick", "les trous se referment vite", "holes close quickly"]],
-	"foes": [["hunters", "", ""], ["thieves", "gardes voleurs : piège-les pour reprendre l'or", "thieving guards: trap them to get the gold back"], ["swarm", "quatre gardes, mais lents", "four guards, but slow"], ["patrol", "gardes myopes et rapides", "fast, short-sighted guards"]],
+	"foes": [["hunters", "", ""], ["thieves", "gardes voleurs : piège-les pour reprendre l'or", "thieving guards: trap them to get the gold back"], ["swarm", "une foule de gardes, mais lents", "a crowd of guards, but slow"], ["patrol", "gardes myopes et rapides", "fast, short-sighted guards"]],
 	"place": [["plain", "", ""], ["dark", "nuit noire", "pitch dark"], ["ladders", "échelles rétractables", "ladders that come and go"], ["closed", "bords fermés", "closed edges"]],
 	"goal": [["gold", "", ""], ["order", "l'or apparaît un par un", "gold shows up one by one"], ["trap", "fais tomber 6 gardes dans tes trous", "drop 6 guards into your holes"], ["rush", "contre la montre : l'or donne du temps", "race the clock: gold gives time"]],
 }
@@ -70,7 +70,9 @@ func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 3131
 	rules = data.params.rules
-	_generate(data.params.get("lr_gold", 6), 4 if rules.foes == "swarm" else data.params.get("lr_enemies", 2))
+	var crew: int = 4 if rules.foes == "swarm" else data.params.get("lr_enemies", 2)
+	# Bords fermés : plus d'échappatoire, donc un garde de moins.
+	_generate(data.params.get("lr_gold", 6), maxi(2, crew - 1) if rules.place == "closed" else crew)
 	if rules.goal == "order":
 		queue = gold.keys()
 		for i in queue.size():  # au hasard, mais toujours loin du précédent
