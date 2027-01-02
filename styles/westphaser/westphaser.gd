@@ -11,7 +11,7 @@ const INFO := {
 }
 const RULES := {
 	"gang": [["mix", "", ""], ["pairs", "ils sortent à deux", "they pop out in pairs"], ["armor", "gilets en fer : vise la tête", "iron vests: aim for the head"], ["dyna", "dynamite à tirer en vol", "shoot the dynamite in mid-air"]],
-	"gun": [["six", "", ""], ["shotgun", "fusil à deux coups", "wide two-shot shotgun"], ["gatling", "mitrailleuse, recharge longue", "machine gun, slow reload"]],
+	"gun": [["six", "", ""], ["shotgun", "fusil à deux coups", "wide two-shot shotgun"], ["gatling", "mitrailleuse, recharge longue", "gatling, slow reload"]],
 	"light": [["day", "", ""], ["night", "nuit à la lanterne", "night, you hold the lantern"], ["dust", "tempête de sable", "sandstorm"]],
 	"goal": [["quota", "", ""], ["boss", "finis par le chef", "the boss comes last"], ["thieves", "arrête les voleurs qui filent", "stop the fleeing robbers"], ["duel", "duels : attends « FEU ! »", "duels: wait for \"DRAW!\""]],
 	"folk": [["some", "", ""], ["crowd", "zéro innocent, plus de bandits", "no innocents, more bandits"], ["hostage", "cachés derrière un otage", "they hide behind hostages"]],
