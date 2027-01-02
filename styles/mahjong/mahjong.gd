@@ -8,8 +8,8 @@ const INFO := {
 	"goal_en": "Remove the tiles in pairs before time runs out.",
 }
 const RULES := {
-	"match": [["same", "", ""], ["ten", "paires qui font 10", "pairs that make 10"], ["number", "même chiffre, toutes familles", "same number, any suit"]],
-	"open": [["side", "libre à gauche ou à droite", "free on its left or right"], ["top", "libre si rien n'est dessus", "free if nothing is on top"],
+	"match": [["same", "", ""], ["ten", "paires qui font 10", "pairs that make 10"], ["number", "même chiffre suffit", "same number, any suit"]],
+	"open": [["side", "libre sur un côté", "free on its left or right"], ["top", "libre si rien n'est dessus", "free if nothing is on top"],
 		["link", "relie par deux virages au plus", "link with two turns at most"]],
 	"mode": [["pairs", "", ""], ["tray", "barquette de 5 places", "a tray with 5 slots"], ["gold", "sors les 4 tuiles d'or", "remove the 4 gold tiles"]],
 	"faces": [["up", "", ""], ["hidden", "tuiles bloquées cachées", "blocked tiles are hidden"]],
