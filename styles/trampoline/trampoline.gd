@@ -83,10 +83,17 @@ func setup(data: LevelData) -> void:
 	for i in PANELS:
 		wear.append(0.0)
 	pos.x = bed_x(0)
-	bell_x = rng.randf_range(420, 540) if rules.bed == "two" else rng.randf_range(340, 620)
+	_hang_bell()
 	vel.y = -bounce * spring
 	_refill()
 	_next_want()
+
+## La cloche n'est jamais juste au-dessus du sauteur : il faut aller la chercher.
+func _hang_bell() -> void:
+	for i in 12:
+		bell_x = rng.randf_range(420, 540) if rules.bed == "two" else rng.randf_range(340, 620)
+		if absf(bell_x - pos.x) > 100.0:
+			return
 
 func bed_count() -> int:
 	return 2 if rules.bed == "two" else 1
@@ -294,7 +301,7 @@ func _land() -> void:
 		bounce = maxf(600.0, bounce - 40.0)
 	last_bed = bed
 	if bell_t <= 0.0 and bells > 0 and rules.goal == "bell":
-		bell_x = rng.randf_range(420, 540) if rules.bed == "two" else rng.randf_range(340, 620)
+		_hang_bell()
 	_figure(flips)
 	if finished:
 		return
@@ -310,10 +317,12 @@ func _figure(flips: int) -> void:
 	if rules.show == "jury":
 		if flips == ask:
 			fx.popup(pos + Vector2(0, -170), "Bravo !" if fr else "Bravo!", Color("9be8ff"), 24)
-			_score(2 + flips, pos + Vector2(0, -120))
+			_score(1 + flips * 2, pos + Vector2(0, -120))
+			ask = rng.randi_range(0 if ask > 0 else 1, 2 if bounce > 760.0 or rules.air == "moon" else 1)
 		else:
 			fx.popup(pos + Vector2(0, -170), "Hou !" if fr else "Boo!", Color("ff8a7a"), 18)
-		ask = rng.randi_range(0, 2 if bounce > 760.0 or rules.air == "moon" else 1)
+			if ask == 2 and bounce < 700.0 and rules.air != "moon":
+				ask = 1  # plus assez haut pour un double
 	elif flips > 0:
 		var word: String = (["", "Salto !", "Double salto !", "TRIPLE SALTO !"] if fr else ["", "Flip!", "Double flip!", "TRIPLE FLIP!"])[mini(flips, 3)]
 		fx.popup(pos + Vector2(0, -170), word, Color("9be8ff"), 20 + flips * 3)
@@ -512,7 +521,7 @@ func _draw_toy(q: Dictionary, g: Vector2) -> void:
 		Deco.ball(self, p + Vector2(22 * way, -14) * k, Vector2(12, 12) * k, Color("3fa66a"))
 		Deco.shape(self, PackedVector2Array([p + Vector2(32 * way, -16) * k, p + Vector2(46 * way, -12) * k, p + Vector2(32 * way, -8) * k]), Color("ff9a2e"), Deco.INK, 2.0)
 		draw_circle(p + Vector2(25 * way, -17) * k, 2.6, Color.BLACK)
-		Deco.shape(self, PackedVector2Array([p + Vector2(8, -4) * k, p + Vector2(-12, -4) * k, p + Vector2(-8 * way, -12 - beat) * k]), Color("c98a4a"), Deco.INK, 2.0)
+		Deco.shape(self, PackedVector2Array([p + Vector2(8, -4) * k, p + Vector2(-12, -4) * k, p + Vector2(-8 * way, -18 - beat * 0.9) * k]), Color("c98a4a"), Deco.INK, 2.0)
 		return
 	if q.kind == "star":
 		Deco.glow(self, p, 46 * k, Color(1, 0.9, 0.3, 0.6))
