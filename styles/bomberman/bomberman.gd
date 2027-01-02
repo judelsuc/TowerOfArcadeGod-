@@ -341,7 +341,7 @@ func _update_enemy(e: Dictionary, delta: float) -> void:
 			_bomb(e.cell, FUSE + 0.5, true)
 			Sfx.play("drop", 0.7)
 	if e.t < 1.0:
-		e.t = minf(1.0, e.t + delta * ENEMY_SPEED * (1.35 if e.small else 1.0))
+		e.t = minf(1.0, e.t + delta * ENEMY_SPEED * (0.85 if e.small else 1.0))
 		if e.t < 1.0:
 			return
 	e.from = e.cell
