@@ -6,9 +6,16 @@ const INFO := {
 	"title_en": "Copter Caper",
 	"fr": "Flèches : piloter l'hélicoptère",
 	"en": "Arrows: fly the helicopter",
-	"goal_fr": "Ramasse le butin avec l'aimant, puis rejoins le camion à droite.",
-	"goal_en": "Grab the loot with the magnet, then reach the truck on the right.",
+	"goal_fr": "Ramasse le butin avec l'aimant, puis rejoins le camion.",
+	"goal_en": "Grab the loot with the magnet, then reach the truck.",
 }
+const RULES := {
+	"goal": [["truck", "", ""], ["back", "le camion t'attend au départ : reviens !", "the truck waits at the start: come back!"], ["chase", "la police te suit : pas de demi-tour", "police behind you: no turning back"]],
+	"craft": [["normal", "", ""], ["heavy", "le butin pèse lourd", "the loot is heavy"], ["balloon", "hélium : tu remontes tout seul", "helium: you float up"], ["soap", "pas de freins", "no brakes"]],
+	"air": [["calm", "", ""], ["fans", "souffleries", "giant fans"], ["dark", "noir : suis ton phare", "dark: follow your lamp"]],
+	"trouble": [["mix", "", ""], ["hunters", "les drones te suivent", "drones follow you"], ["guns", "des canons te visent", "cannons aim at you"], ["lasers", "lasers partout", "lasers everywhere"]],
+}
+const SHOT_EVERY := 2.6
 
 const PW := 960.0
 const PH := 540.0
@@ -43,6 +50,13 @@ var loot: Array = []
 var lasers: Array = []
 var drones: Array = []
 var crates: Array = []
+var rules: Dictionary = {}
+var fans: Array = []           # {x, up}
+var guns: Array = []           # {x, t}
+var shots: Array = []          # {p, v}
+var police := -600.0
+var police_v := 0.0
+var night: GradientTexture2D
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -51,6 +65,7 @@ func setup(data: LevelData) -> void:
 	rng.seed = data.seed + 8585
 	need = int(data.params.get("sl_loot", 5))
 	time_left = float(data.params.get("sl_time", 80.0))
+	rules = data.params.rules
 	var n := need + 7
 	var x := 640.0
 	var c := 270.0
@@ -62,11 +77,24 @@ func setup(data: LevelData) -> void:
 		var gap := rng.randf_range(330, 430)
 		var mid := x + RACK + gap / 2.0
 		if i > 0:
-			match rng.randi_range(0, 4):
+			var kind := rng.randi_range(0, 4)
+			if rules.trouble == "lasers":
+				kind = 0 if kind < 4 else 2
+			elif rules.trouble == "hunters":
+				kind = 1 if kind < 3 else 9
+			elif rules.trouble == "guns":
+				kind = 5 if kind < 3 else 9
+			if rules.air == "fans" and i % 2 == 0:
+				kind = 6
+			match kind:
+				5:
+					guns.append({"x": mid + 30.0, "t": rng.randf_range(0.0, SHOT_EVERY)})
+				6:
+					fans.append({"x": mid + 20.0, "up": rng.randf() < 0.5})
 				0:
 					lasers.append({"x": x + RACK + gap - 95.0, "t": rng.randf() * LASER})
 				1:
-					drones.append({"x": mid + 50.0, "y": 270.0, "t": rng.randf() * TAU, "w": rng.randf_range(0.9, 1.3)})
+					drones.append({"x": mid + (50.0 if rules.trouble != "hunters" else 15.0), "y": 270.0, "t": rng.randf() * TAU, "w": rng.randf_range(0.9, 1.3)})
 				2:
 					crates.append({"x": mid, "t": rng.randf() * TAU, "l": rng.randf_range(110, 170)})
 				_:
@@ -80,7 +108,13 @@ func setup(data: LevelData) -> void:
 		var t: int = slots[i]
 		slots[i] = slots[j]
 		slots[j] = t
-	for i in mini(need + 3, slots.size()):
+	if rules.goal == "back":
+		slots = slots.filter(func(i: int) -> bool: return i > 3)   # tout est au fond
+		time_left = time_left * 1.5 + 15.0
+	elif rules.goal == "chase":
+		police_v = length / maxf(50.0, time_left * 0.9)
+		need = mini(need, slots.size() - 4)
+	for i in slots.size() if rules.goal == "chase" else mini(need + 3, slots.size()):
 		var r: Dictionary = racks[slots[i]]
 		var nx: float = racks[slots[i] + 1].x
 		var on_rack: bool = rng.randf() < 0.4 and r.bot < FLOOR - 40.0
@@ -108,7 +142,14 @@ func _physics_process(delta: float) -> void:
 		l.t += delta
 	for d in drones:
 		d.t += delta
-		d.y = 272.0 + sin(d.t * d.w) * 165.0
+		if rules.trouble == "hunters":
+			# Il se cale à la hauteur de l'hélicoptère quand celui-ci approche, mais lentement.
+			# Entre deux rayons, il te perd de vue et remonte au plafond.
+			if absf(p.x - d.x) < 420.0:
+				var lost: bool = racks.any(func(r: Dictionary) -> bool: return p.x > r.x - 50.0 and p.x < r.x + RACK + 50.0)
+				d.y = move_toward(d.y, 100.0 if lost else clampf(p.y, 100.0, 440.0), (90.0 if lost else 52.0) * delta)
+		else:
+			d.y = 272.0 + sin(d.t * d.w) * 165.0
 	for c in crates:
 		c.t += delta
 	for l in loot:
@@ -121,12 +162,16 @@ func _physics_process(delta: float) -> void:
 		_magnet(delta)
 		return
 	time_left -= delta
+	_guns(delta)
 	inv = maxf(0.0, inv - delta)
 	hint = maxf(0.0, hint - delta)
 	var dir := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
-	v += dir * Vector2(760, 780) * delta
-	v.y += 60.0 * delta
-	v *= exp(-2.6 * delta)
+	v += dir * Vector2(760, 780) * (0.5 if rules.craft == "soap" else 1.0) * delta
+	v.y += (60.0 + (34.0 * got if rules.craft == "heavy" else 0.0) if rules.craft != "balloon" else -260.0) * delta
+	for f in fans:
+		if absf(p.x - f.x) < 62.0:
+			v.y += (-620.0 if f.up else 620.0) * delta
+	v *= exp(-(1.1 if rules.craft == "soap" else 2.6) * delta)
 	if dir.x != 0.0:
 		face = move_toward(face, dir.x, 7.0 * delta)
 	p += v * delta
@@ -141,7 +186,14 @@ func _physics_process(delta: float) -> void:
 	cam = lerpf(cam, clampf(p.x - 380.0 + v.x * 0.35, 0.0, length + 160.0 - PW), 1.0 - exp(-4.0 * delta))
 	if finished:
 		return
-	if p.x > length - 60.0:
+	if rules.goal == "chase":
+		police += police_v * delta
+		if p.x < police + 40.0:
+			p.x = police + 42.0
+			_hurt(Vector2(330, 0))
+			if finished:
+				return
+	if p.x < 130.0 if rules.goal == "back" and got >= need else p.x > length - 60.0 and rules.goal != "back":
 		if got >= need:
 			finished = true
 			GameManager.add_score(500 + int(time_left) * 10)
@@ -154,6 +206,21 @@ func _physics_process(delta: float) -> void:
 		time_left = 0.0
 		finished = true
 		level_lost.emit()
+
+func _guns(delta: float) -> void:
+	for g in guns:
+		if absf(g.x - p.x) > 560.0:
+			continue
+		g.t += delta
+		if g.t >= SHOT_EVERY:
+			g.t = 0.0
+			var from := Vector2(g.x, FLOOR - 40.0)
+			shots.append({"p": from, "v": from.direction_to(p) * 215.0})
+			Sfx.play("gun", 0.7, -4.0)
+			fx.puff(from - Vector2(cam, 0), Color(1, 0.9, 0.7, 0.7), 4)
+	for s in shots:
+		s.p += s.v * delta
+	shots = shots.filter(func(s: Dictionary) -> bool: return s.p.y > ROOF and absf(s.p.x - p.x) < 800.0)
 
 func _magnet(delta: float) -> void:
 	var rest := p + Vector2(4.0 * face, 26.0)
@@ -182,7 +249,7 @@ func _grab() -> void:
 			fx.burst(at, Color("ffe066"), 12)
 			fx.popup(at + Vector2(0, -26), "+150", Color("ffe066"), 18)
 			if got == need:
-				fx.popup(Vector2(PW / 2, 150), "AU CAMION !" if SaveSystem.lang == "fr" else "TO THE TRUCK!", Color("7dff8a"), 26)
+				fx.popup(Vector2(PW / 2, 150), "FAIS DEMI-TOUR !" if rules.goal == "back" and SaveSystem.lang == "fr" else "TURN BACK!" if rules.goal == "back" else "AU CAMION !" if SaveSystem.lang == "fr" else "TO THE TRUCK!", Color("7dff8a"), 26)
 
 func _hits() -> void:
 	# coque de l'hélicoptère : un rectangle arrondi de 68 x 40
@@ -207,6 +274,11 @@ func _hits() -> void:
 	for d in drones:
 		if absf(p.x - d.x) < 56.0 and absf(p.y - d.y) < 34.0:
 			_hurt((p - Vector2(d.x, d.y)).normalized() * 230.0)
+			return
+	for s in shots:
+		if absf(p.x - s.p.x) < 42.0 and absf(p.y - s.p.y) < 29.0:
+			_hurt(s.v.normalized() * 200.0)
+			shots.erase(s)
 			return
 	for c in crates:
 		var q := crate_pos(c) + Vector2(0, 20)
@@ -255,6 +327,10 @@ func _draw() -> void:
 	for r in racks:
 		if r.x - cam > -200.0 and r.x - cam < PW + 60.0:
 			_draw_rack(r)
+	for f in fans:
+		_draw_fan(f)
+	for g in guns:
+		_draw_gun(g)
 	for l in lasers:
 		_draw_laser(l)
 	for l in loot:
@@ -278,7 +354,13 @@ func _draw() -> void:
 				draw_set_transform(at + Vector2(s * 27, -14) + fx.offset, 0.0, Vector2(1, 0.22))
 				draw_circle(Vector2.ZERO, 17.0, Color(0.85, 0.9, 1, 0.35 + 0.25 * sin(time * 60.0)))
 				draw_set_transform(fx.offset)
+	for s in shots:
+		Art.ball(self, s.p - Vector2(cam, 0), 11.0, Color("ff7a3a"))
+	if rules.air == "dark":
+		_draw_dark()
 	_draw_copter()
+	if rules.goal == "chase":
+		_draw_police()
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, fx.offset)
 	_draw_hud()
@@ -330,15 +412,18 @@ func _draw_laser(l: Dictionary) -> void:
 
 func _draw_exit() -> void:
 	var x := length - cam - 60.0
-	if x > PW + 50.0:
+	if rules.goal == "back":
+		x = -60.0 - cam
+	if x > PW + 50.0 or x < -300.0:
 		return
 	draw_texture_rect(_tex("door"), Rect2(x - 40, FLOOR - 330, 250, 332), false)
-	draw_texture_rect(_tex("truck"), Rect2(x + 10, FLOOR - 124, 214, 128), false)
+	draw_texture_rect(_tex("truck"), Rect2(x + (60 if rules.goal == "back" else 10), FLOOR - 124, 214, 128), false)
 	if got >= need:
 		for i in 3:
 			var a := fposmod(time * 1.4 + i * 0.33, 1.0)
-			var q := Vector2(x - 150 + a * 100, FLOOR - 190)
-			draw_polyline(PackedVector2Array([q + Vector2(-14, -20), q + Vector2(8, 0), q + Vector2(-14, 20)]), Color(0.49, 1, 0.54, sin(a * PI)), 9.0, true)
+			var k := -1.0 if rules.goal == "back" else 1.0
+			var q := Vector2(x + (350.0 if k < 0.0 else -150.0) + k * a * 100, FLOOR - 190)
+			draw_polyline(PackedVector2Array([q + Vector2(-14 * k, -20), q + Vector2(8 * k, 0), q + Vector2(-14 * k, 20)]), Color(0.49, 1, 0.54, sin(a * PI)), 9.0, true)
 
 func _draw_copter() -> void:
 	var at := p - Vector2(cam, 0)
@@ -353,11 +438,18 @@ func _draw_copter() -> void:
 		for l in loot:
 			if l.got and l.t < 0.5:
 				_mid("loot%d" % l.k, m.lerp(at, l.t * 2.0) + Vector2(0, 26 * (1.0 - l.t * 2.0)), 40.0 * (1.0 - l.t))
+	if rules.craft == "heavy":
+		for i in mini(got, 8):
+			_mid("loot%d" % (i % 6), m + Vector2((i % 3 - 1) * 20.0, 26.0 + i / 3 * 16.0), 26.0)
 	if lives <= 0 or inv > 0.0 and int(time * 14.0) % 2 == 0:
 		return
 	var sx := face if absf(face) > 0.15 else 0.15
 	draw_set_transform(at + fx.offset, clampf(v.x / 300.0, -1.0, 1.0) * 0.22, Vector2(sx, 1))
 	draw_texture_rect(_tex("copter"), Rect2(-62, -38, 104, 67), false)
+	if rules.craft == "balloon":
+		for b in [[Vector2(-26, -66), "ff5a7a"], [Vector2(22, -70), "ffd23f"], [Vector2(-2, -84), "5ad0ff"]]:
+			draw_line(Vector2(0, -28), b[0] + Vector2(0, 18), Color("1a1626"), 2.0, true)
+			Art.ball(self, b[0], 20.0, Color(b[1]))
 	# rotors flous
 	draw_set_transform(at + Vector2(1.5 * face, -35).rotated(v.x / 300.0 * 0.22) + fx.offset, clampf(v.x / 300.0, -1.0, 1.0) * 0.22, Vector2(1, 0.12))
 	draw_circle(Vector2.ZERO, 62.0, Color(0.9, 0.95, 1, 0.35))
@@ -380,5 +472,64 @@ func _draw_hud() -> void:
 		if not l.got:
 			draw_circle(Vector2(460 + 330 * l.p.x / length, 20), 4.0, Color("ffe066"))
 	UiTheme.text(self, Vector2(PW - 14, 29), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5a4e"), 1)
+	if rules.goal == "back" and got < need and p.x > length - 120.0 and hint <= 0.0:
+		UiTheme.text(self, Vector2(PW / 2, 130), ("IL MANQUE %d OBJETS" if fr else "%d MORE ITEMS NEEDED") % (need - got), 18, Color("ff8a7a"), 0)
 	if hint > 0.0:
 		UiTheme.text(self, Vector2(PW / 2, 130), ("IL MANQUE %d OBJETS : FAIS DEMI-TOUR" if fr else "%d MORE ITEMS NEEDED: GO BACK") % (need - got), 18, Color("ff8a7a"), 0)
+
+func _draw_fan(f: Dictionary) -> void:
+	var x: float = f.x - cam
+	if x < -100.0 or x > PW + 100.0:
+		return
+	var y := FLOOR - 8.0 if f.up else ROOF + 10.0
+	var way := -1.0 if f.up else 1.0
+	for i in 12:
+		var t := fposmod(time * 1.1 + i * 0.37, 1.0)
+		var q := Vector2(x - 52 + (i * 29) % 104, y + way * t * 430.0)
+		draw_line(q, q + Vector2(0, -way * 38.0), Color(0.8, 0.97, 1, 0.85 * (1.0 - t)), 4.0, true)
+	Art.panel(self, Rect2(x - 58, y - 11, 116, 22), Color("3a4a6a"), Color("9fb4d8"), 6, 2, 0)
+	for k in 2:
+		var w := 48.0 * sin(time * 18.0 + k * PI / 2.0)
+		draw_line(Vector2(x - w, y + way * 12.0), Vector2(x + w, y + way * 12.0), Color("dfe9ff"), 5.0, true)
+
+func _draw_gun(g: Dictionary) -> void:
+	var x: float = g.x - cam
+	if x < -80.0 or x > PW + 80.0:
+		return
+	var from := Vector2(x, FLOOR - 40.0)
+	var d := from.direction_to(p - Vector2(cam, 0))
+	var soon: bool = g.t > SHOT_EVERY - 0.6
+	if soon:
+		draw_dashed_line(from, from + d * 300.0, Color(1, 0.35, 0.3, 0.7), 2.0, 9.0)
+	draw_line(from, from + d * 34.0, Color("1a1626"), 20.0, true)
+	draw_line(from, from + d * 32.0, Color("ff7a5a") if soon else Color("8a93a8"), 13.0, true)
+	Art.panel(self, Rect2(x - 30, FLOOR - 30, 60, 30), Color("5a5488"), Color("1a1626"), 6, 3, 0)
+	Art.ball(self, from, 17.0, Color("d8503c"))
+
+func _draw_police() -> void:
+	var x := police - cam
+	if x < -40.0:
+		UiTheme.text(self, Vector2(14, 76), "< %d m" % int((p.x - police) / 20.0), 16, Color("ff8a7a"))
+		return
+	var blue := fmod(time, 0.5) < 0.25
+	Art.gradient(self, Rect2(-20, 40, x + 20, FLOOR - 20), Color(0.1, 0.2, 0.9, 0.55) if blue else Color(0.9, 0.1, 0.15, 0.55), Color(0.05, 0.05, 0.2, 0.75))
+	draw_rect(Rect2(x - 5, 40, 10, FLOOR - 40), Color("5a8aff") if blue else Color("ff4a4a"))
+	for i in 4:
+		_mid("drone", Vector2(x - 20, 110 + i * 105 + sin(time * 4.0 + i) * 8.0), 74.0)
+		Art.ball(self, Vector2(x - 20, 88 + i * 105 + sin(time * 4.0 + i) * 8.0), 9.0, Color("5a8aff") if (i % 2 == 0) == blue else Color("ff4a4a"))
+
+func _draw_dark() -> void:
+	if night == null:
+		night = GradientTexture2D.new()
+		night.width = 256
+		night.height = 256
+		night.fill = GradientTexture2D.FILL_RADIAL
+		night.fill_from = Vector2(0.5, 0.5)
+		night.fill_to = Vector2(1.0, 0.5)
+		night.gradient = Gradient.new()
+		night.gradient.offsets = PackedFloat32Array([0.0, 0.1, 0.24, 1.0])
+		night.gradient.colors = PackedColorArray([Color(0, 0, 0.05, 0), Color(0, 0, 0.05, 0.05), Color(0, 0, 0.05, 0.93), Color(0, 0, 0.05, 0.93)])
+	var at := p - Vector2(cam, 0) + Vector2(70.0 * face, 10)
+	draw_texture_rect(night, Rect2(at - Vector2(1100, 1100), Vector2(2200, 2200)), false)
+	for d in drones:
+		draw_circle(Vector2(d.x - cam, d.y + 6), 5.0, Color("ff4a4a"))
