@@ -16,8 +16,16 @@ func _fall(c: Vector2i) -> Vector2i:
 		c.y += 1
 	return c
 
+## Une case posée au sol brûlant ne se traverse pas.
+func _hot(c: Vector2i) -> bool:
+	return g.lava.has(c.x) and c.y == g.ROWS - 2
+
 func _peril(c: Vector2i) -> float:
-	var s := 0.0
+	var s := 400.0 if _hot(c) else 0.0
+	for q in g.shots:
+		var dx: float = c.x - q.pos.x / g.CELL + 0.5
+		if g.cell_of(q.pos).y == c.y and dx * q.dir > -0.6 and absf(dx) < 3.5:
+			s += 14.0
 	for e in g.enemies:
 		var d: Vector2 = Vector2(g.cell_of(e.pos) - c).abs()
 		if d.y <= 1.0 and d.x <= 2.0:
@@ -86,11 +94,21 @@ func tick(_f: int) -> void:
 	climbing = false
 	# Un ennemi arrive sur la même ligne : poser un bloc entre nous.
 	for e in g.enemies:
+		if e.kind == "hunter" and e.pos.distance_to(g.feet - Vector2(0, 20)) < 88 and absf(e.pos.y - g.feet.y + 20) < 46:
+			var way: int = int(signf(e.pos.x - g.feet.x)) if absf(e.pos.x - g.feet.x) > 4 else g.face
+			axis_x(0 if g.face == way else way)
+			if g.face == way:
+				tap("accept")
+				wait = 3
+			return
+	for e in g.enemies + g.shots:
+		if e.get("kind", "") == "hunter":
+			continue
 		var gap: float = e.pos.x - g.feet.x
 		if absf(e.pos.y - g.feet.y + 24) < 40 and absf(gap) < 130 and signf(gap) == e.dir * -1.0:
 			var side := int(signf(gap))
 			var n := c + Vector2i(side, 0)
-			if not _solid(n) and absf(gap) > 66 and n != g.door and (n != g.key or g.has_key):
+			if not _solid(n) and absf(gap) > (66 if g.face == side else 92) and (g.rules.wand != "mana" or g.mana > 0) and n != g.door and (n != g.key or g.has_key):
 				if g.face == side:
 					axis_x(0)
 					tap("accept")
@@ -105,7 +123,12 @@ func tick(_f: int) -> void:
 		# Pieds au bord du vide : finir le pas commencé.
 		axis_x(g.face)
 		return
-	var o := _search(c, g.door if g.has_key else g.key)
+	var goal: Vector2i = g.door if g.has_key else g.key
+	if g.rules.goal == "hour" and g.time_left < 30.0 and not g.gems.is_empty():
+		for m: Vector2i in g.gems:
+			if not goal in g.gems or Vector2(m - c).length() < Vector2(goal - c).length():
+				goal = m
+	var o := _search(c, goal)
 	if o.is_empty():
 		axis_x(0)
 		return
@@ -138,6 +161,9 @@ func tick(_f: int) -> void:
 			tap("jump", 6)
 			wait = 8
 		_:
+			if g.rules.wand == "mana" and g.mana == 0 and o[1] != "break":
+				axis_x(0)
+				return
 			if g.face != o[0].x:
 				axis_x(o[0].x)
 				return

@@ -11,11 +11,19 @@ const INFO := {
 	"goal_en": "Reach the captive, or bring the gorilla down. Four boards drawn at random.",
 }
 
+const RULES := {
+	"board": [["girders", "poutres et tonneaux", "girders and barrels"], ["belts", "tapis roulants", "conveyor belts"], ["lifts", "ascenseurs et ressorts", "lifts and springs"], ["rivets", "8 rivets à faire sauter", "pop the 8 rivets"]],
+	"power": [["plain", "", ""], ["double", "double saut", "double jump"], ["parasol", "parasol : saut maintenu", "parasol: hold jump to glide"]],
+	"foes": [["plain", "", ""], ["coco", "noix de coco : surveille l'ombre", "coconuts: watch the shadow"], ["wisp", "un feu follet te suit", "a wisp follows you"]],
+	"light": [["plain", "", ""], ["dark", "nuit noire", "pitch dark"]],
+	"goal": [["lady", "", ""], ["bananas", "6 bananes ouvrent la cage", "6 bananas open the cage"], ["rush", "vite ! Chaque banane donne 8 s", "hurry! Each banana gives 8 s"]],
+}
+const RULES_OUT := [{"board": "rivets", "goal": "bananas"}, {"board": "lifts", "foes": "coco"}, {"board": "belts", "foes": "wisp"}]
+
 const RUN := 145.0
 const JUMP := 345.0
 const CLIMB := 95.0
 const BARREL := 12.0
-const BOARDS := ["", "belts", "lifts", "rivets"]
 enum { NONE, SMASHED, HURT }
 
 var floors: Array = []     # {x0, x1, y0, y1} : du bas vers le haut
@@ -36,6 +44,12 @@ var goal_f := 5            # étage de la prisonnière, hors d'atteinte dans les
 var kong_at := Vector2.ZERO
 var safe := Vector2.ZERO   # dernier appui fixe, où l'on revient après une chute dans l'eau
 var safe_f := 0
+var rules: Dictionary = {}
+var air := 1
+var cocos: Array = []      # {x, y, goal, t, v}
+var coco_t := 4.0
+var wisp := Vector2.INF
+var bananas: Array = []    # {pos, f}
 
 func setup(data: LevelData) -> void:
 	init_side(data, 1981)
@@ -45,8 +59,9 @@ func setup(data: LevelData) -> void:
 	time_left = maxf(100.0, data.params.get("dk_time", 120.0))
 	col = [Color("ff6a7c"), Color("5fb4ff"), Color("ffb347"), Color("9be36a")][rng.randi() % 4]
 	gap = rng.randf_range(1.9, 2.3)
-	var pick: String = BOARDS[posmod(hash(data.seed), BOARDS.size())]
-	if pick == "":
+	rules = data.params.rules
+	var pick: String = rules.board
+	if pick == "girders":
 		_generate()
 		for f in [4, 3, 2, 2]:
 			_barrel(f, rng.randf_range(300, 700))
@@ -59,7 +74,30 @@ func setup(data: LevelData) -> void:
 	feet = Vector2(70, fy(0, 70))
 	safe = feet
 	on_ground = true
+	if rules.foes == "wisp":
+		wisp = kong_at + Vector2(0, -40)
+	if rules.goal != "lady":
+		_bananas()
+	if rules.goal == "rush":
+		time_left = {"lifts": 34.0, "rivets": 34.0}.get(pick, 27.0)
 	pose_man()
+
+## Six bananes sur le chemin, au-dessus des sols fixes.
+func _bananas() -> void:
+	var where: Array = {"girders": [0, 1, 2, 3, 4, 2], "belts": [1, 2, 3, 4, 4, 2], "lifts": [3, 4, 5, 6, 7, 7], "rivets": [0, 1, 2, 3, 4, 1]}[rules.board]
+	for i in where.size():
+		var f: int = where[i]
+		var o: Dictionary = floors[f]
+		var x := 0.0
+		for k in 60:
+			x = rng.randf_range(o.x0 + 30, o.x1 - 30)
+			if rules.board == "lifts" and f == 7:
+				x = rng.randf_range(600, 680) if i % 2 else rng.randf_range(810, 850)
+			elif f == 4 and rules.board != "lifts":
+				x = rng.randf_range(270, 780) if rules.board != "rivets" else rng.randf_range(200, 300)
+			if on_floor(f, x - 24) and on_floor(f, x + 24) and bananas.all(func(b: Dictionary) -> bool: return b.f != f or absf(b.pos.x - x) > 70):
+				break
+		bananas.append({"pos": Vector2(x, fy(f, x) - 24), "f": f})
 
 func _barrel(f: int, x: float) -> void:
 	barrels.append({"pos": Vector2(x, fy(f, x) - BARREL), "f": f, "v": 0.0, "fall": false, "to": f, "rot": 0.0, "won": false, "dead": false})
@@ -154,6 +192,7 @@ func tick(delta: float) -> void:
 		_climb(delta)
 	else:
 		if on_ground:
+			air = 1
 			run(RUN, delta)
 			vel.y = 0.0
 			feet.x = clampf(feet.x + vel.x * delta, 14, PW - 14)
@@ -181,6 +220,13 @@ func tick(delta: float) -> void:
 					vel = Vector2.ZERO
 		else:
 			vel.x = move_toward(vel.x, dx * RUN, 500.0 * delta) if dx != 0.0 else vel.x
+			if rules.power == "double" and air > 0 and Input.is_action_just_pressed("btn_b"):
+				air = 0
+				vel.y = -JUMP * 0.85
+				Sfx.play("jump", 1.3)
+				fx.puff(feet, Color(1, 1, 1, 0.5), 5)
+			elif rules.power == "parasol" and vel.y > 60.0 and Input.is_action_pressed("btn_b"):
+				vel.y = 60.0 - gravity * delta
 			_fall(delta)
 	if ladder == null:
 		pose_man()
@@ -193,9 +239,56 @@ func tick(delta: float) -> void:
 	if feet.y > 536 and not finished:
 		_splash()
 	_items()
-	if not finished and level == goal_f and on_ground and feet.distance_to(lady) < 60:
+	_extras(delta)
+	if not finished and level == goal_f and (rules.goal != "bananas" or bananas.is_empty()) and on_ground and feet.distance_to(lady) < 60:
 		fx.burst(lady + Vector2(20, -50), Color("ff6a9c"), 20, 160.0)
 		end(true, 400 + int(time_left))
+
+func _extras(delta: float) -> void:
+	if finished:
+		return
+	for b in bananas.duplicate():
+		if box().grow(8).has_point(b.pos):
+			bananas.erase(b)
+			Sfx.play("gem")
+			GameManager.add_score(25)
+			fx.burst(b.pos, Color("ffe34a"), 12)
+			if rules.goal == "rush":
+				time_left += 8.0
+				fx.popup(b.pos, "+8 s", Color("7dff9a"))
+			else:
+				fx.popup(b.pos, "%d/6" % (6 - bananas.size()))
+	if rules.foes == "coco":
+		coco_t -= delta
+		if coco_t <= 0.0 and ladder == null and on_ground:
+			coco_t = rng.randf_range(2.4, 3.6)
+			var x := clampf(feet.x + vel.x * 0.9 + rng.randf_range(-30, 30), 20, PW - 20)
+			cocos.append({"x": x, "y": -20.0, "goal": fy(level, x), "t": 0.9, "v": 0.0})
+			Sfx.play("tick")
+		for c in cocos:
+			c.t -= delta
+			if c.t > 0.0:
+				continue
+			c.v = minf(c.v + 1600.0 * delta, 900.0)
+			c.y += c.v * delta
+			if ladder == null and absf(c.y - feet.y) < 60 and touch(Vector2(c.x, c.y), 9.0) != NONE or c.y >= c.goal - 8:
+				fx.burst(Vector2(c.x, minf(c.y, c.goal - 8)), Color("b07a48"), 12)
+				Sfx.play("chop", 0.7)
+				c.v = -1.0
+		cocos = cocos.filter(func(c): return c.v >= 0.0)
+	elif rules.foes == "wisp":
+		wisp += (feet + Vector2(0, -12) - wisp).limit_length(1.0) * 33.0 * delta
+		if hammer > 0.0 and wisp.distance_to(feet + Vector2(face * 20, -20)) < 46.0:
+			fx.burst(wisp, Color("7ad8ff"), 20)
+			fx.popup(wisp, "+100", Color("7ad8ff"))
+			GameManager.add_score(100)
+			Sfx.play("hit")
+			wisp = kong_at + Vector2(0, -40)
+		elif ladder == null or wisp.distance_to(feet + Vector2(0, -12)) < 16.0:
+			var r := touch(wisp, 9.0)
+			if r != NONE:
+				fx.burst(wisp, Color("7ad8ff"), 20)
+				wisp = kong_at + Vector2(0, -40)
 
 func after(delta: float) -> void:
 	if board != null:
@@ -345,12 +438,53 @@ func paint() -> void:
 		draw_line(p - u * BARREL, p + u * BARREL, Color("7d4524"), 3.0)
 		draw_line(p + u.orthogonal() * BARREL * 0.8 + u * 5, p - u.orthogonal() * BARREL * 0.8 + u * 5, Color("a8642e"), 1.5)
 		draw_arc(p, BARREL * 0.75, -2.6, -1.2, 8, Color(1, 0.9, 0.7, 0.7), 2.0)
+	for b in bananas:
+		var p: Vector2 = b.pos + Vector2(0, 3 * sin(clock_fx * 4.0 + b.pos.x))
+		draw_circle(p, 19, Color(1, 0.9, 0.3, 0.2))
+		for q in [[Color("5a3a08"), 11.0], [Color("ffe34a"), 7.0]]:
+			draw_arc(p + Vector2(0, -8), 13, 0.35, PI - 0.35, 12, q[0], q[1])
+		draw_line(p + Vector2(12, -4), p + Vector2(15, -11), Color("5a3a08"), 4.0)
+	for c in cocos:
+		if c.t > 0.0:
+			var k: float = 1.0 - c.t / 0.9
+			draw_arc(Vector2(c.x, c.goal - 3), 24 - 10 * k, 0, TAU, 20, Color(1, 0.4, 0.3, 0.9), 3.0)
+			draw_line(Vector2(c.x, 0), Vector2(c.x, c.goal), Color(1, 0.4, 0.3, 0.18), 10.0)
+		else:
+			draw_circle(Vector2(c.x, c.y), 12, Color("2c1a10"))
+			draw_circle(Vector2(c.x, c.y), 9.5, Color("9a6238"))
+			for s in [-3, 3]:
+				draw_circle(Vector2(c.x + s, c.y - 2), 1.8, Color("2c1a10"))
+	if wisp != Vector2.INF:
+		draw_circle(wisp, 26 + 3 * sin(clock_fx * 7.0), Color(0.4, 0.8, 1, 0.22))
+		draw_circle(wisp, 12, Color("2a6ac8"))
+		draw_circle(wisp + Vector2(0, -7 - 2 * sin(clock_fx * 11.0)), 8, Color("7ad8ff"))
+		draw_circle(wisp, 8, Color("d8f6ff"))
+		for s in [-3, 3]:
+			draw_circle(wisp + Vector2(s, 0), 2, Color("12305a"))
+	if rules.goal == "bananas" and not bananas.is_empty():
+		for i in 5:
+			var x := lady.x - 24 + i * 12
+			draw_line(Vector2(x, lady.y), Vector2(x, lady.y - 62), Color("c9ccd6"), 3.0)
+		draw_line(Vector2(lady.x - 26, lady.y - 62), Vector2(lady.x + 26, lady.y - 62), Color("c9ccd6"), 5.0)
+	if rules.power == "parasol" and not on_ground and ladder == null and Input.is_action_pressed("btn_b") and vel.y > 0.0:
+		var c := feet + Vector2(0, -62)
+		draw_line(c, c + Vector2(face * 6, 32), Color("5a3a24"), 3.0)
+		for i in 4:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -14), c + Vector2(-28 + i * 14, 0), c + Vector2(-14 + i * 14, 0)]), Color("ff5a6a") if i % 2 else Color("fff0e0"))
 	if hammer > 0.0:
 		var hit := frame(2, 6) == 0
 		spr("tiles/hammer", feet + (Vector2(face * 26, -14) if hit else Vector2(face * 6, -56)), Vector2(38, 38), face < 0, Color.WHITE, face * (1.4 if hit else 0.0))
 	draw_hero()
+	if rules.light == "dark":
+		var c := feet + Vector2(0, -24)
+		var night := Color(0.02, 0.02, 0.1, 0.9)
+		draw_arc(c, 1000, 0, TAU, 64, night, 1600.0)
+		for i in 5:
+			draw_arc(c, 194 - i * 12, 0, TAU, 48, Color(night, 0.75 - i * 0.15), 12.0)
 	fx.draw(self)
 	draw_hearts()
+	if rules.goal == "bananas":
+		text(Vector2(700, 34) if board == null or board.kind != "rivets" else Vector2(300, 34), loc("Bananes %d/6", "Bananas %d/6") % (6 - bananas.size()), 13, Color("ffe34a"), 0)
 	if hammer > 0.0:
 		UiTheme.bar(self, Rect2(16, 44, 90, 8), hammer / 7.0, Color("ffd84a"))
 	draw_clock()

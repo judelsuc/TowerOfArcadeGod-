@@ -48,6 +48,16 @@ func tick(_f: int) -> void:
 	var want := func(c): return g.gold.has(c)
 	if g.exit_open:
 		want = func(c): return c == Vector2i(g.exit_x, 0)
+	var bait: bool = not g.exit_open and (g.rules.goal == "trap" or g.gold.is_empty())
+	if bait:
+		# attirer un garde : attendre à un endroit où l'on peut creuser des deux côtés
+		var good := func(c): return g.can_dig(c, 1) and g.can_dig(c, -1) and g.can_dig(c + Vector2i(1, 0), 1) and g.can_dig(c + Vector2i(-1, 0), -1)
+		if good.call(here) and _guard_gap(here) > 2 and (g.rules.foes != "patrol" or g.guards.any(func(e): return absi(e.cell.y - here.y) < 2)):
+			go(Vector2i.ZERO)
+			return
+		want = good
+		if g.rules.foes == "patrol":
+			want = func(c): return good.call(c) and g.guards.any(func(e): return e.cell.y == c.y)
 	var d := _bfs(here, want, free)
 	if d == Vector2i.ZERO or _guard_gap(here) <= 2:
 		d = _bfs(here, func(c): return _guard_gap(c) >= 9, free)
