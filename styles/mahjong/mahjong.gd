@@ -2,11 +2,24 @@ extends StyleBase
 
 const INFO := {
 	"title": "Mahjong",
-	"fr": "Clic : choisir deux tuiles identiques   Espace : indice (-10 s)",
+	"fr": "Clic : choisir deux tuiles assorties   Espace : indice (-10 s)",
 	"en": "Click: pick two matching tiles   Space: hint (-10 s)",
-	"goal_fr": "Retire les paires. Une tuile est libre à gauche ou à droite.",
-	"goal_en": "Remove the pairs. A tile must be free on its left or right.",
+	"goal_fr": "Retire les tuiles par paires avant la fin du temps.",
+	"goal_en": "Remove the tiles in pairs before time runs out.",
 }
+const RULES := {
+	"match": [["same", "", ""], ["ten", "paires qui font 10", "pairs that make 10"], ["number", "même chiffre suffit", "same number, any suit"]],
+	"open": [["side", "libre sur un côté", "free on its left or right"], ["top", "libre si rien n'est dessus", "free if nothing is on top"],
+		["link", "relie par deux virages au plus", "link with two turns at most"]],
+	"mode": [["pairs", "", ""], ["tray", "barquette de 5 places", "a tray with 5 slots"], ["gold", "sors les 4 tuiles d'or", "remove the 4 gold tiles"]],
+	"faces": [["up", "", ""], ["hidden", "tuiles bloquées cachées", "blocked tiles are hidden"]],
+	"extra": [["none", "", ""], ["clock", "chaque paire donne du temps", "every pair gives time"], ["bomb", "tuiles piégées", "ticking tiles"]],
+}
+## Sans étages ni ordre, la barquette n'a pas de sens.
+const RULES_OUT := [{"open": "link", "mode": "tray"}]
+const TRAY := 5
+const FLAT := [[12, 12, 12, 12]]
+const PAIR_TIME := 6.0
 
 const TW := 68.0
 const TH := 88.0
@@ -46,54 +59,139 @@ var bad_t := 0.0
 var msg_t := 0.0
 var fx := Fx.new()
 var clock := 0.0
+var rules: Dictionary = {}
+var tray: Array = []  # faces mises de côté
+var wire := PackedVector2Array()  # dernier lien tracé
+var wire_t := 0.0
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 5151
 	palette = data.params.get("palette", {})
 	time_left = data.params.get("mj_time", 120.0) + 80.0
-	var layout: Array = LAYOUTS[rng.randi_range(0, LAYOUTS.size() - 1)]
+	rules = data.params.rules
+	if rules.extra == "clock":
+		time_left = 60.0
+	var layout: Array = FLAT if rules.open == "link" else LAYOUTS[rng.randi_range(0, LAYOUTS.size() - 1)]
 	for z in layout.size():
 		var rows: Array = layout[z]
 		for r in rows.size():
 			for i in rows[r]:
-				tiles.append({"x": i * 2 - rows[r] + 1, "y": r * 2 - rows.size() + 1, "z": z, "face": 0})
+				tiles.append({"x": i * 2 - rows[r] + 1, "y": r * 2 - rows.size() + 1, "z": z, "face": 0, "gold": false, "fuse": 0})
 	total = tiles.size()
-	var types := range(34)
-	var faces: Array = []
-	while faces.size() < total / 2:
-		var t: int = types.pop_at(rng.randi_range(0, types.size() - 1))
-		faces.append(t)
-		faces.append(t)
-	faces.resize(total / 2)
-	_assign(faces)
+	_assign(_new_pairs(total / 2))
+	if rules.mode == "gold":
+		_place_gold()
+	if rules.extra == "bomb":
+		for k in 3:
+			tiles[rng.randi_range(0, total - 1)].fuse = 7 + k * 5
 	_refresh()
 
+## Paires de faces selon la règle : [face, face].
+func _new_pairs(n: int) -> Array:
+	var out: Array = []
+	if rules.match == "same":
+		var types := range(34)
+		while out.size() < n:
+			var t: int = types.pop_at(rng.randi_range(0, types.size() - 1))
+			out.append([t, t])
+			out.append([t, t])
+		out.resize(n)
+		return out
+	for k in n:
+		var v := k % 9
+		out.append([v + 9 * rng.randi_range(0, 2), (v if rules.match == "number" else 8 - v) + 9 * rng.randi_range(0, 2)])
+	return out
+
+## Deux faces vont-elles ensemble ?
+func matches(a: int, b: int) -> bool:
+	match rules.match:
+		"ten":
+			return a % 9 + b % 9 == 8
+		"number":
+			return a % 9 == b % 9
+	return a == b
+
+## Quatre tuiles d'or parmi les plus enfouies.
+func _place_gold() -> void:
+	var deep := range(tiles.size())
+	deep.sort_custom(func(a: int, b: int) -> bool: return tiles[a].z * 100 + absi(tiles[a].x) + absi(tiles[a].y) * 2 < tiles[b].z * 100 + absi(tiles[b].x) + absi(tiles[b].y) * 2)
+	for k in 4:
+		tiles[deep.pop_at(rng.randi_range(0, 5))].gold = true
+
 ## Distribue les paires en retirant à l'envers des tuiles libres : il existe toujours une solution.
-func _assign(faces: Array) -> void:
+func _assign(pairs: Array) -> void:
 	for attempt in 300:
 		var left := range(tiles.size())
-		var pool := faces.duplicate()
+		var pool := pairs.duplicate()
 		while not left.is_empty():
 			var open := left.filter(func(i): return _is_free(i, left))
 			if open.size() < 2:
 				break
-			var face: int = pool.pop_at(rng.randi_range(0, pool.size() - 1))
-			for k in 2:
-				var i: int = open.pop_at(rng.randi_range(0, open.size() - 1))
-				tiles[i].face = face
-				left.erase(i)
+			var i: int = open.pop_at(rng.randi_range(0, open.size() - 1))
+			if rules.open == "link":
+				open = open.filter(func(j: int) -> bool: return not link(i, j, left).is_empty())
+				if open.is_empty():
+					continue
+			var j: int = open[rng.randi_range(0, open.size() - 1)]
+			var pair: Array = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+			tiles[i].face = pair[0]
+			tiles[j].face = pair[1]
+			left.erase(i)
+			left.erase(j)
 		if left.is_empty():
 			return
 	# Restes empilés, impossibles à séparer : on les remet à plat.
 	for i in tiles.size():
 		tiles[i].merge({"x": i % 10 * 2 - 9, "y": i / 10 * 2 - 1, "z": 0}, true)
-	_assign(faces)
+	_assign(pairs)
+
+## Chemin de i à j par les cases vides, deux virages au plus. Vide s'il n'y en a pas. Le tour du plateau est libre.
+func link(i: int, j: int, among: Array) -> Array:
+	var full := {}
+	for k in among:
+		full[Vector2i(tiles[k].x, tiles[k].y)] = true
+	var from := Vector2i(tiles[i].x, tiles[i].y)
+	var to := Vector2i(tiles[j].x, tiles[j].y)
+	var ends := func(p: Vector2i) -> Array:  # cases atteintes en ligne droite
+		var out := {p: true}
+		for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+			var q := p + d
+			while absi(q.x) <= 13 and absi(q.y) <= 5 and not full.has(q):
+				out[q] = true
+				q += d
+		return out.keys()
+	var clear := func(a: Vector2i, b: Vector2i) -> bool:
+		var d := (b - a).sign() * 2
+		var q := a + d
+		while q != b:
+			if full.has(q):
+				return false
+			q += d
+		return true
+	var near_to: Array = ends.call(to)
+	for a: Vector2i in ends.call(from):
+		for b: Vector2i in near_to:
+			if (a.x == b.x or a.y == b.y) and (a == b or clear.call(a, b)) and (a != to and b != from or a == to and b == to):
+				return [from, a, b, to]
+	if (from.x == to.x or from.y == to.y) and clear.call(from, to):
+		return [from, from, to, to]
+	return []
+
+func can_pair(a: int, b: int) -> bool:
+	if a == b or not free[a] or not free[b] or not matches(tiles[a].face, tiles[b].face):
+		return false
+	return rules.open != "link" or not link(a, b, range(tiles.size())).is_empty()
 
 func _is_free(i: int, among: Array) -> bool:
 	var a: Dictionary = tiles[i]
 	var l := false
 	var r := false
+	if rules.open == "link":
+		for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+			if not among.any(func(j: int) -> bool: return tiles[j].x == a.x + d.x and tiles[j].y == a.y + d.y):
+				return true
+		return false
 	for j in among:
 		var b: Dictionary = tiles[j]
 		if j == i or absi(b.y - a.y) >= 2:
@@ -103,7 +201,7 @@ func _is_free(i: int, among: Array) -> bool:
 		if b.z == a.z:
 			l = l or b.x == a.x - 2
 			r = r or b.x == a.x + 2
-	return not (l and r)
+	return rules.open == "top" or not (l and r)
 
 func is_free(i: int) -> bool:
 	return free[i]
@@ -114,17 +212,20 @@ func _refresh() -> void:
 	order = all
 	order.sort_custom(func(a, b): return [tiles[a].z, -tiles[a].x, tiles[a].y] < [tiles[b].z, -tiles[b].x, tiles[b].y])
 
+## Une paire jouable. Avec la barquette, une seule tuile suffit si sa sœur y attend déjà.
 func find_pair() -> Array:
-	var seen := {}
-	for i in tiles.size():
-		if is_free(i):
-			if seen.has(tiles[i].face):
-				return [seen[tiles[i].face], i]
-			seen[tiles[i].face] = i
+	var open := range(tiles.size()).filter(is_free)
+	for i in open:
+		if tray.any(func(f: int) -> bool: return matches(f, tiles[i].face)):
+			return [i]
+	for i in open:
+		for j in open:
+			if j > i and can_pair(i, j):
+				return [i, j]
 	return []
 
 func tile_pos(t: Dictionary) -> Vector2:
-	return Vector2(466 + (t.x - 1) * TW / 2 + t.z * LIFT, 300 + (t.y - 1) * TH / 2 - t.z * LIFT)
+	return Vector2(466 + (t.x - 1) * TW / 2 + t.z * LIFT, (300 if rules.mode != "tray" else 268) + (t.y - 1) * TH / 2 - t.z * LIFT)
 
 func _process(delta: float) -> void:
 	queue_redraw()
@@ -133,6 +234,7 @@ func _process(delta: float) -> void:
 	bad_t = maxf(0.0, bad_t - delta)
 	msg_t = maxf(0.0, msg_t - delta)
 	hint_t = maxf(0.0, hint_t - delta)
+	wire_t = maxf(0.0, wire_t - delta)
 	for g in gone:
 		g.t += delta
 	gone = gone.filter(func(g): return g.t < 0.3)
@@ -160,36 +262,83 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not is_free(hit):
 		Sfx.play("error")
 		bad_t = 0.8
-	elif selected >= 0 and hit != selected and tiles[hit].face == tiles[selected].face:
+	elif rules.mode == "tray":
+		_to_tray(hit)
+	elif selected >= 0 and can_pair(selected, hit):
 		Sfx.play("chip")
-		_remove(selected, hit)
+		if rules.open == "link":
+			wire.clear()
+			for p: Vector2i in link(selected, hit, range(tiles.size())):
+				wire.append(tile_pos({"x": p.x, "y": p.y, "z": 0}) + Vector2(TW, TH) / 2)
+			wire_t = 0.5
+		_remove([selected, hit])
 	else:
 		Sfx.play("tap")
 		selected = -1 if hit == selected else hit
 
-func _remove(a: int, b: int) -> void:
-	for i in [a, b]:
+## Met une tuile de côté. Deux tuiles assorties s'en vont ; barquette pleine, c'est perdu.
+func _to_tray(i: int) -> void:
+	var face: int = tiles[i].face
+	for k in tray.size():
+		if matches(tray[k], face):
+			tray.remove_at(k)
+			Sfx.play("chip")
+			_remove([i])
+			return
+	Sfx.play("card_place")
+	tray.append(face)
+	_take([i])
+	if tray.size() >= TRAY:
+		finished = true
+		fx.shake(8.0)
+		level_lost.emit()
+
+func _take(which: Array) -> void:
+	which.sort()
+	which.reverse()
+	for i in which:
 		gone.append({"tile": tiles[i], "t": 0.0})
 		fx.burst(tile_pos(tiles[i]) + Vector2(TW, TH) / 2, Color("ffd76a"), 10, 260, 5)
-	fx.popup(tile_pos(tiles[b]) + Vector2(TW / 2, 10), "+10", Color("ffe66b"), 20)
-	tiles.remove_at(maxi(a, b))
-	tiles.remove_at(mini(a, b))
+		tiles.remove_at(i)
 	_refresh()
 	selected = -1
 	hint_t = 0.0
+
+func golds() -> int:
+	return tiles.filter(func(t: Dictionary) -> bool: return t.gold).size()
+
+## Une paire s'en va : temps gagné, mèches qui brûlent, victoire ou mélange.
+func _remove(which: Array) -> void:
+	var at := tile_pos(tiles[which[-1]]) + Vector2(TW / 2, 10)
+	_take(which)
+	fx.popup(at, "+10", Color("ffe66b"), 20)
 	GameManager.add_score(10)
-	if tiles.is_empty():
+	if rules.extra == "clock":
+		time_left += PAIR_TIME
+		fx.popup(Vector2(850, 70), "+%d s" % PAIR_TIME, Color("8df59a"), 16)
+	for t in tiles:
+		if t.fuse > 0:
+			t.fuse -= 1
+			if t.fuse == 0:
+				fx.boom(tile_pos(t) + Vector2(TW, TH) / 2, 2.0)
+				fx.shake(10.0)
+				fx.popup(tile_pos(t) + Vector2(TW / 2, 0), "-30 s", Color("ff7a6a"), 22)
+				time_left = maxf(1.0, time_left - 30.0)
+	if tiles.is_empty() or (rules.mode == "gold" and golds() == 0):
 		finished = true
 		GameManager.add_score(200)
 		level_won.emit()
-	elif find_pair().is_empty():
+	elif find_pair().is_empty() and tray.is_empty():
 		msg_t = 2.0
 		var faces: Array = tiles.map(func(t): return t.face)
-		faces.sort()
-		var half: Array = []
-		for i in range(0, faces.size(), 2):
-			half.append(faces[i])
-		_assign(half)
+		var pairs: Array = []
+		while not faces.is_empty():
+			var a: int = faces.pop_back()
+			for k in faces.size():
+				if matches(a, faces[k]):
+					pairs.append([a, faces.pop_at(k)])
+					break
+		_assign(pairs)
 		_refresh()
 
 func _lantern(p: Vector2, s: float) -> void:
@@ -212,6 +361,11 @@ func _tile(p: Vector2, face: int, dark: bool, edge: Color, width := 1.5) -> void
 	Art.panel(self, Rect2(p + Vector2(-3, 3), Vector2(TW, TH)), Color("e2d6b4") if not dark else Color("8f8873"), Color("a89a74"), 9, 1, 0)
 	Art.panel(self, Rect2(p, Vector2(TW, TH)), ivory, edge, 9, int(maxf(1, width)), 0)
 	var mid := p + Vector2(TW / 2, TH / 2)
+	if face < 0:  # dos de tuile
+		Art.panel(self, Rect2(p + Vector2(6, 6), Vector2(TW - 12, TH - 12)), Color("1b6a48"), Color("0f4a30"), 6, 2, 0)
+		for k in 3:
+			draw_arc(mid, 8.0 + k * 8.0, 0, TAU, 24, Color("3f9a70"), 2.0)
+		return
 	var font := UiTheme.font()
 	var fr := SaveSystem.lang == "fr"
 	if face < 27:
@@ -255,6 +409,16 @@ func _tile(p: Vector2, face: int, dark: bool, edge: Color, width := 1.5) -> void
 				draw_colored_polygon(PackedVector2Array([mid, mid + d * 9 + d.orthogonal() * 7, mid + d * 19, mid + d * 9 - d.orthogonal() * 7]), col2)
 			draw_circle(mid, 4, ivory)
 
+func _draw_tray() -> void:
+	Art.panel(self, Rect2(330, 472, 300, 62), Color("2a0c10f0"), Color("e0a83c"), 12, 3)
+	for k in TRAY:
+		var at := Vector2(342 + k * 57, 478)
+		Art.panel(self, Rect2(at, Vector2(44, 50)), Color(0, 0, 0, 0.4), Color("e0a83c80") if k < TRAY - 1 else Color("ff5a4a"), 6, 2, 0)
+		if k < tray.size():
+			draw_set_transform(at + Vector2(2, 0), 0.0, Vector2(0.58, 0.56))
+			_tile(Vector2.ZERO, tray[k], false, Color("b3a57c"))
+			draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
 	# Soir d'automne : soleil, nuages, érables, table laquée
@@ -277,13 +441,30 @@ func _draw() -> void:
 		elif hint_t > 0.0 and hint.has(i) and int(hint_t * 6) % 2 == 0:
 			edge = Color("22bbff")
 			width = 5.0
-		_tile(tile_pos(tiles[i]) - Vector2(0, 5 if i == selected else 0), tiles[i].face, not is_free(i), edge, width)
+		var t: Dictionary = tiles[i]
+		if t.gold:
+			edge = Color("ffc21a") if i != selected else edge
+			width = 5.0
+			Art.glow(self, tile_pos(t) + Vector2(TW, TH) / 2, 66 + 6 * sin(clock * 4.0), Color(1, 0.8, 0.1, 0.9))
+		var hide: bool = rules.faces == "hidden" and not is_free(i)
+		_tile(tile_pos(t) - Vector2(0, 5 if i == selected else 0), -1 if hide else t.face, not is_free(i), edge, width)
+		if t.gold:
+			draw_circle(tile_pos(t) + Vector2(TW - 13, 13), 7, Color("ffc21a"))
+		if t.fuse > 0:
+			var c := tile_pos(t) + Vector2(TW - 17, TH - 17)
+			Art.ball(self, c, 15, Color("3a3040"))
+			Art.glow(self, c + Vector2(9, -14), 8 + 3 * sin(clock * 18.0), Color(1, 0.7, 0.2))
+			UiTheme.text(self, c + Vector2(0, 6), str(t.fuse), 12, Color("ff8a7a") if t.fuse < 4 else Color.WHITE, 0)
+	if wire_t > 0.0:
+		draw_polyline(wire, Color(1, 0.95, 0.4, wire_t * 2.0), 7.0, true)
+	if rules.mode == "tray":
+		_draw_tray()
 	for g in gone:
 		_tile(tile_pos(g.tile) - Vector2(0, g.t * 160), g.tile.face, false, Color("44ff88"), 4.0)
 	_lantern(Vector2(52, 62), 0.7)
 	_lantern(Vector2(908, 62), 0.7)
 	Art.panel(self, Rect2(16, 4, 260, 38), Color("4a1016e8"), Color("e0a83c"), 10, 2, 4)
-	UiTheme.text(self, Vector2(30, 31), "%s %d/%d" % ["PAIRES" if fr else "PAIRS", (total - tiles.size()) / 2, total / 2], 16)
+	UiTheme.text(self, Vector2(30, 31), ("%s %d/4" % ["OR" if fr else "GOLD", 4 - golds()]) if rules.mode == "gold" else "%s %d/%d" % ["PAIRES" if fr else "PAIRS", (total - tiles.size() - tray.size()) / 2, total / 2], 16)
 	Art.panel(self, Rect2(752, 4, 192, 38), Color("4a1016e8"), Color("e0a83c"), 10, 2, 4)
 	UiTheme.text(self, Vector2(930, 31), "%s %d" % ["TEMPS" if fr else "TIME", ceili(maxf(0.0, time_left))], 16, Color("ff9a80") if time_left < 30 else Color.WHITE, 1)
 	if msg_t > 0.0:

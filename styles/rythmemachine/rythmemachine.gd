@@ -10,6 +10,13 @@ const INFO := {
 	"goal_en": "Set the springs to play the rhythm, then tap on every bounce.",
 }
 
+const RULES := {
+	"sheet": [["shown", "", ""], ["ear", "à l'oreille", "by ear"], ["holes", "partition trouée", "gaps in the sheet"], ["mirror", "joue-la à l'envers", "play it backward"]],
+	"springs": [["free", "", ""], ["swap", "échange les ressorts", "swap the springs"], ["linked", "ressorts liés par deux", "springs linked in pairs"]],
+	"tempo": [["steady", "", ""], ["accel", "le tempo accélère", "speeding up"], ["drag", "le tempo ralentit", "slowing down"]],
+	"tap": [["bounce", "", ""], ["rest", "ne tape pas sur les jaunes", "never tap on yellow"], ["ghost", "balle fantôme", "ghost ball"], ["apex", "tape au sommet des sauts", "tap at the top of each jump"]],
+}
+const REST := 2              # le ressort jaune : on ne tape pas
 const ART := "res://assets/sprites/rythmemachine/"
 const COLORS := ["", "4cd07d", "ffc83d", "ff5d5d"]  # selon la force du ressort : 1, 2 ou 3 temps
 const HEIGHTS := [0.0, 62.0, 132.0, 226.0]
@@ -48,11 +55,17 @@ var fx := Fx.new()
 var players: Array = []
 var sounds: Array = []
 var tick_sound: AudioStreamWAV
+var rules: Dictionary = {}
+var sheet: Array = []        # durées écrites sur la partition, dans l'ordre de lecture
+var masked: Array = []       # durées cachées sur la partition
+var cues: Array = []         # appuis attendus : {t, p, rest}
+var metro := 0               # battements entendus pendant l'écoute
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 8080
 	palette = data.params.get("palette", {})
+	rules = data.params.rules
 	for f in SCALE:
 		sounds.append(_tone(f, 0.45))
 	tick_sound = _tone(1200.0, 0.06)
@@ -90,7 +103,22 @@ func _new_round() -> void:
 	var n := 3 + level
 	while notes.is_empty() or (notes.min() == notes.max()):  # jamais un rythme tout égal
 		notes = range(n).map(func(_i): return rng.randi_range(1, 3 if level > 0 else 2))
+	sheet = notes.duplicate()
+	if rules.sheet == "mirror":
+		sheet.reverse()
+	masked = range(n).map(func(_i: int) -> bool: return rules.sheet == "ear")
+	if rules.sheet == "holes":
+		for k in 1 + level:
+			masked[rng.randi_range(0, n - 1)] = true
 	springs = range(n).map(func(_i): return rng.randi_range(1, 3))
+	if rules.springs == "swap":  # les bons ressorts, dans le désordre
+		springs = notes.duplicate()
+		while springs == notes:
+			for i in range(n - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var kept: int = springs[i]
+				springs[i] = springs[j]
+				springs[j] = kept
 	squash = range(n).map(func(_i): return 0.0)
 	wrong = []
 	slot = 0
@@ -100,6 +128,7 @@ func _listen() -> void:
 	state = S.LISTEN
 	t = -beat
 	next_bounce = 0
+	metro = 0
 
 func _build() -> void:
 	state = S.BUILD
@@ -110,7 +139,14 @@ func _launch() -> void:
 	state = S.RUN
 	t = 0.0
 	next_bounce = 0
-	judged = range(springs.size() + 1).map(func(_i): return 0)
+	cues = []
+	for i in springs.size() + 1:
+		var at := bounce_time(i, springs)
+		if rules.tap != "apex":
+			cues.append({"t": at, "p": pad(i), "rest": rules.tap == "rest" and i < springs.size() and springs[i] == REST})
+		elif i < springs.size():
+			cues.append({"t": (at + bounce_time(i + 1, springs)) / 2, "p": pad(i).lerp(pad(i + 1), 0.5) - Vector2(0, 20 + HEIGHTS[springs[i]]), "rest": false})
+	judged = cues.map(func(_c: Dictionary) -> int: return 0)
 
 ## Position du dessus du ressort i ; le dernier point est l'arrivée.
 func pad(i: int) -> Vector2:
@@ -122,7 +158,29 @@ func bounce_time(i: int, list: Array) -> float:
 	var sum := float(LEAD)
 	for k in i:
 		sum += list[k]
-	return sum * beat
+	return seconds(sum)
+
+## Durée du temps numéro k : il raccourcit ou s'allonge selon la règle.
+func _beat_len(k: int) -> float:
+	match rules.tempo:
+		"accel":
+			return beat * maxf(0.74, 1.25 - 0.035 * k)
+		"drag":
+			return beat * minf(1.35, 0.82 + 0.035 * k)
+	return beat
+
+func seconds(beats: float) -> float:
+	var sum := 0.0
+	for k in int(beats):
+		sum += _beat_len(k)
+	return sum + fposmod(beats, 1.0) * _beat_len(int(beats))
+
+func _beats_at(time: float) -> float:
+	var k := 0
+	while time > _beat_len(k):
+		time -= _beat_len(k)
+		k += 1
+	return k + time / _beat_len(k)
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
@@ -138,7 +196,10 @@ func _physics_process(delta: float) -> void:
 	match state:
 		S.LISTEN:
 			t += delta
-			if t >= bounce_time(next_bounce, notes) - LEAD * beat:
+			if rules.sheet in ["ear", "holes"] and t >= seconds(LEAD + metro) - seconds(LEAD):  # de quoi compter les temps
+				_play(tick_sound)
+				metro += 1
+			if t >= bounce_time(next_bounce, sheet) - seconds(LEAD):
 				_play(sounds[next_bounce])
 				next_bounce += 1
 				if next_bounce > notes.size():
@@ -164,14 +225,29 @@ func _edit(delta: float) -> void:
 		slot = posmod(slot - 1, springs.size())
 	if Input.is_action_just_pressed("ui_right"):
 		slot = posmod(slot + 1, springs.size())
-	if Input.is_action_just_pressed("ui_up"):
-		_set_spring(slot, mini(springs[slot] + 1, 3))
-	if Input.is_action_just_pressed("ui_down"):
-		_set_spring(slot, maxi(springs[slot] - 1, 1))
+	var turn := int(Input.is_action_just_pressed("ui_up")) - int(Input.is_action_just_pressed("ui_down"))
+	if turn != 0:
+		_turn_spring(slot, turn)
 	if Input.is_action_just_pressed("btn_b"):
 		_listen()
 	elif Input.is_action_just_pressed("ui_accept") or build_left <= 0.0:
 		_launch()
+
+## Un cran de plus ou de moins ; selon la règle, entraîne le voisin ou échange avec lui.
+func _turn_spring(i: int, way: int) -> void:
+	var other := partner(i)
+	match rules.springs:
+		"swap":
+			var kept: int = springs[i]
+			var got: int = springs[other]
+			_set_spring(other, kept)
+			_set_spring(i, got)
+		"linked":
+			if other != i:
+				_set_spring(other, posmod(springs[other] - 1 + way, 3) + 1)
+			_set_spring(i, posmod(springs[i] - 1 + way, 3) + 1)
+		_:
+			_set_spring(i, clampi(springs[i] + way, 1, 3))
 
 func _set_spring(i: int, v: int) -> void:
 	slot = i
@@ -195,13 +271,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			for i in springs.size():
 				if Rect2(pad(i) - Vector2(50, 90), Vector2(100, 156)).has_point(event.position):
-					_set_spring(i, springs[i] % 3 + 1)
+					if rules.springs == "free":
+						_set_spring(i, springs[i] % 3 + 1)
+					else:
+						_turn_spring(i, 1)
 
 func _run(before: float) -> void:
 	var n := springs.size()
 	# Décompte sonore
 	for k in LEAD:
-		if before < k * beat + 0.001 and t >= k * beat:
+		if before < seconds(k) + 0.001 and t >= seconds(k):
 			_play(tick_sound)
 	if next_bounce <= n and t >= bounce_time(next_bounce, springs):
 		var p := pad(next_bounce)
@@ -215,10 +294,11 @@ func _run(before: float) -> void:
 		next_bounce += 1
 	# Rebond passé sans appui
 	for i in judged.size():
-		if judged[i] == 0 and t > bounce_time(i, springs) + WINDOW:
-			judged[i] = 1
-			fx.popup(pad(i) - Vector2(0, 50), "RATÉ" if SaveSystem.lang == "fr" else "MISSED", Color("ff8a7a"), 16)
-	if next_bounce > n and judged[n] != 0:
+		if judged[i] == 0 and t > cues[i].t + WINDOW:
+			judged[i] = 2 if cues[i].rest else 1
+			if not cues[i].rest:
+				fx.popup(cues[i].p - Vector2(0, 50), "RATÉ" if SaveSystem.lang == "fr" else "MISSED", Color("ff8a7a"), 16)
+	if next_bounce > n and not judged.has(0):
 		_finish_run()
 	_move_ball()
 
@@ -240,20 +320,24 @@ func _move_ball() -> void:
 func _tap() -> void:
 	var best := -1
 	for i in judged.size():
-		if judged[i] == 0 and (best < 0 or absf(t - bounce_time(i, springs)) < absf(t - bounce_time(best, springs))):
+		if judged[i] == 0 and (best < 0 or absf(t - cues[i].t) < absf(t - cues[best].t)):
 			best = i
 	if best < 0:
 		return
-	var gap := absf(t - bounce_time(best, springs))
+	var gap := absf(t - cues[best].t)
 	var fr := SaveSystem.lang == "fr"
-	if gap <= WINDOW:
+	var at: Vector2 = cues[best].p
+	if gap <= WINDOW and cues[best].rest:
+		judged[best] = 1
+		fx.popup(at - Vector2(0, 50), "PAS LÀ !" if fr else "NOT HERE!", Color("ff8a7a"), 16)
+	elif gap <= WINDOW:
 		judged[best] = 3 if gap <= PERFECT else 2
 		GameManager.add_score(6 if gap <= PERFECT else 4)
-		fx.popup(pad(best) - Vector2(0, 50), ("PARFAIT" if fr else "PERFECT") if gap <= PERFECT else ("BIEN" if fr else "GOOD"), Color("fff06a") if gap <= PERFECT else Color("9affb0"), 20)
-		fx.burst(pad(best), Color("fff06a"), 12, 240, 5)
+		fx.popup(at - Vector2(0, 50), ("PARFAIT" if fr else "PERFECT") if gap <= PERFECT else ("BIEN" if fr else "GOOD"), Color("fff06a") if gap <= PERFECT else Color("9affb0"), 20)
+		fx.burst(at, Color("fff06a"), 12, 240, 5)
 	elif gap < beat * 0.6:  # vraiment à côté : ce rebond est perdu ; un appui pendant le décompte ne coûte rien
 		judged[best] = 1
-		fx.popup(pad(best) - Vector2(0, 50), "TROP TÔT" if fr else "TOO EARLY", Color("ff8a7a"), 16)
+		fx.popup(at - Vector2(0, 50), "TROP TÔT" if fr else "TOO EARLY", Color("ff8a7a"), 16)
 
 func _false_note(i: int) -> void:
 	wrong = [i]
@@ -336,10 +420,15 @@ func _spring(i: int) -> void:
 	for k in springs[i]:
 		draw_circle(Vector2(p.x + (k - (springs[i] - 1) / 2.0) * 18, foot + 8), 6, Color("26345c"))
 		draw_circle(Vector2(p.x + (k - (springs[i] - 1) / 2.0) * 18, foot + 8), 4.5, col)
+	if on and rules.springs != "free" and partner(i) != i:  # chaîne vers le ressort entraîné
+		var q := pad(partner(i)) + Vector2(0, 30)
+		var a := p + Vector2(0, 30)
+		for k in range(1, 8):
+			draw_arc(a.lerp(q, k / 8.0), 7, 0, TAU, 14, Color("fff06a"), 3.0, true)
 	if on:
 		for k in [-1, 1]:
 			var y: float = p.y - 26 if k < 0 else foot + 30
-			var ok: bool = springs[i] < 3 if k < 0 else springs[i] > 1
+			var ok: bool = rules.springs != "free" or (springs[i] < 3 if k < 0 else springs[i] > 1)
 			draw_colored_polygon(PackedVector2Array([Vector2(p.x - 12, y), Vector2(p.x + 12, y), Vector2(p.x, y + k * (14 + sin(clock * 6) * 2))]), Color(1, 1, 1, 0.95 if ok else 0.25))
 	if wrong.has(i):
 		UiTheme.text(self, p + Vector2(0, -46), "?", 28, Color("ff7a6a"), 0)
@@ -347,9 +436,15 @@ func _spring(i: int) -> void:
 ## Partition : un rond par rebond, l'espace entre deux ronds est leur durée.
 func _sheet(fr: bool) -> void:
 	Art.panel(self, Rect2(150, 8, 660, 96), Color("fdf8e8"), Color("26345c"), 14, 4)
-	draw_string(UiTheme.font(), Vector2(168, 32), "RYTHME À JOUER" if fr else "PLAY THIS RHYTHM", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("5a6a94"))
+	var title := "RYTHME À JOUER" if fr else "PLAY THIS RHYTHM"
+	if rules.sheet == "mirror":
+		title = "À JOUER DE DROITE À GAUCHE" if fr else "PLAY FROM RIGHT TO LEFT"
+	draw_string(UiTheme.font(), Vector2(168, 32), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("5a6a94") if rules.sheet != "mirror" else Color("d8402f"))
+	if rules.sheet in ["ear", "holes"]:
+		_blind_sheet()
+		return
 	var total := 0
-	for n in notes:
+	for n in sheet:
 		total += n
 	var step := minf(76.0, 590.0 / total)
 	var x0 := 480 - total * step / 2
@@ -357,18 +452,45 @@ func _sheet(fr: bool) -> void:
 	for k in total + 1:
 		draw_line(Vector2(x0 + k * step, 58), Vector2(x0 + k * step, 74), Color("26345c80"), 2)
 	var at := 0
-	for i in notes.size() + 1:
+	var back: bool = rules.sheet == "mirror" and state == S.RUN
+	for i in sheet.size() + 1:
 		var p := Vector2(x0 + at * step, 66)
-		var lit := (state in [S.LISTEN, S.RUN]) and next_bounce == i + 1
-		if i < notes.size():
-			UiTheme.text(self, p + Vector2(notes[i] * step / 2, 28), str(notes[i]), 16, Color(COLORS[notes[i]]), 0)
-			draw_line(p, p + Vector2(notes[i] * step, 0), Color(COLORS[notes[i]]), 6)
-			at += notes[i]
+		var lit := (state in [S.LISTEN, S.RUN]) and next_bounce == (sheet.size() - i if back else i) + 1
+		if i < sheet.size():
+			UiTheme.text(self, p + Vector2(sheet[i] * step / 2, 28), str(sheet[i]), 16, Color(COLORS[sheet[i]]), 0)
+			draw_line(p, p + Vector2(sheet[i] * step, 0), Color(COLORS[sheet[i]]), 6)
+			at += sheet[i]
 		Art.ball(self, p, 15 if lit else 11, Color("ff5d8a") if not lit else Color("ffe14a"))
 	if state in [S.LISTEN, S.RUN]:
-		var beats := t / beat - (LEAD if state == S.RUN else 0)
+		var beats := _beats_at(t + (seconds(LEAD) if state == S.LISTEN else 0.0)) - LEAD
 		if beats >= 0 and beats <= total:
-			draw_line(Vector2(x0 + beats * step, 44), Vector2(x0 + beats * step, 84), Color("ff3060"), 3)
+			var x: float = x0 + (total - beats if back else beats) * step
+			draw_line(Vector2(x, 44), Vector2(x, 84), Color("ff3060"), 3)
+
+## Ressort entraîné par le ressort i : son voisin de droite ; le dernier est seul, ou s'échange avec le précédent.
+func partner(i: int) -> int:
+	if i + 1 < springs.size():
+		return i + 1
+	return i - 1 if rules.springs == "swap" else i
+
+## Partition à trous : les ronds sont à égale distance, pour ne rien révéler ; une lampe bat les temps.
+func _blind_sheet() -> void:
+	var step := 560.0 / notes.size()
+	for i in notes.size() + 1:
+		var p := Vector2(200 + i * step, 62)
+		if i < notes.size():
+			draw_line(p, p + Vector2(step, 0), Color("b8bccb") if masked[i] else Color(COLORS[notes[i]]), 6)
+			UiTheme.text(self, p + Vector2(step / 2, 32), "?" if masked[i] else str(notes[i]), 18, Color("8a90a8") if masked[i] else Color(COLORS[notes[i]]), 0)
+		var lit := (state in [S.LISTEN, S.RUN]) and next_bounce == i + 1
+		Art.ball(self, p, 15 if lit else 11, Color("ff5d8a") if not lit else Color("ffe14a"))
+	if state == S.LISTEN:  # temps écoulés depuis la dernière note
+		var beats := _beats_at(t + seconds(LEAD)) - LEAD
+		var since := beats
+		for i in mini(next_bounce - 1, sheet.size()):
+			since -= sheet[i]
+		if beats >= 0.0:
+			for k in int(since) + 1:
+				Art.ball(self, Vector2(640 + k * 30, 28), 10.0, Color("3fbf6a"))
 
 func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
@@ -399,7 +521,16 @@ func _draw() -> void:
 	var top := pad(0).x
 	Art.block(self, Rect2(top - 26, 60, 52, 58), Color("5a6a94"), 6, 4)
 	Art.block(self, Rect2(top - 34, 106, 68, 22), Color("7f92c4"), 6, 5)
-	Sprites.draw_rotated(self, ART + "ball.png", ball, clock * 5 if state == S.RUN else 0.0, 0.62)
+	# Balle fantôme : on ne la voit que près des ressorts
+	var seen := 1.0
+	if rules.tap == "ghost" and state == S.RUN and next_bounce > 0 and next_bounce <= springs.size():
+		var gap := minf(t - bounce_time(next_bounce - 1, springs), bounce_time(next_bounce, springs) - t)
+		seen = clampf(1.0 - gap * 9.0, 0.0, 1.0)
+	Sprites.draw_rotated(self, ART + "ball.png", ball, clock * 5 if state == S.RUN else 0.0, 0.62, Color(1, 1, 1, seen))
+	if rules.tap == "apex" and state == S.RUN:
+		for i in cues.size():
+			if judged[i] == 0:
+				draw_arc(cues[i].p, 16, 0, TAU, 20, Color("fff06a"), 4.0, true)
 	draw_set_transform(Vector2.ZERO)
 	_sheet(fr)
 	Art.panel(self, Rect2(822, 8, 130, 96), Color("1c2c5ce8"), Color("9fc4ff"), 12, 3)
@@ -413,14 +544,24 @@ func _draw() -> void:
 		Art.block(self, LISTEN, Color("4a7fd8"), 14, 8)
 		UiTheme.text(self, LISTEN.get_center() + Vector2(0, 4), "ÉCOUTER" if fr else "LISTEN", 16, Color.WHITE, 0)
 		UiTheme.text(self, Vector2(920, 512), "%d s" % ceili(build_left), 20, Color("ff8a7a") if hot else Color.WHITE, 1)
-		UiTheme.text(self, Vector2(480, 134), "Règle chaque ressort : 1, 2 ou 3 temps" if fr else "Set each spring: 1, 2 or 3 beats", 13, Color.WHITE, 0)
+		var help := "Règle chaque ressort : 1, 2 ou 3 temps" if fr else "Set each spring: 1, 2 or 3 beats"
+		if rules.springs == "swap":
+			help = "Échange chaque ressort avec son voisin" if fr else "Swap each spring with its neighbour"
+		elif rules.springs == "linked":
+			help = "Chaque ressort entraîne son voisin" if fr else "Each spring turns the next one too"
+		UiTheme.text(self, Vector2(480, 134), help, 13, Color.WHITE, 0)
 	elif state == S.LISTEN:
 		UiTheme.text(self, Vector2(480, 134), "Écoute bien..." if fr else "Listen...", 18, Color("fff06a"), 0)
 	elif state == S.RUN:
-		var left := LEAD - int(t / beat)
+		var left := LEAD - int(_beats_at(t))
 		if left > 0:
 			UiTheme.text(self, Vector2(480, 300), str(left), 60, Color("fff06a"), 0)
-		UiTheme.text(self, Vector2(480, 134), "Tape à chaque rebond !" if fr else "Tap on every bounce!", 18, Color("fff06a"), 0)
+		var order := "Tape à chaque rebond !" if fr else "Tap on every bounce!"
+		if rules.tap == "rest":
+			order = "Tape, sauf sur les jaunes !" if fr else "Tap, but not on yellow!"
+		elif rules.tap == "apex":
+			order = "Tape en haut de chaque saut !" if fr else "Tap at the top of each jump!"
+		UiTheme.text(self, Vector2(480, 134), order, 18, Color("fff06a"), 0)
 		for i in judged.size():
 			Sprites.draw_centered(self, ART + "star.png", Vector2(480 + (i - judged.size() / 2.0 + 0.5) * 40, 506), Vector2(34, 34), [Color(0.1, 0.15, 0.4, 0.6), Color(0.6, 0.15, 0.2, 0.8), Color("9affb0"), Color.WHITE][judged[i]])
 	fx.draw(self)

@@ -12,6 +12,18 @@ const INFO := {
 	"goal_fr": "Tranche assez de fruits. Trois fruits perdus ou bombes touchées : c'est fini.",
 	"goal_en": "Slice enough fruit. Three missed fruits or bombs and it is over.",
 }
+const RULES := {
+	"toss": [["up", "", ""], ["sides", "fruits lancés des côtés", "fruit thrown from the sides"], ["rain", "pluie de fruits", "fruit rain"], ["moon", "gravité lunaire", "moon gravity"]],
+	"goal": [["count", "", ""], ["order", "ne coupe que la commande", "only cut the order"], ["combo", "seuls les coups doubles comptent", "only double hits count"]],
+	"skin": [["soft", "", ""], ["hard", "coques en 2 coups", "shells take 2 hits"], ["split", "les gros se divisent", "big ones split"]],
+	"extra": [["bombs", "", ""], ["steel", "l'acier arrête la lame", "steel stops the blade"], ["chilli", "piment : +3 et ça accélère", "chilli: +3 and faster"]],
+	"blade": [["free", "", ""], ["short", "lame courte", "short blade"], ["arrows", "coupe dans le sens des flèches", "cut along the arrows"]],
+}
+const RULES_OUT := [{"goal": "combo", "blade": "arrows"}]
+const SHORT := 320.0         # longueur d'un geste avec la lame courte
+const HARD := ["melon", "coco"]
+const BIG := ["melon", "coco", "orange"]
+const ORDER := 4             # fruits par commande
 const PW := 960.0
 const PH := 540.0
 const G := 560.0
@@ -50,6 +62,13 @@ var combo_t := 0.0
 var flash := 0.0
 var slash_t := 0.0
 var planks: Array = []
+var rules: Dictionary = {}
+var grav := G
+var wanted := ""             # fruit commandé
+var order_left := ORDER
+var stroke := 0              # numéro du geste : une coque ne prend qu'un coup par geste
+var stroke_len := 0.0
+var hot := 0.0               # piment : tout accélère
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
@@ -57,28 +76,62 @@ func setup(data: LevelData) -> void:
 	palette = data.params.get("palette", {})
 	goal = 14 + int(data.params.get("fn_target", 14))
 	time_left = data.params.get("fn_time", 60.0) + 20.0
+	rules = data.params.rules
+	grav = {"up": G, "sides": 150.0, "rain": 110.0, "moon": 250.0}[rules.toss]
+	goal = roundi(goal * {"count": 1.0, "order": 0.6, "combo": 0.75}[rules.goal] * (1.3 if rules.skin == "split" else 1.0))
+	if rules.goal == "order":
+		wanted = FRUITS.keys()[rng.randi_range(0, 6)]
 	for i in 60:
 		planks.append(Vector3(rng.randf() * PW, rng.randf() * PH, rng.randf_range(40, 160)))
 	man.pos = Vector2(74, 452)
 
-func _spawn(kind: String, delay_x := 0.0) -> void:
-	var x := rng.randf_range(190, 800) + delay_x
+## at : point de départ (0 à 1) ; négatif : au hasard.
+func _spawn(kind: String, at := -1.0, top := rng.randf_range(330, 455)) -> void:
 	var d: Array = FRUITS.get(kind, ["", "", "", 30.0, 1.0])
-	var top := rng.randf_range(330, 455)
-	var vy := -sqrt(2.0 * G * top)
-	var vx := (rng.randf_range(300, 660) - x) / (-vy / G) * 0.55
-	things.append({"kind": kind, "p": Vector2(x, PH + 40), "v": Vector2(vx, vy), "rot": rng.randf() * TAU, "spin": rng.randf_range(-3, 3), "r": d[3], "long": d[4], "wait": 0.0})
+	var u := at if at >= 0.0 else rng.randf()
+	var x := lerpf(190, 800, u)
+	var p := Vector2(x, PH + 40)
+	var vy := -sqrt(2.0 * grav * top)
+	var v := Vector2((rng.randf_range(300, 660) - x) / (-vy / grav) * 0.55 if at < 0.0 else 0.0, vy)
+	match rules.toss:
+		"sides":
+			var s := -1.0 if wave % 2 == 0 else 1.0
+			p = Vector2(PW / 2 - s * (PW / 2 + 44), lerpf(200, 400, u))
+			v = Vector2(s * (300.0 if at >= 0.0 else rng.randf_range(260, 350)), -130)
+		"rain":
+			p.y = -44.0
+			v = Vector2(0.0 if at >= 0.0 else rng.randf_range(-40, 40), rng.randf_range(50, 90) if at < 0.0 else 70.0)
+	things.append({"kind": kind, "p": p, "v": v, "rot": rng.randf() * TAU, "spin": rng.randf_range(-3, 3), "r": d[3], "long": d[4], "wait": 0.0,
+		"hp": 2 if rules.skin == "hard" and kind in HARD else 1, "mini": false, "stroke": -1, "way": rng.randi_range(0, 1) if rules.blade == "arrows" and FRUITS.has(kind) else -1})
+
+func _fruit() -> String:
+	return FRUITS.keys()[rng.randi_range(0, 6)]
 
 func _next_wave() -> void:
 	wave += 1
 	var n := 1 if wave <= 2 else rng.randi_range(2, mini(4, 2 + wave / 5))
-	for i in n:
-		_spawn(FRUITS.keys()[rng.randi_range(0, 6)])
-		things.back().wait = i * rng.randf_range(0.08, 0.22)
+	if rules.goal == "order":
+		n += 1
+		if order_left <= 0:
+			order_left = ORDER
+			var old := wanted
+			while wanted == old:
+				wanted = _fruit()
+			Snd.play(self, "coin")
+	if rules.goal == "combo":  # un groupe serré
+		n = mini(2 + wave / 6, 3)
+		var mid := rng.randf_range(0.25, 0.75)
+		var top := rng.randf_range(350, 430)
+		for i in n:
+			_spawn(_fruit(), mid + (i - (n - 1) / 2.0) * (0.45 if rules.toss == "sides" else 0.18), top)
+	else:
+		for i in n:
+			_spawn(wanted if rules.goal == "order" and (i == 0 or rng.randf() < 0.25) else _fruit())
+			things.back().wait = i * rng.randf_range(0.08, 0.22)
 	if wave > 3 and rng.randf() < 0.5:
-		_spawn("bomb")
+		_spawn({"bombs": "bomb"}.get(rules.extra, rules.extra))
 		things.back().wait = rng.randf_range(0.0, 0.4)
-	wave_t = 1.9 if n <= 2 else 2.4
+	wave_t = (1.9 if n <= 2 else 2.4) * (1.25 if rules.toss == "moon" else 1.0) + (0.5 if rules.skin == "split" else 0.0)
 	Snd.play(self, "swish", 0.6)
 
 func _input(event: InputEvent) -> void:
@@ -86,6 +139,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		down = event.pressed
+		stroke += 1
+		stroke_len = 0.0
 		last = event.position
 		trail.clear()
 		if down:
@@ -98,17 +153,55 @@ func _input(event: InputEvent) -> void:
 func _slice(a: Vector2, b: Vector2) -> void:
 	if a.distance_to(b) < 3.0:
 		return
+	stroke_len += a.distance_to(b)
+	if rules.blade == "short" and stroke_len > SHORT + a.distance_to(b):
+		return
 	for f in things.duplicate():
 		if f.wait > 0.0 or finished:
 			continue
 		var q := Geometry2D.get_closest_point_to_segment(f.p, a, b)
-		if q.distance_to(f.p) > f.r * (0.7 if f.kind == "bomb" else 1.05):
+		if q.distance_to(f.p) > f.r * (1.05 if FRUITS.has(f.kind) else 0.7) or f.stroke == stroke:
+			continue
+		f.stroke = stroke
+		match f.kind:
+			"bomb":
+				things.erase(f)
+				_bomb(f.p)
+				return
+			"steel":
+				Sfx.play("metal")
+				fx.burst(f.p, Color("ffe9a0"), 14, 300.0, 4.0)
+				fx.shake(6.0)
+				f.v.y = minf(f.v.y, 0.0)
+				down = false
+				trail.clear()
+				return
+			"chilli":
+				things.erase(f)
+				hot = 4.0
+				cut += 3
+				Snd.play(self, "coin")
+				fx.popup(f.p, "+3", Color("ff8a2b"), 30)
+				fx.burst(f.p, Color("ff4a2b"), 30, 400.0, 6.0)
+				_check_goal()
+				continue
+		var along := absf(cos((b - a).angle()))
+		if f.way >= 0 and (along < 0.72 if f.way == 0 else along > 0.72):  # mauvais sens : le fruit rebondit
+			Sfx.play("bump")
+			f.v = Vector2(f.v.x, -0.45 * sqrt(2.0 * grav * 400.0))
+			continue
+		if f.hp > 1:
+			f.hp -= 1
+			f.v.y = -0.5 * sqrt(2.0 * grav * 400.0)
+			Snd.play(self, "hit")
+			fx.burst(f.p, Color("e8d0a0"), 12, 260.0, 5.0)
 			continue
 		things.erase(f)
-		if f.kind == "bomb":
-			_bomb(f.p)
-		else:
-			_cut(f, (b - a).angle())
+		if wanted != "" and f.kind != wanted:
+			Snd.play(self, "splash")
+			_lose_life(f.p)
+			continue
+		_cut(f, (b - a).angle())
 
 func _bomb(p: Vector2) -> void:
 	flash = 1.0
@@ -129,9 +222,29 @@ func _lose_life(p: Vector2) -> void:
 		man.set_pose(StickMan.HIT)
 		level_lost.emit()
 
+func _check_goal() -> void:
+	if cut >= goal and not finished:
+		finished = true
+		GameManager.add_score(200 + lives * 30)
+		man.set_pose(StickMan.WIN)
+		level_won.emit()
+
 func _cut(f: Dictionary, angle: float) -> void:
-	cut += 1
 	combo += 1
+	if rules.goal != "combo":
+		cut += 1
+	elif combo >= 2:  # le premier fruit du coup compte dès que le deuxième est tranché
+		cut += 2 if combo == 2 else 1
+	order_left -= 1
+	if rules.skin == "split" and f.kind in BIG and not f.mini:
+		for s in [-1.0, 1.0]:
+			var half := f.duplicate()
+			half.mini = true
+			half.way = -1
+			half.r = f.r * 0.62
+			half.p = f.p + Vector2(s * 20, 0)
+			half.v = Vector2(s * 80.0 + (PW / 2 - f.p.x) * 0.25, -0.55 * sqrt(2.0 * grav * 400.0))  # vers le milieu
+			things.append(half)
 	combo_t = 0.28
 	slash_t = 0.2
 	man.set_pose(StickMan.PUNCH)
@@ -154,12 +267,9 @@ func _cut(f: Dictionary, angle: float) -> void:
 		for l in _section(f):
 			for piece in Geometry2D.intersect_polygons(l[0], keep):
 				layers.append([piece, l[1]])
-		halves.append({"layers": layers, "p": f.p, "v": f.v * Vector2(1, 0.35) + n.rotated(f.rot) * 130.0 + Vector2(0, -60), "rot": f.rot, "spin": s * rng.randf_range(2, 5)})
-	if cut >= goal and not finished:
-		finished = true
-		GameManager.add_score(200 + lives * 30)
-		man.set_pose(StickMan.WIN)
-		level_won.emit()
+		if not (rules.skin == "split" and f.kind in BIG and not f.mini):
+			halves.append({"layers": layers, "p": f.p, "v": f.v * Vector2(1, 0.35) + n.rotated(f.rot) * 130.0 + Vector2(0, -60), "rot": f.rot, "spin": s * rng.randf_range(2, 5)})
+	_check_goal()
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
@@ -192,6 +302,9 @@ func _physics_process(delta: float) -> void:
 				GameManager.add_score(combo * 5)
 				Snd.play(self, "coin")
 			combo = 0
+	hot = maxf(0.0, hot - delta)
+	if hot > 0.0:
+		delta *= 1.5
 	wave_t -= delta
 	if wave_t <= 0.0:
 		_next_wave()
@@ -199,15 +312,15 @@ func _physics_process(delta: float) -> void:
 		if f.wait > 0.0:
 			f.wait -= delta
 			continue
-		f.v.y += G * delta
+		f.v.y += grav * delta
 		f.p += f.v * delta
 		f.rot += f.spin * delta
-		if f.p.x < 40.0 or f.p.x > PW - 40.0:
+		if rules.toss != "sides" and (f.p.x < 40.0 or f.p.x > PW - 40.0):
 			f.v.x = -f.v.x
 			f.p.x = clampf(f.p.x, 40.0, PW - 40.0)
-		if f.p.y > PH + 60.0 and f.v.y > 0.0:
+		if (f.p.y > PH + 60.0 and f.v.y > 0.0) or absf(f.p.x - PW / 2) > PW / 2 + 60.0:
 			things.erase(f)
-			if f.kind != "bomb":
+			if FRUITS.has(f.kind) and (wanted == "" or f.kind == wanted):
 				_lose_life(f.p)
 				if finished:
 					return
@@ -267,6 +380,22 @@ func _section(f: Dictionary) -> Array:
 func _draw_whole(f: Dictionary) -> void:
 	var r: float = f.r
 	draw_set_transform(f.p + fx.offset, f.rot)
+	if f.kind == "steel":
+		for i in 8:
+			var d := Vector2.from_angle(i * TAU / 8.0)
+			Deco.shape(self, PackedVector2Array([d.orthogonal() * 8 + d * r * 0.9, d * r * 1.4, -d.orthogonal() * 8 + d * r * 0.9]), Color("b8c4d8"), Deco.INK, 2.0)
+		Deco.ball(self, Vector2.ZERO, Vector2(r, r), Color("8f9db4"))
+		for i in 4:
+			draw_circle(Vector2.from_angle(i * TAU / 4.0 + 0.4) * r * 0.6, 3.5, Color("4a5468"))
+		draw_set_transform(Vector2.ZERO)
+		return
+	if f.kind == "chilli":
+		Deco.glow(self, Vector2.ZERO, 60, Color(1, 0.4, 0.1, 0.5 + 0.2 * sin(clock * 9.0)))
+		Deco.shape(self, PackedVector2Array([Vector2(-36, -12), Vector2(-14, -18), Vector2(14, -10), Vector2(44, 16), Vector2(8, 10), Vector2(-22, 10), Vector2(-38, 4)]), Color("f0282a"))
+		Deco.limb(self, [Vector2(-36, -4), Vector2(-50, -14)], Color("4a9a3a"), 6.0)
+		draw_line(Vector2(-22, -8), Vector2(10, -2), Color(1, 1, 1, 0.6), 4.0)
+		draw_set_transform(Vector2.ZERO)
+		return
 	if f.kind == "bomb":
 		Deco.limb(self, [Vector2(0, -r * 0.9), Vector2(6, -r * 1.35), Vector2(16, -r * 1.55)], Color("c9a05a"), 4.0)
 		Deco.box(self, Rect2(-10, -r - 7, 20, 14), Color("6a6f80"), 3)
@@ -313,6 +442,19 @@ func _draw_whole(f: Dictionary) -> void:
 			draw_arc(Vector2(-r * 0.5, 0), r * 0.9, -0.9, 0.9, 12, skin.darkened(0.3), 3.0)
 	draw_set_transform(f.p + fx.offset)
 	draw_colored_polygon(Deco.oval(Vector2(-r * 0.38, -r * 0.45), Vector2(r * 0.26, r * 0.15), -0.6), Color(1, 1, 1, 0.55))
+	if f.hp > 1:  # coque cerclée de fer
+		draw_arc(Vector2.ZERO, r + 5, 0, TAU, 28, Deco.INK, 9.0)
+		draw_arc(Vector2.ZERO, r + 5, 0, TAU, 28, Color("d8dfea"), 5.0)
+	elif rules.skin == "hard" and f.kind in HARD:  # coque fendue
+		draw_polyline(PackedVector2Array([Vector2(-r, -6), Vector2(-r * 0.4, 7), Vector2(0, -8), Vector2(r * 0.5, 8), Vector2(r, -4)]), Color.WHITE, 4.0)
+	if f.way >= 0:
+		draw_set_transform(f.p + fx.offset, f.way * PI / 2)
+		for pass_i in 2:
+			var c := Deco.INK if pass_i == 0 else Color.WHITE
+			var w := 11.0 if pass_i == 0 else 5.0
+			draw_line(Vector2(-r - 12, 0), Vector2(r + 12, 0), c, w)
+			for s in [-1.0, 1.0]:
+				draw_polyline(PackedVector2Array([Vector2(s * r, -12), Vector2(s * (r + 14), 0), Vector2(s * r, 12)]), c, w)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
@@ -343,6 +485,12 @@ func _draw() -> void:
 	var fr := SaveSystem.lang == "fr"
 	UiTheme.text(self, Vector2(24, 42), "%d/%d" % [cut, goal], 26, Color("ffe66b"))
 	UiTheme.bar(self, Rect2(24, 54, 200, 14), float(cut) / goal, Color("ff8a2b"))
+	if wanted != "":
+		Deco.box(self, Rect2(24, 82, 150, 92), Color("fff4dc"), 10)
+		UiTheme.text(self, Vector2(99, 104), "COMMANDE" if fr else "ORDER", 12, Color("ffb347"), 0)
+		_draw_whole({"kind": wanted, "p": Vector2(99, 140), "rot": 0.0, "r": 24.0, "long": FRUITS[wanted][4], "hp": 1, "way": -1})
+	if hot > 0.0:
+		UiTheme.text(self, Vector2(480, 64), "ÇA PIQUE !" if fr else "HOT!", 18, Color("ff6a3a"), 0)
 	UiTheme.text(self, Vector2(480, 34), "%d s" % ceili(time_left), 16, Color.WHITE, 0)
 	for i in LIVES:
 		var p := Vector2(830 + i * 44, 36)
@@ -365,6 +513,8 @@ func _draw_trail() -> void:
 				continue
 			var w := (1.0 - float(trail[i].t) / 0.16) * (22.0 if pass_i == 0 else 9.0) * float(i) / trail.size() + 1.0
 			var c := Color(0.5, 0.85, 1.0, 0.6) if pass_i == 0 else Color.WHITE
+			if rules.blade == "short" and stroke_len > SHORT:  # la lame est au bout
+				c = Color(1, 0.3, 0.25, 0.5)
 			draw_line(a, b, c, w)
 			draw_circle(b, w * 0.5, c)
 
