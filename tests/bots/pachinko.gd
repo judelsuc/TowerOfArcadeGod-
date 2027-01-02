@@ -1,25 +1,47 @@
 extends BotBase
-## Essaie plusieurs forces, regarde les marques de la jauge, puis garde la meilleure.
+## Appuie puis relâche après la durée qui mène à la poche voulue, comme un habitué de la machine :
+## il anticipe la poche qui bouge ou se ferme, corrige le vent, et vise les poches encore vides.
+## Son doigt n'est pas parfait : chaque appui dure jusqu'à 4 images de trop ou de moins.
 
-const TRIES := [0.05, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3, 0.34, 0.45, 0.6]
-var goal := 0.05
+const SLIP := 4
 
-func tick(_f: int) -> void:
-	var shot: int = g.marks.size() + g.balls.size()
-	if shot < TRIES.size():
-		goal = TRIES[shot]
-	elif g.fire_t <= 0.1:
-		var best := -1.0
-		for t in 41:
-			var p := t / 40.0
-			var sum := 0.0
-			var n := 1.0
-			for m in g.marks:
-				var w := exp(-pow((m.power - p) / 0.03, 2))
-				sum += w * m.value
-				n += w
-			if sum / n + 0.6 / n > best:
-				best = sum / n + 0.6 / n
-				goal = p
-	axis_x(0.0 if absf(goal - g.power) < 0.006 else goal - g.power)
-	hold("accept", absf(goal - g.power) < 0.012)
+var rng := RandomNumberGenerator.new()
+var frames := -1              # images restantes avant de lâcher
+var wait := 40                # il regarde la bille avant la suivante
+
+func tick(f: int) -> void:
+	if f == 0:
+		rng.seed = hash(g.pins.size() * 1000 + g.target)
+	if frames >= 0:
+		frames -= 1
+		hold("accept", frames > 0)
+		if frames <= 0:
+			frames = -1
+			wait = 36
+		return
+	wait -= 1
+	if wait > 0 or g.finished:
+		return
+	var q: Dictionary = g.pockets[g.big]
+	if g.rules.aim == "fill":
+		for p in g.pockets:
+			if p.got < p.need:
+				q = p
+				break
+	var main: bool = q == g.pockets[g.big]
+	var t: float = g.flight(q.pos.y)
+	var need := 0.5
+	# la durée d'appui retarde le départ, qui change la durée voulue : trois passes suffisent
+	for k in 3:
+		var go: float = g.clock + need
+		var v := 0.0
+		var drift := 0.0
+		for i in 20:
+			v += g.wind_at(go + t * i / 20.0) * t / 20.0
+			drift += v * t / 20.0
+		var x: float = g.big_x(go + t) if main else q.pos.x
+		need = clampf(((x - g.L - 10.0 - drift) / t - 10.0) / 440.0, 0.0, 1.0) * g.CHARGE
+	if main and g.lit_at(g.clock + need + t) < 0.6:
+		return
+	frames = maxi(8, roundi(need * 60.0) + rng.randi_range(-SLIP, SLIP))
+	hold("accept")

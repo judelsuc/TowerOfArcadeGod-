@@ -5,16 +5,24 @@ const INFO := {
 	"title_en": "Crumpled Fenders",
 	"fr": "Flèches : conduire   Espace : missile   X : mine   Maj : nitro",
 	"en": "Arrows: drive   Space: missile   X: mine   Shift: nitro",
-	"goal_fr": "Termine la course à la première place, tous les coups sont permis.",
-	"goal_en": "Finish the race in first place, anything goes.",
+	"goal_fr": "Finis devant tes rivaux, tous les coups sont permis.",
+	"goal_en": "Come out ahead of your rivals, anything goes.",
 }
 
+const RULES := {
+	"arms": [["all", "", ""], ["none", "sans armes : que du pilotage", "no weapons: pure driving"], ["mines", "mines à gogo, zéro missile", "mines galore, no missiles"], ["ram", "pare-buffle : percuter par l'arrière détruit", "bull bar: rear-ending wrecks cars"]],
+	"track": [["dry", "", ""], ["rain", "piste détrempée", "soaked track"], ["oil", "flaques d'huile", "oil slicks"], ["night", "en pleine nuit", "pitch-black night"], ["pads", "dalles turbo", "turbo pads"]],
+	"race": [["laps", "", ""], ["last", "le dernier explose à chaque tour", "last car blows up each lap"], ["wreck", "détruis-les tous avant leur arrivée", "wreck them all before they finish"]],
+	"rivals": [["pack", "", ""], ["bullies", "ils te foncent dedans", "they ram you"], ["tank", "un seul rival, blindé et énorme", "one huge armoured rival"]],
+}
+const RULES_OUT := [{"arms": "none", "race": "wreck"}, {"race": "last", "rivals": "tank"}]
 const PW := 960.0
 const PH := 540.0
 const ART := "res://assets/sprites/supercar/"
 const N := 320
 const ROAD := 88.0
 const LAPS := 4
+const HUNT_LAPS := 6          # tours laissés pour tout détruire
 const VMAX := 430.0
 const RIVALS := ["car_blue_1.png", "car_green_5.png", "car_red_3.png", "car_black_2.png"]
 const RIVAL_COL := ["3aa0e8", "3fcf70", "f07a2a", "8a8a90"]
@@ -39,27 +47,69 @@ var cam := Vector2.ZERO
 var msg := ""
 var msg_t := 0.0
 
+var rules: Dictionary = {}
+var spots: Array = []         # flaques d'huile ou dalles turbo : {i, off}
+var laps_led := 0             # tours bouclés par le premier (élimination)
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.seed = data.seed + 2024
+	rules = data.params.rules
 	_make_track()
 	var n: int = data.params.get("car_enemies", 3)
+	if rules.race == "last":
+		n = 3
+	elif rules.rivals == "tank":
+		n = 1
 	for i in n + 1:
 		var back := 8 + (i / 2) * 7 + (i % 2) * 3
 		var idx := N - back
 		var me := i == n
 		var c := {"p": line[idx] + norm[idx] * (34.0 if i % 2 == 0 else -34.0), "a": _dir(idx).angle(), "v": 0.0, "slip": 0.0, "spin": 0.0, "nitro": 0.0,
 			"i": idx, "lap": -1, "hp": 100.0, "max": 100.0, "me": me, "img": "car_yellow_3.png" if me else RIVALS[i], "col": Color("ffd52e") if me else Color(RIVAL_COL[i]),
-			"miss": 3, "mines": 2, "fuel": 1.0, "cd": 3.0 + i, "off": 0.0, "lane": rng.randf_range(-38, 38), "top": rng.randf_range(0.73, 0.81), "alive": true, "steer": 0.0, "stuck": 0.0, "skid": Vector2.INF}
+			"miss": 3, "mines": 2, "fuel": 1.0, "cd": 3.0 + i, "size": 38.0, "off": 0.0, "lane": rng.randf_range(-38, 38), "top": rng.randf_range(0.73, 0.81), "alive": true, "steer": 0.0, "stuck": 0.0, "skid": Vector2.INF}
 		if me:
 			c.max = data.params.get("car_hp", 100.0)
 			c.hp = c.max
 			player = c
+		else:
+			if rules.rivals == "tank":
+				c.size = 62.0
+				c.max = 200.0
+				c.top = 0.83
+			if rules.race == "wreck":
+				c.max *= (1.0 if rules.rivals == "tank" else 0.85) if rules.arms == "ram" else (0.7 if rules.track == "pads" else 0.85)
+				c.top *= 0.88
+			if rules.track == "rain":
+				c.top *= 0.91 if rules.race != "last" else 0.87
+			c.hp = c.max
+		_arm(c)
+		if not me and rules.rivals == "bullies":
+			c.miss = mini(c.miss, 1)      # ils préfèrent le choc
 		cars.append(c)
 	for k in 9:
-		boxes.append({"i": 20 + k * (N - 30) / 9 + rng.randi_range(-6, 6), "off": rng.randf_range(-52, 52), "k": k % 4, "t": 0.0})
+		boxes.append({"i": 20 + k * (N - 30) / 9 + rng.randi_range(-6, 6), "off": rng.randf_range(-52, 52), "k": _box_kind(k), "t": 0.0})
+	if rules.track in ["oil", "pads"]:
+		for k in 12:
+			spots.append({"i": 30 + k * (N - 40) / 12, "off": [-50.0, 0.0, 50.0][rng.randi_range(0, 2)]})
 	cam = _cam_target()
+
+## Munitions de départ, selon l'arsenal.
+func _arm(c: Dictionary) -> void:
+	match rules.arms:
+		"none":
+			c.miss = 0
+			c.mines = 0
+		"mines":
+			c.miss = 0
+			c.mines = 5 if c.me else 3
+		"ram":
+			c.miss = 1 if c.me else 0
+			c.mines = 0
+
+func _box_kind(k: int) -> int:
+	return {"none": [2, 3], "mines": [1, 1, 2, 3], "ram": [2, 2, 3, 0]}.get(rules.arms, [0, 1, 2, 3])[k % (2 if rules.arms == "none" else 4)]
 
 # --- circuit ---
 
@@ -201,6 +251,9 @@ func _physics_process(delta: float) -> void:
 			return
 	_collide()
 	_weapons(delta)
+	if finished:
+		return
+	_spots()
 	for b in boxes:
 		b.t = maxf(0.0, b.t - delta)
 
@@ -253,10 +306,11 @@ func _step(c: Dictionary, thr: float, steer: float, top: float, delta: float) ->
 			c.v = move_toward(c.v, 0.0, 130.0 * delta)
 		if grass and c.v > 165.0:
 			c.v = maxf(165.0, c.v - 700.0 * delta)
-		c.steer = move_toward(c.steer, steer, 9.0 * delta)
+		var wet: bool = rules.track == "rain"
+		c.steer = move_toward(c.steer, steer, (5.5 if wet and c.me else 9.0) * delta)
 		var turn: float = c.steer * 2.9 * clampf(absf(c.v) / 130.0, 0.0, 1.0) * signf(c.v)
 		c.a = wrapf(c.a + turn * delta, -PI, PI)
-		c.slip = lerpf(c.slip, -c.steer * c.v * 0.28, 1.0 - exp(-4.0 * delta))
+		c.slip = lerpf(c.slip, -c.steer * c.v * (0.5 if wet and c.me else 0.28), 1.0 - exp((-2.0 if wet else -4.0) * delta))
 	var f := Vector2.from_angle(c.a)
 	c.p += (f * c.v + f.orthogonal() * -c.slip * -1.0 * (0.0 if c.spin > 0.0 else 1.0)) * delta
 	c.p = c.p.clamp(world.position + Vector2(30, 30), world.end - Vector2(30, 30))
@@ -286,7 +340,10 @@ func _track_progress(c: Dictionary, delta: float) -> void:
 			msg = ("TOUR %d/%d" if SaveSystem.lang == "fr" else "LAP %d/%d") % [c.lap + 1, LAPS]
 			msg_t = 1.6
 			GameManager.add_score(100)
-		if c.lap >= LAPS and not finished:
+		if rules.race == "last" and c.lap > laps_led:
+			laps_led = c.lap
+			_knock_out()
+		if c.lap >= (LAPS if rules.race != "wreck" else HUNT_LAPS) and not finished and (rules.race == "laps" or (rules.race == "wreck" and not c.me)):
 			_finish(c)
 	elif c.i < 40 and best > N - 40:
 		c.lap -= 1
@@ -299,6 +356,29 @@ func _track_progress(c: Dictionary, delta: float) -> void:
 		c.v = 0.0
 		Sfx.play("ok")
 		fx.ring(c.p - cam, Color.WHITE, 60.0)
+
+## Élimination : la dernière voiture encore en course explose.
+func _knock_out() -> void:
+	var last: Dictionary = player
+	for c in cars:
+		if c.alive and progress(c) < progress(last):
+			last = c
+	Sfx.play("error")
+	msg = ("TU ÉTAIS DERNIER !" if last.me else "ÉLIMINÉ !") if SaveSystem.lang == "fr" else ("YOU WERE LAST!" if last.me else "KNOCKED OUT!")
+	msg_t = 1.8
+	_kill(last)
+
+func _kill(c: Dictionary) -> void:
+	c.alive = false
+	c.hp = 0.0
+	fx.boom(c.p - cam, 2.0)
+	if finished:
+		return
+	if c.me:
+		finished = true
+		level_lost.emit()
+	elif rules.race != "laps" and cars.all(func(o: Dictionary) -> bool: return o.me or not o.alive):
+		_finish(player)
 
 func _finish(c: Dictionary) -> void:
 	finished = true
@@ -318,6 +398,13 @@ func _ai(c: Dictionary, delta: float) -> void:
 	for m in mines:
 		if m.p.distance_to(c.p) < 230.0 and (m.p - c.p).dot(_dir(c.i)) > 0.0:
 			lane = -45.0 if (m.p - ahead).dot(norm[c.i]) > 0.0 else 45.0
+	if rules.track == "oil":
+		for s in spots:
+			if posmod(s.i - c.i, N) < 16:
+				lane = s.off + (56.0 if s.off <= 0.0 else -56.0)
+	var near: Vector2 = player.p - c.p
+	if rules.rivals == "bullies" and near.length() < 260.0 and player.alive:
+		lane = clampf((player.p - line[player.i]).dot(norm[player.i]), -70.0, 70.0)
 	for b in boxes:
 		if b.t <= 0.0 and posmod(b.i - c.i, N) < 22 and posmod(b.i, 2) == 0:
 			lane = b.off
@@ -344,10 +431,11 @@ func _collide() -> void:
 			var a: Dictionary = cars[i]
 			var b: Dictionary = cars[j]
 			var d: Vector2 = b.p - a.p
-			if not a.alive or not b.alive or d.length() > 40.0:
+			var reach: float = (a.size + b.size) / 2.0 + 2.0
+			if not a.alive or not b.alive or d.length() > reach:
 				continue
 			var n := d.normalized() if d.length() > 0.1 else Vector2.RIGHT
-			var push := (40.0 - d.length()) / 2.0
+			var push := (reach - d.length()) / 2.0
 			a.p -= n * push
 			b.p += n * push
 			var rear: Dictionary = a if n.dot(Vector2.from_angle(a.a)) > 0.6 else (b if n.dot(Vector2.from_angle(b.a)) < -0.6 else {})
@@ -356,9 +444,43 @@ func _collide() -> void:
 				if rear.v > front.v + 20.0:
 					Sfx.play("metal")
 					fx.burst((a.p + b.p) / 2.0 - cam, Color("ffe28a"), 7, 150.0, 3.0)
+					_bump(rear, front)
 				var v: float = rear.v
 				rear.v = minf(rear.v, front.v * 0.9 + 10.0)
 				front.v = minf(maxf(front.v, v * 0.95), VMAX)
+
+## Choc par l'arrière : le pare-buffle abîme, et une brute du peloton fait tournoyer un peu.
+func _bump(rear: Dictionary, front: Dictionary) -> void:
+	if time < 4.0 or front.get("safe", 0.0) > time:
+		return
+	if rear.me and rules.arms == "ram":
+		front.safe = time + 0.9
+		rear.v *= 0.9
+		_hit(front, 40.0, rear)
+	elif front.me and rules.rivals == "bullies":
+		front.safe = time + 2.5
+		_hit(front, 6.0, rear)
+
+func spot_pos(s: Dictionary) -> Vector2:
+	return line[s.i % N] + norm[s.i % N] * s.off
+
+func _spots() -> void:
+	for s in spots:
+		var p := spot_pos(s)
+		for c in cars:
+			if not c.alive or c.p.distance_to(p) > 34.0:
+				continue
+			if rules.track == "pads":
+				if rules.race == "wreck" and not c.me:
+					continue       # le gibier ne sait pas s'en servir : à toi de le rattraper
+				if c.nitro <= 0.2:
+					Sfx.play("power", 1.3)
+				c.nitro = 0.55
+				c.v = maxf(c.v, VMAX)
+			elif c.spin <= 0.0 and c.v > 170.0 and c.get("dry", 0.0) < time:
+				c.spin = 0.75
+				c.dry = time + 1.6
+				Sfx.play("skid")
 
 func _weapons(delta: float) -> void:
 	for m in missiles:
@@ -375,7 +497,7 @@ func _weapons(delta: float) -> void:
 		m.p += Vector2.from_angle(m.a) * 760.0 * delta
 		fx.puff(m.p - Vector2.from_angle(m.a) * 20.0 - cam, Color(1, 1, 1, 0.4), 1)
 		for c in cars:
-			if c != m.by and c.alive and c.p.distance_to(m.p) < 28.0:
+			if c != m.by and c.alive and c.p.distance_to(m.p) < 9.0 + c.size / 2.0:
 				m.t = 0.0
 				_hit(c, 25.0, m.by)
 				break
@@ -383,7 +505,7 @@ func _weapons(delta: float) -> void:
 	for m in mines:
 		m.arm -= delta
 		for c in cars:
-			if c.alive and c.p.distance_to(m.p) < 30.0 and (m.arm <= 0.0 or c != m.by):
+			if c.alive and c.p.distance_to(m.p) < 11.0 + c.size / 2.0 and (m.arm <= 0.0 or c != m.by):
 				m.arm = 99.0
 				_hit(c, 20.0, m.by)
 				break
@@ -419,11 +541,7 @@ func _hit(c: Dictionary, dmg: float, by: Dictionary) -> void:
 		GameManager.add_score(75)
 		fx.popup(c.p - cam, "+75")
 	if c.hp <= 0.0:
-		c.alive = false
-		fx.boom(c.p - cam, 2.0)
-		if c.me:
-			finished = true
-			level_lost.emit()
+		_kill(c)
 
 # --- dessin ---
 
@@ -478,6 +596,8 @@ func _draw() -> void:
 		if _seen(k[0] - cam, 40.0):
 			for q in [-1.0, 1.0]:
 				draw_line(k[0] + k[2] * q - cam + fx.offset, k[1] + k[2] * q - cam + fx.offset, Color(0.15, 0.18, 0.2, 0.35), 5.0)
+	for s in spots:
+		_draw_spot(s)
 	for b in boxes:
 		if b.t <= 0.0:
 			var p := box_pos(b) - cam
@@ -487,8 +607,10 @@ func _draw() -> void:
 		_put("mine.svg", m.p - cam, 32, 0.0, Color.WHITE if int(time * 6) % 2 == 0 else Color(1.0, 0.75, 0.75))
 	for c in cars:
 		if c.alive:
-			_put(c.img, c.p - cam + Vector2(5, 7), 38, c.a + PI / 2, Color(0, 0, 0, 0.25))
-			_put(c.img, c.p - cam, 38, c.a + PI / 2)
+			_put(c.img, c.p - cam + Vector2(5, 7), c.size, c.a + PI / 2, Color(0, 0, 0, 0.25))
+			_put(c.img, c.p - cam, c.size, c.a + PI / 2)
+			if c.me and rules.arms == "ram":
+				_draw_bar(c)
 			if c.hp < c.max * 0.4 and int(time * 12) % 3 == 0:
 				fx.puff(c.p - cam, Color(0.2, 0.2, 0.2, 0.5), 1)
 	for m in missiles:
@@ -497,20 +619,80 @@ func _draw() -> void:
 		if _seen(p.p - cam, 180.0):
 			_put(p.img, p.p - cam + Vector2(7, 10), p.w, p.a, Color(0, 0, 0, 0.2))
 			_put(p.img, p.p - cam, p.w, p.a)
+	if rules.track == "rain":
+		draw_rect(Rect2(0, 0, PW, PH), Color(0.1, 0.16, 0.32, 0.28))
+		for i in 70:
+			var q := Vector2(fposmod(i * 137.0 - cam.x * 0.6 - time * 160.0, PW + 60), fposmod(i * 71.0 - cam.y * 0.6 + time * 900.0, PH + 60) - 30)
+			draw_line(q, q + Vector2(-6, 26), Color(0.8, 0.9, 1, 0.45), 2.0)
+	elif rules.track == "night":
+		_draw_night()
 	if player.alive:
 		var up: Vector2 = player.p - cam + Vector2(0, -44 + sin(time * 6.0) * 3.0)
 		draw_colored_polygon(PackedVector2Array([up, up + Vector2(-9, -13), up + Vector2(9, -13)]), Color("ffe14a"))
 	fx.draw(self, fx.offset)
 	_draw_hud()
 
+func _draw_spot(s: Dictionary) -> void:
+	var p := spot_pos(s) - cam + fx.offset
+	if not _seen(p, 60.0):
+		return
+	if rules.track == "oil":
+		draw_set_transform(p, _dir(s.i % N).angle(), Vector2(1.25, 1.0))
+		for q in [Vector2(0, 0), Vector2(-16, 9), Vector2(15, -8), Vector2(10, 12), Vector2(-14, -11)]:
+			draw_circle(q, 19 if q == Vector2.ZERO else 14, Color("171420"))
+		draw_arc(Vector2(-3, -3), 15, 3.4, 5.2, 12, Color("8a6ae0", 0.9), 3.0)
+		draw_arc(Vector2(3, 3), 12, 0.4, 2.0, 12, Color("3ac0c0", 0.8), 3.0)
+		draw_set_transform(Vector2.ZERO)
+		return
+	draw_set_transform(p, _dir(s.i % N).angle())
+	draw_rect(Rect2(-32, -28, 64, 56), Color("1a1626"))
+	draw_rect(Rect2(-29, -25, 58, 50), Color("2f6fe0"))
+	for k in 3:
+		var x := -22.0 + k * 17.0
+		draw_polyline(PackedVector2Array([Vector2(x, -17), Vector2(x + 12, 0), Vector2(x, 17)]), Color("ffe14a") if int(time * 9.0) % 3 == k else Color("8fc0ff"), 6.0)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_bar(c: Dictionary) -> void:
+	draw_set_transform(c.p - cam + fx.offset, c.a)
+	draw_line(Vector2(37, -20), Vector2(37, 20), Color("1a1626"), 11.0)
+	draw_line(Vector2(37, -18), Vector2(37, 18), Color("d8dde8"), 6.0)
+	for y in [-12, 0, 12]:
+		draw_colored_polygon(PackedVector2Array([Vector2(39, y - 5), Vector2(39, y + 5), Vector2(49, y)]), Color("ff5a3a"))
+	draw_set_transform(Vector2.ZERO)
+
+## La nuit : un rond de lumière devant la voiture, et les feux des autres.
+func _draw_night() -> void:
+	var t := Art._texture("supercar_night", [[0.0, Color(0.02, 0.02, 0.12, 0)], [0.1, Color(0.02, 0.02, 0.12, 0.05)], [0.24, Color(0.02, 0.02, 0.12, 0.93)], [1.0, Color(0.02, 0.02, 0.12, 0.95)]], true, Vector2(0.5, 0.5), Vector2(1.0, 0.5), Vector2i(256, 256))
+	var at: Vector2 = player.p + Vector2.from_angle(player.a) * 95.0 - cam
+	draw_texture_rect(t, Rect2(at - Vector2(1150, 1150), Vector2(2300, 2300)), false)
+	for c in cars:
+		if c.alive and not c.me:
+			var f := Vector2.from_angle(c.a)
+			for k in [-1.0, 1.0]:
+				var q: Vector2 = c.p - cam + f.orthogonal() * k * c.size * 0.3
+				draw_circle(q - f * c.size * 0.8, 5, Color("ff3020"))
+				draw_circle(q + f * c.size * 0.8, 5, Color("fff6b0"))
+	for m in mines:
+		draw_circle(m.p - cam, 5.0 if int(time * 6) % 2 == 0 else 3.0, Color("ff5040"))
+
 func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
 	draw_rect(Rect2(0, 0, PW, 46), Color(0.04, 0.04, 0.1, 0.6))
 	var r := rank(player)
 	UiTheme.text(self, Vector2(14, 33), ("%d%s" % [r, "er" if r == 1 else "e"]) if fr else ["1st", "2nd", "3rd", "4th", "5th"][r - 1], 22, Color("ffe066") if r == 1 else Color.WHITE)
-	UiTheme.text(self, Vector2(110, 32), ("TOUR %d/%d" if fr else "LAP %d/%d") % [clampi(player.lap + 1, 1, LAPS), LAPS], 16)
+	if rules.race == "wreck":
+		var left := cars.filter(func(c: Dictionary) -> bool: return c.alive and not c.me)
+		var lap := 0
+		for c in left:
+			lap = maxi(lap, c.lap)
+		UiTheme.text(self, Vector2(80, 32), ("RESTE %d  T%d/%d" if fr else "LEFT %d  L%d/%d") % [left.size(), mini(lap + 1, HUNT_LAPS), HUNT_LAPS], 14, Color("ffb0a0"))
+	else:
+		UiTheme.text(self, Vector2(110, 32), ("TOUR %d/%d" if fr else "LAP %d/%d") % [clampi(player.lap + 1, 1, LAPS), LAPS], 16)
 	UiTheme.bar(self, Rect2(300, 12, 170, 9), player.hp / player.max, Color("ff5a5a"))
 	UiTheme.bar(self, Rect2(300, 29, 170, 9), player.fuel, Color("4fc3ff"))
+	for c in cars:
+		if c.alive and not c.me and (rules.race == "wreck" or rules.arms == "ram"):
+			UiTheme.bar(self, Rect2(c.p - cam + Vector2(-24, -44), Vector2(48, 7)), c.hp / c.max, Color("ff7a4a"))
 	for k in 2:
 		draw_texture_rect(Sprites.tex(ART + BOXES[k] + ".svg"), Rect2(500 + k * 100, 7, 32, 32), false)
 		UiTheme.text(self, Vector2(538 + k * 100, 32), "x%d" % (player.miss if k == 0 else player.mines), 16)

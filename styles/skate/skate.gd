@@ -6,10 +6,20 @@ const INFO := {
 	"title_en": "Scraped Knees",
 	"fr": "Flèches : pousser, freiner, s'équilibrer   Espace : ollie   X en l'air : figure",
 	"en": "Arrows: push, brake, balance   Space: ollie   X in the air: trick",
-	"goal_fr": "Atteins le score demandé : enchaîne figures et barres sans tomber.",
-	"goal_en": "Reach the target score: chain tricks and grinds without bailing.",
+	"goal_fr": "Remplis la jauge du haut : enchaîne figures et barres sans tomber.",
+	"goal_en": "Fill the bar at the top: chain tricks and grinds without bailing.",
 }
 
+const RULES := {
+	"spot": [["mix", "", ""], ["rails", "parc de barres", "rail park"], ["bowls", "cuvettes et tremplins", "bowls and kickers"], ["market", "trottoir encombré", "cluttered pavement"]],
+	"rule": [["score", "", ""], ["pairs", "une figure seule ne vaut rien : enchaîne", "single tricks are worthless: combo"], ["list", "figures imposées", "called tricks"], ["letters", "attrape S-K-A-T-E en l'air", "grab S-K-A-T-E mid-air"]],
+	"board": [["wood", "", ""], ["moon", "gravité lunaire", "moon gravity"], ["rocket", "planche à réaction : toujours à fond", "jet board: always flat out"], ["spring", "double saut", "double jump"]],
+	"jury": [["kind", "", ""], ["fresh", "répéter une figure = 0 point", "repeating a trick = 0 points"], ["knees", "quatre chutes maximum", "four falls at most"]],
+}
+## Terrains permis par décor (voir setup) : tremplin, table, barre, cuvette, escalier, bancs, muret, plat.
+const SPOTS := {"mix": [0, 1, 2, 3, 4, 5, 6, 7], "rails": [1, 2, 4, 5, 6, 2, 5, 7], "bowls": [0, 3, 0, 3, 1, 3, 0, 7], "market": [7, 2, 7, 0, 7, 6, 7, 7]}
+const LIST_LEN := 15
+const WORD := "SKATE"
 const PW := 960.0
 const PH := 540.0
 const ART := "res://assets/sprites/skate/"
@@ -55,6 +65,15 @@ var stairs: Array = []
 var decor: Array = []
 var spot := 0
 
+var rules: Dictionary = {}
+var grav := G
+var orders: Array = []        # figures imposées, dans l'ordre
+var done := 0                 # figures imposées réussies
+var letters: Array = []       # {x, got}
+var last_trick := ""
+var falls := 4
+var spare := false            # second saut encore disponible
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -63,15 +82,37 @@ func setup(data: LevelData) -> void:
 	time_left = float(data.params.get("skate_time", 70.0))
 	var n := int(data.params.get("skate_features", 8))
 	target = int(round(time_left * (36.0 + n * 1.5) / 100.0)) * 100
+	rules = data.params.rules
+	if rules.jury != "fresh":
+		target = int(target * 1.6 / 100.0) * 100
+	match rules.rule:
+		"pairs":
+			target = int(target * (0.55 if rules.jury == "fresh" else 0.9) / 100.0) * 100
+		"letters":
+			target = int(target * 0.5 / 100.0) * 100
+			for i in WORD.length():
+				letters.append({"x": 1900.0 + i * 1500.0, "got": false})
+		"list":
+			var names := TRICKS.keys()
+			for i in LIST_LEN:
+				var t: String = names[rng.randi_range(0, names.size() - 1)]
+				orders.append(t if i == 0 or t != orders[-1] else names[(names.find(t) + 1) % names.size()])
+	if rules.spot == "market":
+		target = int(target * 0.8 / 100.0) * 100
+	if rules.board == "rocket" and rules.spot == "bowls":
+		target = int(target * (0.6 if rules.jury == "fresh" else 0.35) / 100.0) * 100
+	if rules.board == "moon":
+		grav = G * 0.62
 	pts.append(Vector2(-900, BASE))
 	_go(1500.0, 0.0, "flat")
 	var y := BASE
 	var last := -1
 	while pts[-1].x < time_left * 440.0 + 2500.0:
 		_go(rng.randf_range(250, 380), 0.0, "flat")
-		var k := rng.randi_range(0, 7)
+		var pick := rng.randi_range(0, 7)
+		var k: int = SPOTS[rules.spot][pick]
 		if k == last:
-			k = (k + 3) % 8
+			k = SPOTS[rules.spot][(pick + 3) % 8]
 		last = k
 		y = pts[-1].y
 		if k == 4 and y > BASE + 60.0:
@@ -112,7 +153,7 @@ func setup(data: LevelData) -> void:
 					_go(230, BASE - y, "flat")
 				else:
 					_go(150, 0, "flat")
-		if rng.randf() < 0.3 + n * 0.035:
+		if rng.randf() < 0.3 + n * 0.035 or rules.spot == "market":
 			_go(230, 0, "flat")
 			obs.append({"k": ["cone", "bin", "barrier"][rng.randi_range(0, 2)], "x": pts[-1].x, "y": pts[-1].y, "hit": 0.0})
 			_go(170, 0, "flat")
@@ -170,7 +211,7 @@ func _physics_process(delta: float) -> void:
 			fall -= delta
 			vx = move_toward(vx, 0.0, 420.0 * delta)
 			px += vx * delta
-			vy += G * delta
+			vy += grav * delta
 			py = minf(py + vy * delta, gy(px))
 			if fall <= 0.0 and not finished:
 				state = "ride"
@@ -181,7 +222,8 @@ func _physics_process(delta: float) -> void:
 	cam = cam.lerp(want, 1.0 - exp(-7.0 * delta)) if time > 0.1 else want
 	if finished:
 		return
-	if points >= target:
+	_letters()
+	if _done():
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 10)
 		for i in 7:
@@ -192,9 +234,41 @@ func _physics_process(delta: float) -> void:
 		finished = true
 		level_lost.emit()
 
+func _done() -> bool:
+	match rules.rule:
+		"list":
+			return done >= orders.size()
+		"letters":
+			return points >= target and letters.all(func(l: Dictionary) -> bool: return l.got)
+	return points >= target
+
+## Les lettres flottent à hauteur de saut ; une lettre ratée revient plus loin.
+func _letters() -> void:
+	for i in letters.size():
+		var l: Dictionary = letters[i]
+		if l.got:
+			continue
+		if absf(l.x - px) < 46.0 and absf(letter_y(l) - (py - 50.0)) < 54.0 and state != "fall":
+			l.got = true
+			Sfx.play("gem", 1.0 + i * 0.08)
+			fx.ring(_scr(Vector2(l.x, letter_y(l))), Color("ffe066"), 60.0)
+			GameManager.add_score(50)
+		elif l.x < px - 260.0:
+			var far := px + 900.0
+			for o in letters:
+				if not o.got:
+					far = maxf(far, o.x + 900.0)
+			l.x = far
+
+func letter_y(l: Dictionary) -> float:
+	return gy(l.x) - 158.0
+
 func _ride(delta: float) -> void:
 	var dir := 0.0 if finished else Input.get_axis("ui_left", "ui_right")
 	var want := 270.0 + (130.0 * dir if dir > 0.0 else 130.0 * dir)
+	if rules.board == "rocket":
+		want = 440.0
+		fx.burst(_scr(Vector2(px - 42, py - 8)), Color("ffa02e"), 1, 120.0, 5.0, 0.0)
 	if finished:
 		want = 0.0
 	if dir > 0.0 and push_t <= 0.0 and vx < 390.0:
@@ -229,6 +303,7 @@ func _ride(delta: float) -> void:
 
 func _jump(carry := 0.0) -> void:
 	state = "air"
+	spare = rules.board == "spring"
 	vy = -OLLIE + carry * 0.6
 	Sfx.play("jump")
 	fx.puff(_scr(Vector2(px - 20, py)), Color(1, 1, 1, 0.7), 4)
@@ -236,10 +311,15 @@ func _jump(carry := 0.0) -> void:
 func _air(delta: float) -> void:
 	var y0 := py
 	var x0 := px
-	vy += G * (0.82 if vy < 0.0 and Input.is_action_pressed("ui_accept") else 1.0) * delta
+	vy += grav * (0.82 if vy < 0.0 and Input.is_action_pressed("ui_accept") else 1.0) * delta
 	px += vx * delta
 	py += vy * delta
 	ang = lerp_angle(ang, 0.0, 1.0 - exp(-5.0 * delta))
+	if spare and not finished and Input.is_action_just_pressed("ui_accept"):
+		spare = false
+		vy = -OLLIE * 0.85
+		Sfx.play("jump_high")
+		fx.ring(_scr(Vector2(px, py)), Color("8fe8ff"), 46.0)
 	if trick != "":
 		trick_t += delta
 		if trick_t >= TRICKS[trick][2]:
@@ -297,6 +377,11 @@ func _land() -> void:
 	fx.puff(_scr(Vector2(px, py)), Color(1, 1, 1, 0.7), 5)
 	if combo_pts > 0:
 		var total := combo_pts * combo.size()
+		if rules.rule == "pairs" and combo.size() < 2:
+			fx.popup(_scr(Vector2(px, py - 130)), "SEULE : 0" if SaveSystem.lang == "fr" else "SINGLE: 0", Color("ff8a7a"), 18)
+			combo.clear()
+			combo_pts = 0
+			return
 		points += total
 		GameManager.add_score(total)
 		fx.popup(_scr(Vector2(px, py - 130)), "+%d" % total, Color("ffe066") if combo.size() < 3 else Color("ff5a8a"), 22 if combo.size() < 3 else 28)
@@ -307,9 +392,17 @@ func _land() -> void:
 	combo_pts = 0
 
 func _add(n: String, p: int) -> void:
+	if rules.jury == "fresh" and n == last_trick:
+		fx.popup(_scr(Vector2(px + 20, py - 110)), "DÉJÀ VU !" if SaveSystem.lang == "fr" else "SEEN IT!", Color("ff8a7a"), 16)
+		return
+	last_trick = n
 	combo.append(n)
 	combo_pts += p
 	fx.popup(_scr(Vector2(px + 20, py - 110)), n, Color.WHITE, 14)
+	if done < orders.size() and TRICKS[orders[done]][0] == n:
+		done += 1
+		Sfx.play("ok", 1.0 + done * 0.04)
+		fx.ring(_scr(Vector2(px, py - 40)), Color("7dff8a"), 60.0)
 
 func _grind(delta: float) -> void:
 	px += vx * delta
@@ -335,6 +428,11 @@ func _grind(delta: float) -> void:
 
 func _bail() -> void:
 	state = "fall"
+	if rules.jury == "knees" and not finished:
+		falls -= 1
+		if falls <= 0:
+			finished = true
+			level_lost.emit()
 	fall = 1.15
 	trick = ""
 	vy = minf(vy, -120.0) if vy < 0.0 else -160.0
@@ -401,6 +499,13 @@ func _draw() -> void:
 			if o.hit > 0.0:
 				at += Vector2(o.hit * 240.0, -sin(minf(o.hit * 3.0, PI)) * 90.0)
 			_stand(o.k, at + Vector2(0, 4), h, minf(o.hit * 5.0, 1.57))
+	for i in letters.size():
+		var l: Dictionary = letters[i]
+		if not l.got and absf(l.x - cam.x - PW / 2) < PW / 2 + 50.0:
+			var q := _scr(Vector2(l.x, letter_y(l) + sin(time * 4.0 + i) * 6.0))
+			draw_circle(q, 31, Color("1a1626"))
+			draw_circle(q, 27, Color("ffd52e"))
+			UiTheme.text(self, q + Vector2(1, 13), WORD[i], 34, Color("d83a6a"), 0)
 	_draw_me()
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, Vector2.ZERO)
@@ -429,7 +534,7 @@ func _draw_ground() -> void:
 			elif kinds[i] == "bowl":
 				top = Color("bfe6ea")
 				low = Color("5f9fb0")
-			draw_polygon(PackedVector2Array([a, b, Vector2(b.x, PH + 40), Vector2(a.x, PH + 40)]), PackedColorArray([top, top, low, low]))
+			draw_polygon(PackedVector2Array([a, b, Vector2(b.x, maxf(PH, maxf(a.y, b.y)) + 40), Vector2(a.x, maxf(PH, maxf(a.y, b.y)) + 40)]), PackedColorArray([top, top, low, low]))
 		if line.is_empty():
 			line.append(a)
 		line.append(b)
@@ -541,12 +646,21 @@ func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
 	draw_rect(Rect2(0, 0, PW, 44), Color(0.1, 0.08, 0.15, 0.7))
 	draw_texture_rect(_tex("star"), Rect2(12, 7, 30, 30), false)
-	UiTheme.text(self, Vector2(50, 32), "%d / %d" % [points, target], 18, Color("ffe066"))
-	UiTheme.bar(self, Rect2(330, 16, 330, 14), clampf(points / float(target), 0.0, 1.0), Color("ff5a8a"))
+	var listed: bool = rules.rule == "list"
+	UiTheme.text(self, Vector2(50, 32), "%d / %d" % ([done, orders.size()] if listed else [points, target]), 18, Color("ffe066"))
+	UiTheme.bar(self, Rect2(330, 16, 330, 14), clampf(done / float(orders.size()) if listed else points / float(target), 0.0, 1.0), Color("ff5a8a"))
+	if listed and done < orders.size():
+		draw_rect(Rect2(270, 48, 420, 38), Color(0.1, 0.08, 0.15, 0.75))
+		UiTheme.text(self, Vector2(480, 75), TRICKS[orders[done]][0] + " : " + {"flip": "X", "shove": "← + X", "heel": "→ + X", "back": "↑ + X", "grab": "↓ + X"}[orders[done]], 20, Color("7dff8a"), 0)
+	for i in letters.size():
+		UiTheme.text(self, Vector2(400 + i * 40, 80), WORD[i], 28, Color("ffd52e") if letters[i].got else Color(0.1, 0.08, 0.15, 0.5), 0)
+	if rules.jury == "knees":
+		for i in 4:
+			draw_texture_rect(_tex("board"), Rect2(PW - 76 - i * 66, 54, 56, 15), false, Color.WHITE if i < falls else Color(0, 0, 0, 0.35))
 	UiTheme.text(self, Vector2(PW - 14, 32), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 10.0 or int(time * 4) % 2 == 0 else Color("ff5a4e"), 1)
 	if combo_pts > 0:
 		var s := " + ".join(combo.slice(-3))
 		draw_rect(Rect2(0, 488, PW, 40), Color(0.1, 0.08, 0.15, 0.6))
 		UiTheme.text(self, Vector2(PW / 2, 516), "%s   %d x %d" % [s, combo_pts, combo.size()], 18, Color.WHITE, 0)
 	elif time < 5.0:
-		UiTheme.text(self, Vector2(PW / 2, 110), "ESPACE PUIS X EN L'AIR !" if fr else "SPACE THEN X IN THE AIR!", 20, Color.WHITE, 0)
+		UiTheme.text(self, Vector2(PW / 2, 120), "ESPACE PUIS X EN L'AIR !" if fr else "SPACE THEN X IN THE AIR!", 20, Color.WHITE, 0)

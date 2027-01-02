@@ -4,12 +4,22 @@ extends IsoLand
 const INFO := {
 	"title": "Toupie or not Toupie",
 	"title_en": "To Spin or Not to Spin",
-	"fr": "Flèches : diriger la toupie   Espace : turbo",
-	"en": "Arrows: steer the top   Space: turbo",
+	"fr": "Flèches : diriger la toupie   Espace : turbo (ou saut, ou frein)",
+	"en": "Arrows: steer the top   Space: turbo (or jump, or brake)",
 	"goal_fr": "Ramasse tous les joyaux avant la panne d'énergie. Tomber coûte 3 s.",
 	"goal_en": "Collect every jewel before the energy runs out. Falling costs 3 s.",
 }
 
+const RULES := {
+	"quest": [["all", "", ""], ["order", "joyaux dans l'ordre", "jewels in numbered order"], ["home", "puis rentre à la base", "then get back to base"]],
+	"land": [["firm", "", ""], ["crumble", "les ponts tombent sous toi", "bridges drop under you, then return"], ["ice", "archipel gelé", "frozen islands"], ["dark", "éclipse totale", "total eclipse"]],
+	"foe": [["none", "", ""], ["patrol", "boules de bowling en patrouille", "bowling balls on patrol"], ["ghost", "ton fantôme refait ton trajet", "your ghost retraces your path"]],
+	"top": [["turbo", "", ""], ["jump", "Espace fait sauter", "Space makes you jump"], ["crazy", "toupie emballée : Espace freine", "runaway top: Space brakes"]],
+}
+const CRUMBLE := 0.7          # un pont tient ce temps après le premier contact
+const GONE := 4.5
+const LAG := 3.0              # retard du fantôme
+const PATROL_R := 1.9
 const ART := "res://assets/sprites/spindizzy/"
 const STEP := 10
 const SIZE := 6
@@ -27,22 +37,35 @@ var inv := 0.0
 var spin := 0.0
 var stars: Array = []
 
+var rules: Dictionary = {}
+var base := Vector2(3, 3)
+var shaky := {}               # case de pont -> temps restant (positif : tremble, négatif : tombée)
+var flats := {}               # hauteurs d'origine des ponts tremblants
+var balls: Array = []         # boules : {c, a, w, p}
+var path: Array = []          # trajet récent du joueur : [instant, position, hauteur]
+var was_hit := 0.0
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.seed = data.seed + 3434
 	time_left = float(data.params.get("sp_time", 60.0))
+	rules = data.params.rules
+	time_left *= {"order": 1.5, "home": 1.15}.get(rules.quest, 1.0) * {"ice": 1.15, "crumble": 1.2}.get(rules.land, 1.0) * (1.1 if rules.foe != "none" else 1.0)
 	full = time_left
 	skins = {
 		"a": [Color("37d3c0"), Color("22b5b0"), Color("5a2f9a"), Color("7a45c4")],
 		"b": [Color("ff8ac2"), Color("f56aae"), Color("5a2f9a"), Color("7a45c4")],
 		"c": [Color("ffd66b"), Color("fbc34a"), Color("a8522e"), Color("d0743a")],
+		"frost": [Color("e8fbff"), Color("cdeffa"), Color("4a6fc4"), Color("6a92e0")],
 		"ice": [Color("d5f6ff"), Color("b5e9fa"), Color("4a6fc4"), Color("6a92e0")],
 		"bridge": [Color("8f86d8"), Color("7f74cf"), Color("3f2f80"), Color("5545a0")],
 	}
 	abyss = Color("140c2e")
 	deep = 4.0
-	_build(3, 3 if time_left < 65.0 else 4)
+	_build(3, 3 if float(data.params.get("sp_time", 60.0)) < 65.0 or rules.quest == "order" else 4)
+	if rules.quest == "order":
+		_number()
 	finish_land()
 	me = body(safe, 0.3)
 	for i in 110:
@@ -92,6 +115,8 @@ func _bridge(x: int, y: int, along_x: bool, z0: float, z1: float) -> void:
 
 func _room(x: int, y: int, z: float, kind: String) -> void:
 	var skin: String = {"start": "c", "pyramid": "b", "bowl": "a", "hole": "a", "pillars": "b", "ice": "ice", "deck": "c", "waves": "a"}[kind]
+	if rules.land == "ice":
+		skin = "frost" if skin != "ice" else "ice"
 	var hv := func(i: int, j: int) -> float:
 		var d := maxf(absf(i - 3.0), absf(j - 3.0))
 		match kind:
@@ -124,12 +149,86 @@ func _room(x: int, y: int, z: float, kind: String) -> void:
 			at = Vector2(x + 3, y + 2.2)
 		"ice":
 			at = Vector2(x + rng.randf_range(1.2, 4.8), y + rng.randf_range(1.2, 4.8))
+	if rules.foe == "patrol" and kind in ["bowl", "ice", "hole", "waves", "pyramid"] and rng.randf() < 0.75:
+		var w := rng.randf_range(0.9, 1.3) * (1.0 if rng.randf() < 0.5 else -1.0)
+		balls.append({"c": Vector2(x + 3, y + 3), "a": rng.randf() * TAU, "w": w, "p": Vector2.ZERO, "basis": Basis()})
 	if kind != "start":
 		jewels.append({"p": at, "got": false, "z": height(at)})
 	if kind != "deck":
 		for q in [Vector2(0.5, 0.5), Vector2(5.5, 0.5), Vector2(0.5, 5.5)]:
 			if rng.randf() < 0.5 and Vector2(x, y).distance_to(at - q) > 1.0:
 				props.append({"p": Vector2(x, y) + q, "k": "tree" if rng.randf() < 0.5 else "crystal"})
+
+## Numérote les joyaux de proche en proche, avec quelques détours.
+func _number() -> void:
+	var left := jewels.duplicate()
+	var at := Vector2(3, 3)
+	jewels.clear()
+	while not left.is_empty():
+		left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.p.distance_to(at) < b.p.distance_to(at))
+		var k := 1 if left.size() > 1 and rng.randf() < 0.3 else 0
+		jewels.append(left[k])
+		at = left[k].p
+		left.remove_at(k)
+
+## Le seul joyau qu'on peut prendre maintenant, ou null si tous sont libres.
+func wanted(j: Dictionary) -> bool:
+	return rules.quest != "order" or jewels.find(j) == got
+
+func heading_home() -> bool:
+	return rules.quest == "home" and got >= jewels.size()
+
+func _lose_time(why: String) -> void:
+	dead = 1.0
+	time_left = maxf(0.0, time_left - 3.0)
+	path.clear()
+	fx.shake(6.0)
+	fx.popup(Vector2(PW / 2, 200), why, Color("ff5a7a"), 28)
+
+func _crumble(delta: float) -> void:
+	if rules.land != "crumble":
+		return
+	var q := Vector2i(me.p.floor())
+	if not me.air and cells.has(q) and cells[q].k == "bridge" and not shaky.has(q):
+		shaky[q] = CRUMBLE
+		flats[q] = cells[q].h
+		Sfx.play("tick", 0.6)
+	for k in shaky.keys():
+		var was: float = shaky[k]
+		shaky[k] = was - delta
+		var h: Array = flats[k]
+		if was > 0.0 and shaky[k] <= 0.0:
+			put(k.x, k.y, h.map(func(z: float) -> float: return z - 9.0), "bridge")
+			fx.puff(scr(Vector2(k) + Vector2(0.5, 0.5), h[0]), Color(0.7, 0.65, 0.95, 0.7), 4)
+		elif shaky[k] <= -GONE:
+			put(k.x, k.y, h, "bridge")
+			shaky.erase(k)
+			flats.erase(k)
+
+func _foes(delta: float) -> void:
+	was_hit = maxf(0.0, was_hit - delta)
+	for b in balls:
+		var old: Vector2 = b.p
+		b.a += b.w * delta
+		b.p = b.c + Vector2.from_angle(b.a) * PATROL_R
+		var d: Vector2 = (b.p - old) / 0.45
+		var s := Vector2(d.x - d.y, (d.x + d.y) * 0.7)
+		if d.length() < 1.0 and s.length() > 0.0001:
+			b.basis = (Basis(Vector3(-s.y, s.x, 0).normalized(), s.length() * 0.8) * b.basis).orthonormalized()
+		var to: Vector2 = me.p - b.p
+		if was_hit <= 0.0 and to.length() < 0.8 and absf(height(b.p) - me.z) < 0.9:
+			was_hit = 0.5
+			me.v = to.normalized() * 7.0
+			fx.shake(6.0)
+			fx.burst(scr(me.p, me.z), Color("ff5a5a"), 10, 200.0)
+			Sfx.play("bump")
+	if rules.foe == "ghost":
+		path.append([time, me.p, me.z])
+		while path.size() > 1 and path[1][0] < time - LAG:
+			path.pop_front()
+		if path[0][0] <= time - LAG + 0.05 and inv <= 0.0 and path[0][1].distance_to(me.p) < 0.5 and absf(path[0][2] - me.z) < 0.8:
+			Sfx.play("hurt")
+			_lose_time("BOUH ! -3 s" if SaveSystem.lang == "fr" else "BOO! -3 s")
 
 func _physics_process(delta: float) -> void:
 	time += delta
@@ -166,10 +265,33 @@ func _physics_process(delta: float) -> void:
 		level_lost.emit()
 
 func _play(delta: float) -> void:
-	var turbo := Input.is_action_pressed("ui_accept")
+	var key := Input.is_action_pressed("ui_accept")
+	var turbo: bool = key and rules.top == "turbo"
 	var c: Variant = cell_at(me.p)
 	var icy: bool = c != null and c.k == "ice"
-	roll(me, input_iso() * (15.0 if not turbo else 23.0) * (0.55 if icy else 1.0), 2.4 if not icy else 0.7, delta)
+	var push := 15.0 if not turbo else 23.0
+	var drag := 2.4
+	if rules.land == "ice":
+		push *= 0.75
+		drag = 1.2
+	if rules.top == "crazy":
+		push = push * 1.3 if not key else 6.0
+		drag = drag * 0.75 if not key else 7.0
+	if icy:
+		push *= 0.55
+		drag = minf(drag, 0.7)
+	if rules.top == "jump" and not me.air and Input.is_action_just_pressed("ui_accept"):
+		me.air = true
+		me.drop = me.z
+		me.vz = 8.0
+		me.z += 0.05
+		Sfx.play("jump")
+		fx.puff(scr(me.p, me.z), Color(1, 1, 1, 0.6), 4)
+	roll(me, input_iso() * push, drag, delta)
+	_crumble(delta)
+	_foes(delta)
+	if dead > 0.0:
+		return
 	for q in props:
 		var d: Vector2 = me.p - q.p
 		if d.length() < 0.55 and not me.air:
@@ -184,20 +306,17 @@ func _play(delta: float) -> void:
 		Sfx.play("bump")
 		fx.puff(scr(me.p, me.z), Color(1, 1, 1, 0.6), 5)
 	if me.air and me.z < me.drop - 4.5:
-		dead = 1.0
-		time_left = maxf(0.0, time_left - 3.0)
-		fx.shake(6.0)
-		fx.popup(Vector2(PW / 2, 200), "-3 s", Color("ff5a7a"), 28)
+		_lose_time("-3 s")
 		return
 	if not me.air and c != null and not icy:
 		var inside := true
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			var h := height(me.p + d)
 			inside = inside and absf(h - me.z) < 0.1
-		if inside:
+		if inside and c.k != "bridge":
 			safe = me.p
 	for j in jewels:
-		if not j.got and j.p.distance_to(me.p) < 0.75 and absf(j.z - me.z) < 0.9:
+		if not j.got and wanted(j) and j.p.distance_to(me.p) < 0.75 and absf(j.z - me.z) < 0.9:
 			j.got = true
 			got += 1
 			time_left = minf(full, time_left + 2.0)
@@ -207,7 +326,7 @@ func _play(delta: float) -> void:
 			fx.ring(at, Color("4af0e0"), 60.0)
 			fx.burst(at, Color("4af0e0"), 16)
 			fx.popup(at + Vector2(0, -20), "%d/%d" % [got, jewels.size()], Color("b5fff6"), 20)
-	if got >= jewels.size():
+	if got >= jewels.size() and (rules.quest != "home" or me.p.distance_to(base) < 1.1):
 		finished = true
 		GameManager.add_score(500 + int(time_left) * 15)
 		for i in 7:
@@ -238,18 +357,49 @@ func _draw() -> void:
 				shadow(at, 13.0)
 				var w := absf(cos(time * 2.2 + j.p.x))
 				draw_circle(at + Vector2(0, -30), 26.0, Color(0.3, 1, 0.9, 0.13 + 0.05 * sin(time * 5.0)))
-				draw_texture_rect(_tex("jewel"), Rect2(at + Vector2(-17 * w - 2, -52 + sin(time * 3.0) * 4.0), Vector2(34 * w + 4, 40)), false)])
+				draw_texture_rect(_tex("jewel"), Rect2(at + Vector2(-17 * w - 2, -52 + sin(time * 3.0) * 4.0), Vector2(34 * w + 4, 40)), false, Color.WHITE if wanted(j) else Color(0.5, 0.45, 0.6, 0.75))
+				if rules.quest == "order":
+					UiTheme.text(self, at + Vector2(0, -60), str(jewels.find(j) + 1), 20, Color("ffe066") if wanted(j) else Color("c0b8e0"), 0)])
 	for q in props:
 		things.append([q.p, height(q.p), func(at):
 			shadow(at, 17.0)
 			draw_texture_rect(_tex(q.k), Rect2(at + Vector2(-26, -70), Vector2(52, 72)), false)])
+	for b in balls:
+		things.append([b.p, height(b.p), func(at):
+			shadow(at, 15.0)
+			draw_ball(at, 17.0, b.basis, Color("d83048"), Color("ffe0e0"))])
+	if rules.foe == "ghost" and not path.is_empty() and path[0][0] <= time - LAG + 0.05:
+		things.append([path[0][1], path[0][2], func(at):
+			draw_circle(at + Vector2(0, -22), 27.0, Color(0.7, 0.3, 1.0, 0.25))
+			draw_texture_rect(_tex("gyro%d" % (int(spin) % 4)), Rect2(at + Vector2(-23, -47), Vector2(46, 50)), false, Color(0.75, 0.3, 1.0, 0.75))])
+	if rules.quest == "home":
+		things.append([base, height(base), func(at):
+			var on := heading_home()
+			for i in 3:
+				var k := fposmod(time * 0.8 + i / 3.0, 1.0)
+				draw_set_transform(at + fx.offset, 0.0, Vector2(1, 0.5))
+				draw_arc(Vector2.ZERO, 16.0 + 30.0 * k, 0, TAU, 32, Color(Color("ffe066") if on else Color("8a7ac0"), 1.0 - k), 4.0)
+				draw_set_transform(fx.offset)])
 	things.append([me.p, me.z, _draw_me])
 	draw_land(things)
 	draw_set_transform(Vector2.ZERO)
+	if rules.land == "dark":
+		_draw_eclipse()
 	fx.draw(self, fx.offset)
 	if not finished:
 		_draw_arrow()
 	_draw_hud()
+
+## Éclipse : un halo autour de la toupie, et les joyaux qui luisent.
+func _draw_eclipse() -> void:
+	var at := scr(me.p, me.z) + Vector2(0, -20)
+	var t := Art._texture("spindizzy_dark", [[0.0, Color(0.02, 0.0, 0.08, 0)], [0.07, Color(0.02, 0.0, 0.08, 0.05)], [0.17, Color(0.02, 0.0, 0.08, 0.92)], [1.0, Color(0.02, 0.0, 0.08, 0.95)]], true, Vector2(0.5, 0.5), Vector2(1.0, 0.5), Vector2i(256, 256))
+	draw_texture_rect(t, Rect2(at - Vector2(1150, 1150), Vector2(2300, 2300)), false)
+	for j in jewels:
+		if not j.got:
+			Art.glow(self, scr(j.p, j.z) + Vector2(0, -30), 30, Color(0.3, 1, 0.9, 0.8))
+	for b in balls:
+		Art.glow(self, scr(b.p, height(b.p)) + Vector2(0, -16), 26, Color(1, 0.25, 0.3, 0.8))
 
 func _draw_me(at: Vector2) -> void:
 	var g := height(me.p)
@@ -264,9 +414,9 @@ func _draw_me(at: Vector2) -> void:
 
 ## Flèche autour de la toupie vers le joyau le plus proche, s'il est hors de vue.
 func _draw_arrow() -> void:
-	var best: Variant = null
+	var best: Variant = {"p": base, "z": height(base)} if heading_home() else null
 	for j in jewels:
-		if not j.got and (best == null or j.p.distance_to(me.p) < best.p.distance_to(me.p)):
+		if not j.got and wanted(j) and (best == null or j.p.distance_to(me.p) < best.p.distance_to(me.p)):
 			best = j
 	if best == null:
 		return

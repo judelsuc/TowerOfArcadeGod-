@@ -5,10 +5,19 @@ const INFO := {
 	"title_en": "Mud Royale",
 	"fr": "Flèches : Droite accélère, Gauche freine, en l'air pencher   Espace : turbo",
 	"en": "Arrows: Right gas, Left brake, lean in the air   Space: turbo",
-	"goal_fr": "Atteins l'arrivée à temps. Retombe à plat, gare à la surchauffe du turbo.",
-	"goal_en": "Reach the finish in time. Land level and don't overheat the turbo.",
+	"goal_fr": "Atteins l'arrivée à temps. Retombe à plat, gare à la surchauffe.",
+	"goal_en": "Reach the finish in time. Land level and don't overheat.",
 }
 
+const RULES := {
+	"goal": [["clock", "", ""], ["flips", "fais aussi 2 saltos", "also land 2 flips"], ["stars", "attrape assez d'étoiles en vol", "catch enough stars mid-air"], ["first", "premier ou rien", "first place or nothing"]],
+	"ground": [["dirt", "", ""], ["moon", "gravité lunaire", "moon gravity"], ["swamp", "marécage : saute la boue", "swamp: jump the mud"]],
+	"engine": [["turbo", "", ""], ["earned", "turbo à gagner : sauts parfaits, saltos", "earn turbo: perfect jumps, flips"], ["jammed", "turbo coincé : Espace pour souffler", "turbo stuck on: Space to cool down"]],
+	"risk": [["none", "", ""], ["boulder", "un rocher géant te poursuit", "a giant boulder chases you"], ["eggs", "six œufs à bord : atterris à plat", "six eggs: land level"], ["fragile", "trois chutes et c'est fini", "three crashes and it's over"]],
+}
+const FLIPS := 2
+const STAR_R := 58.0
+const BOULDER_R := 120.0
 const PW := 960.0
 const PH := 540.0
 const ART := "res://assets/sprites/motocross/"
@@ -36,17 +45,42 @@ var turbo := false
 var cam := Vector2.ZERO
 var man := StickMan.new()
 
+var rules: Dictionary = {}
+var grav := G
+var spin := 3.9               # vitesse de rotation en l'air
+var flips_done := 0
+var stars: Array = []         # {p, got}
+var stars_got := 0
+var stars_need := 0
+var lives := 6                # œufs ou chutes permises
+var boulder := -1100.0
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	rng.seed = data.seed + 6060
 	time_left = data.params.get("mx_time", 60.0)
+	rules = data.params.rules
 	length = time_left * 300.0
+	match rules.ground:
+		"moon":
+			grav = G * 0.55
+			spin = 3.1
+		"swamp":
+			length *= 0.85
+	if rules.engine == "earned":
+		length *= 0.84 if rules.goal != "flips" else 0.95
+		heat = 1.0 if rules.goal != "flips" else 0.4
+	if rules.goal == "flips":
+		spin *= 2.25
+		length *= 0.95
+	if rules.risk == "fragile":
+		lives = 3
 	_build()
 	me = _bike(140.0, "hero.svg", VMAX)
 	for i in 3:
-		rivals.append(_bike(200.0 + i * 60.0, ["rival_blue.svg", "rival_green.svg", "rival_violet.svg"][i], rng.randf_range(350, 420)))
+		rivals.append(_bike(200.0 + i * 60.0, ["rival_blue.svg", "rival_green.svg", "rival_violet.svg"][i], rng.randf_range(350, 420) if rules.goal != "first" else rng.randf_range(325, 372)))
 	cam = _cam_target()
 
 func _bike(x: float, img: String, top: float) -> Dictionary:
@@ -57,6 +91,10 @@ func _bike(x: float, img: String, top: float) -> Dictionary:
 func _build() -> void:
 	var pts: Array = [Vector2(0, 0), Vector2(700, 0)]
 	var kinds := [0, 1, 2, 3, 4, 5, 6]
+	if rules.ground == "swamp":
+		kinds = [0, 2, 3, 4, 6] if rules.goal != "flips" else [0, 7, 4, 7, 6]
+	elif rules.goal == "flips":
+		kinds = [7, 3, 4, 7, 5, 6, 7]
 	var bag: Array = []
 	while pts[-1].x < length - 1200.0:
 		if bag.is_empty():
@@ -79,11 +117,29 @@ func _build() -> void:
 			5:
 				mud.append(Vector2(pts[-1].x + 40.0, pts[-1].x + 40.0 + 240.0 * s))
 				add = [[330, 0]]
+			7: add = [[240, 185], [70, 30], [330, 0]]
 			6: add = [[190, 125], [250, 40], [140, 105], [240, 0]]
+		for i in add.size():
+			# étoiles au-dessus de chaque lèvre de tremplin
+			var high: float = add[i][1]
+			var next: float = add[i + 1][1] if i + 1 < add.size() else 0.0
+			if rules.goal == "stars" and high > 60.0 and next <= high:
+				var lip: float = pts[-1].x
+				for j in i + 1:
+					lip += add[j][0] * s
+				if stars.is_empty() or lip - stars[-1].p.x > 260.0:
+					for j in 2:
+						stars.append({"p": Vector2(lip + 50.0 + j * 75.0, BASE - high * minf(s, 1.1) - 78.0 - j * 16.0), "got": false})
+		if rules.ground == "swamp" and add.size() > 1:
+			var total := 0.0
+			for a in add:
+				total += a[0] * s
+			mud.append(Vector2(pts[-1].x + total - 40.0, pts[-1].x + total + 130.0))
 		for a in add:
 			pts.append(Vector2(pts[-1].x + a[0] * s, a[1] * minf(s, 1.1)))
 		pts.append(Vector2(pts[-1].x + rng.randf_range(160, 340), 0))
 	pts.append(Vector2(length + 2000.0, 0))
+	stars_need = int(stars.size() * 0.4)
 	var raw := PackedFloat32Array()
 	var k := 0
 	for i in int((length + 1900.0) / CELL):
@@ -128,19 +184,33 @@ func _physics_process(delta: float) -> void:
 		return
 	time_left -= delta
 	hot = maxf(0.0, hot - delta)
-	turbo = Input.is_action_pressed("ui_accept") and hot <= 0.0 and me.crash <= 0.0
-	heat = clampf(heat + (0.34 if turbo else -0.3) * delta, 0.0, 1.0)
-	if heat >= 1.0 and turbo:
-		hot = 2.0
-		fx.popup(_scr(Vector2(me.x, me.y - 100)), "SURCHAUFFE !" if SaveSystem.lang == "fr" else "OVERHEAT!", Color("ff6b4a"), 18)
+	var key := Input.is_action_pressed("ui_accept")
+	match rules.engine:
+		"earned":
+			# la jauge est une réserve : elle ne se remplit qu'avec de beaux sauts
+			turbo = key and heat < 1.0 and me.crash <= 0.0
+			heat = minf(1.0, heat + (0.4 * delta if turbo else 0.0))
+		_:
+			turbo = (key != (rules.engine == "jammed")) and hot <= 0.0 and me.crash <= 0.0
+			heat = clampf(heat + (0.34 if turbo else -0.3) * delta, 0.0, 1.0)
+			if heat >= 1.0 and turbo:
+				hot = 2.0
+				fx.popup(_scr(Vector2(me.x, me.y - 100)), "SURCHAUFFE !" if SaveSystem.lang == "fr" else "OVERHEAT!", Color("ff6b4a"), 18)
 	var dir := Input.get_axis("ui_left", "ui_right")
 	var gas := maxf(dir, 1.0 if turbo else dir)
+	if rules.engine == "jammed" and dir <= 0.0:
+		gas = dir           # le moteur hurle, mais il faut embrayer pour avancer
 	if hot > 0.0:
 		gas = minf(gas, 0.0)
 	_step(me, delta, gas, dir, TURBO if turbo else VMAX)
 	Sfx.engine(me.vx / VMAX, 1.3)
 	cam = cam.lerp(_cam_target(), 1.0 - exp(-8.0 * delta))
-	if me.x >= length:
+	_extras(delta)
+	if finished:
+		return
+	if me.x >= length and not _goal_met():
+		_lose("IL EN MANQUAIT !" if SaveSystem.lang == "fr" else "NOT ENOUGH!")
+	elif me.x >= length:
 		finished = true
 		var place := 1 + rivals.filter(func(r): return r.x > me.x).size()
 		GameManager.add_score(500 + int(time_left) * 10 + (4 - place) * 100)
@@ -149,8 +219,55 @@ func _physics_process(delta: float) -> void:
 		level_won.emit()
 	elif time_left <= 0.0:
 		time_left = 0.0
-		finished = true
-		level_lost.emit()
+		_lose("")
+
+func _goal_met() -> bool:
+	match rules.goal:
+		"flips":
+			return flips_done >= FLIPS
+		"stars":
+			return stars_got >= stars_need
+		"first":
+			return rivals.all(func(r: Dictionary) -> bool: return r.x <= me.x)
+	return true
+
+func _lose(why: String) -> void:
+	finished = true
+	if why != "":
+		fx.popup(Vector2(PW / 2, 200), why, Color("ff6b4a"), 28)
+	level_lost.emit()
+
+## Étoiles et rocher.
+func _extras(delta: float) -> void:
+	for s in stars:
+		if not s.got and s.p.distance_to(Vector2(me.x, me.y - 30.0)) < STAR_R:
+			s.got = true
+			stars_got += 1
+			Sfx.play("gem", 1.0 + stars_got % 5 * 0.08)
+			fx.burst(_scr(s.p), Color("ffe14a"), 10, 200.0, 4.0)
+			GameManager.add_score(25)
+	if rules.risk == "boulder":
+		boulder = maxf(boulder + 292.0 * delta, me.x - 950.0)
+		if boulder + BOULDER_R * 0.75 > me.x:
+			fx.boom(_scr(Vector2(me.x, me.y - 30)), 2.0)
+			fx.shake(18.0)
+			_lose("ÉCRASÉ !" if SaveSystem.lang == "fr" else "FLATTENED!")
+
+## Un œuf cassé ou une chute de trop.
+func _hurt(n: int) -> void:
+	if finished or not rules.risk in ["eggs", "fragile"]:
+		return
+	lives = maxi(0, lives - n)
+	if rules.risk == "eggs":
+		Sfx.play("glass")
+		fx.burst(_scr(Vector2(me.x - 30, me.y - 50)), Color("ffd94a"), 12, 220.0, 5.0)
+		fx.popup(_scr(Vector2(me.x, me.y - 120)), "CRAC !" if SaveSystem.lang == "fr" else "CRACK!", Color("fff4d0"), 20)
+	if lives <= 0:
+		_lose("PLUS D'ŒUFS !" if rules.risk == "eggs" and SaveSystem.lang == "fr" else "NO EGGS LEFT!" if rules.risk == "eggs" else "")
+
+func _refill(part: float) -> void:
+	if rules.engine == "earned":
+		heat = maxf(0.0, heat - part)
 
 func _step(b: Dictionary, delta: float, gas: float, lean: float, top: float) -> void:
 	b.roll += b.vx * delta / 15.0
@@ -163,10 +280,10 @@ func _step(b: Dictionary, delta: float, gas: float, lean: float, top: float) -> 
 		b.vy = 0.0
 		return
 	if b.air:
-		b.vy += G * delta
+		b.vy += grav * delta
 		b.x += b.vx * delta
 		b.y += b.vy * delta
-		b.w = lerpf(b.w, lean * 3.9, 1.0 - exp(-9.0 * delta))
+		b.w = lerpf(b.w, lean * spin, 1.0 - exp(-9.0 * delta))
 		if lean == 0.0 and b == me:
 			# sans action, la moto suit doucement sa trajectoire
 			b.a += clampf(wrapf(atan2(b.vy, b.vx) * 0.6 - b.a, -PI, PI), -0.8, 0.8) * delta
@@ -191,10 +308,10 @@ func _step(b: Dictionary, delta: float, gas: float, lean: float, top: float) -> 
 		fx.puff(_scr(Vector2(b.x - 34, b.y - 4)), Color(0.72, 0.5, 0.28, 0.45), 1)
 	b.vx = clampf(b.vx, 0.0, TURBO)
 	b.x += b.vx * delta
-	b.vy = b.vx * s + G * delta
+	b.vy = b.vx * s + grav * delta
 	var free: float = b.y + b.vy * delta
 	var g := gy(b.x)
-	if g > free + 0.6 and b.vx > 120.0:
+	if g > free + 0.15 and b.vx > 120.0:
 		b.air = true
 		b.y = free
 		b.w = 0.0
@@ -212,7 +329,7 @@ func _land(b: Dictionary) -> void:
 	if b != me:
 		b.a = atan(s)
 		return
-	var flips := int((absf(b.turn) + 0.9) / TAU)
+	var flips := int((absf(b.turn) + 1.3) / TAU)
 	if diff > 0.95:
 		b.crash = 1.7
 		b.vx *= 0.35
@@ -220,19 +337,24 @@ func _land(b: Dictionary) -> void:
 		fx.shake(9.0)
 		fx.popup(at + Vector2(0, -90), "CHUTE !" if SaveSystem.lang == "fr" else "CRASH!", Color("ff6b4a"), 20)
 		man.angles = StickMan.FALL_A.duplicate()
+		_hurt(2 if rules.risk == "eggs" else 1)
 		return
 	Sfx.play("bump", 0.9, -3.0)
 	fx.puff(at + Vector2(-20, 0), Color(0.72, 0.5, 0.28, 0.6), 7)
 	if flips > 0:
 		GameManager.add_score(150 * flips)
+		flips_done += flips
 		heat = 0.0
 		fx.popup(at + Vector2(0, -100), "SALTO x%d" % flips if SaveSystem.lang == "fr" else "FLIP x%d" % flips, Color("9dffb0"), 20)
 	elif diff < 0.22 and b.vy > 220.0:
 		GameManager.add_score(20)
 		b.vx = minf(b.vx + 60.0, TURBO)
+		_refill(0.4)
 		fx.popup(at + Vector2(0, -90), "PARFAIT" if SaveSystem.lang == "fr" else "PERFECT", Color("ffe66b"), 16)
 	elif diff > 0.5:
 		b.vx *= 0.7
+	if diff > 0.42 and rules.risk == "eggs":
+		_hurt(1)
 
 func _cam_target() -> Vector2:
 	return Vector2(clampf(me.x - 300.0 + me.vx * 0.12, 0.0, length + 500.0), clampf(me.y - 330.0, -170.0, 0.0))
@@ -262,6 +384,8 @@ func _stand(img: String, x: float, bottom: float, h: float, mod := Color.WHITE) 
 func _draw() -> void:
 	for i in 24:
 		draw_rect(Rect2(0, i * 20.0, PW, 21), Color("f4a04a").lerp(Color("fff0cc"), i / 23.0))
+	if rules.ground == "moon":
+		_draw_space()
 	draw_circle(Vector2(700, 150), 90, Color(1, 1, 0.85, 0.25))
 	draw_circle(Vector2(700, 150), 60, Color("fff6d0"))
 	for i in 4:
@@ -281,12 +405,57 @@ func _draw() -> void:
 			_stand("treeorange.png", x, 455.0 - cam.y * 0.6, 200.0)
 	draw_set_transform(fx.offset)
 	_draw_ground()
+	for s in stars:
+		if not s.got and absf(s.p.x - cam.x - PW / 2) < PW / 2 + 40.0:
+			var q := _scr(s.p) + Vector2(0, sin(time * 4.0 + s.p.x) * 4.0)
+			draw_circle(q, 27, Color(1, 0.9, 0.3, 0.25))
+			draw_colored_polygon(_star(q, 21.0), Color("7a4a08"))
+			draw_colored_polygon(_star(q, 16.0), Color("ffe14a"))
 	for r in rivals:
 		_draw_bike(r)
 	_draw_bike(me)
+	if rules.risk == "boulder":
+		_draw_boulder()
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, fx.offset)
 	_draw_hud()
+
+func _star(c: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(c + Vector2.from_angle(i * TAU / 10 - PI / 2 + sin(time * 2.0) * 0.2) * (r if i % 2 == 0 else r * 0.45))
+	return pts
+
+func _draw_space() -> void:
+	for i in 24:
+		draw_rect(Rect2(0, i * 20.0, PW, 21), Color("120c30").lerp(Color("8a4a7a"), i / 23.0))
+	for i in 70:
+		draw_circle(Vector2(fposmod(i * 211.0 - cam.x * 0.02, PW), fmod(i * 67.0, 330.0)), 1.0 + i % 2, Color(1, 1, 1, 0.5 + 0.5 * sin(time * 2.0 + i)))
+	draw_circle(Vector2(250, 130), 56, Color("3f8fe8"))
+	for q in [Vector2(-18, -14), Vector2(14, 10), Vector2(-6, 28)]:
+		draw_circle(Vector2(250, 130) + q, 14, Color("5cc86a"))
+
+func _draw_boulder() -> void:
+	var c := Vector2(boulder, gy(boulder) - BOULDER_R * 0.9) - cam
+	if c.x < -BOULDER_R:
+		# hors de l'écran : une alerte dit à quelle distance il est
+		var near := clampf(1.0 - (me.x - boulder - 300.0) / 650.0, 0.0, 1.0)
+		var q := Vector2(34, 300)
+		draw_circle(q, 24 + 6 * near * sin(time * 14.0), Color(0.9, 0.2, 0.1, 0.5 + 0.5 * near))
+		UiTheme.text(self, q + Vector2(0, 10), "!", 26, Color.WHITE, 0)
+		return
+	var rot := boulder / BOULDER_R
+	draw_circle(c, BOULDER_R, Color("2c2224"))
+	draw_circle(c, BOULDER_R - 6, Color("7a6a62"))
+	draw_circle(c + Vector2(-22, -26), BOULDER_R * 0.66, Color("93827a"))
+	for i in 7:
+		var q := c + Vector2.from_angle(rot + i * 0.9) * BOULDER_R * (0.35 + 0.08 * (i % 5))
+		draw_circle(q, 15 - i % 3 * 3, Color("5c4e48"))
+	for i in 3:
+		var q := c + Vector2.from_angle(rot + i * TAU / 3) * BOULDER_R * 0.7
+		draw_line(q, q + Vector2.from_angle(rot + i * 2.0) * 36, Color("4a3e3a"), 5.0)
+	if int(time * 30) % 2 == 0:
+		fx.puff(Vector2(c.x + 60, gy(boulder) - cam.y), Color(0.6, 0.5, 0.4, 0.5), 1)
 
 func _draw_ground() -> void:
 	for p in props:
@@ -351,6 +520,11 @@ func _draw_bike(b: Dictionary) -> void:
 		draw_set_transform(p + Vector2(k * WHEEL, -14.0).rotated(ang) + fx.offset, ang + b.roll)
 		draw_texture_rect(_tex("wheel.svg"), Rect2(-15, -15, 30, 30), false)
 	draw_set_transform(p + fx.offset, ang)
+	if b == me and rules.risk == "eggs":
+		draw_rect(Rect2(-56, -64, 34, 22), Color("3a2410"))
+		draw_rect(Rect2(-54, -62, 30, 18), Color("b07a3c"))
+		for i in mini(3, lives):
+			draw_circle(Vector2(-48 + i * 9, -65), 6, Color("fff4e0"))
 	if b == me and turbo:
 		var f := 18.0 + 10.0 * sin(time * 50.0)
 		draw_colored_polygon(PackedVector2Array([Vector2(-42, -32), Vector2(-42, -24), Vector2(-46 - f, -29)]), Color("ffb02e"))
@@ -369,8 +543,35 @@ func _draw_hud() -> void:
 	for r in rivals:
 		draw_circle(Vector2(120 + 320 * clampf(r.x / length, 0, 1), 23), 4, Color("1a1626"))
 	UiTheme.text(self, Vector2(470, 32), "TURBO", 14, Color("ff6b4a") if hot > 0.0 and int(time * 8) % 2 == 0 else Color.WHITE)
-	UiTheme.bar(self, Rect2(552, 16, 130, 14), 1.0 if hot > 0.0 else heat, Color("4fd07a").lerp(Color("ff4a3a"), heat) if hot <= 0.0 else Color("ff4a3a"))
+	UiTheme.bar(self, Rect2(552, 16, 130, 14), 1.0 if hot > 0.0 else 1.0 - heat if rules.engine == "earned" else heat, Color("60d0ff") if rules.engine == "earned" else Color("4fd07a").lerp(Color("ff4a3a"), heat) if hot <= 0.0 else Color("ff4a3a"))
 	UiTheme.text(self, Vector2(815, 32), "%d km/h" % int(me.vx * 0.25), 14, Color.WHITE, 1)
 	UiTheme.text(self, Vector2(PW - 14, 33), "%d s" % int(ceil(time_left)), 18, Color("ffe066") if time_left > 8.0 or int(time * 4) % 2 == 0 else Color("ff5050"), 1)
+	var goal_txt := ""
+	match rules.goal:
+		"flips":
+			goal_txt = ("SALTOS %d/%d" if fr else "FLIPS %d/%d") % [mini(flips_done, FLIPS), FLIPS]
+		"stars":
+			goal_txt = ("ÉTOILES %d/%d" if fr else "STARS %d/%d") % [stars_got, stars_need]
+		"first":
+			goal_txt = "1er OBLIGATOIRE" if fr else "MUST BE 1st"
+	if goal_txt != "":
+		UiTheme.text(self, Vector2(14, 72), goal_txt, 18, Color("7dff8a") if _goal_met() else Color("ffe066"))
+	if rules.risk in ["eggs", "fragile"]:
+		for i in lives:
+			var q := Vector2(PW - 24 - i * 28, 66)
+			if rules.risk == "eggs":
+				draw_set_transform(q, 0.0, Vector2(0.8, 1.05))
+				draw_circle(Vector2.ZERO, 13, Color("3a2410"))
+				draw_circle(Vector2.ZERO, 10.5, Color("fff4e0"))
+				draw_set_transform(Vector2.ZERO)
+			else:
+				_heart(q)
 	if time < 2.0:
 		UiTheme.text(self, Vector2(PW / 2, 170), "GO !", 34, Color("7dff8a"), 0)
+
+func _heart(q: Vector2) -> void:
+	for s in [[1.35, Color("3a1020")], [1.0, Color("ff5060")]]:
+		var k: float = s[0]
+		draw_circle(q + Vector2(-5, -3) * k, 6 * k, s[1])
+		draw_circle(q + Vector2(5, -3) * k, 6 * k, s[1])
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-10.5, 0) * k, q + Vector2(10.5, 0) * k, q + Vector2(0, 12) * k]), s[1])

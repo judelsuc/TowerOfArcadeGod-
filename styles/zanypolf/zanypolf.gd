@@ -1,15 +1,26 @@
 extends StyleBase
 ## Mini-golf farfelu vu de dessus : trois trous tirés au sort, chacun avec sa machine loufoque.
+## La variation choisit l'objectif, la balle, le caprice du trou et le terrain.
 
 const INFO := {
 	"title": "Golf de Travers",
 	"title_en": "Wonky Golf",
 	"fr": "Glisser en arrière puis relâcher : frapper la balle",
 	"en": "Drag back and release: hit the ball",
-	"goal_fr": "Rentre la balle dans les 3 trous sans dépasser le nombre de coups.",
-	"goal_en": "Sink the ball in all 3 holes within the stroke limit.",
+	"goal_fr": "Rentre la balle dans les 3 trous avant d'être à court de coups (ou de temps).",
+	"goal_en": "Sink the ball in all 3 holes before you run out of strokes (or time).",
 }
 
+const RULES := {
+	"aim": [["sink", "", ""], ["star", "l'étoile ouvre le trou", "the star opens the hole"], ["clock", "coups illimités contre la montre", "unlimited strokes, against the clock"]],
+	"ball": [["plain", "", ""], ["rubber", "balle super rebond", "super bouncy ball"], ["bowling", "boule de bowling", "bowling ball"], ["brake", "touche l'écran : la balle freine", "tap while rolling: brake"]],
+	"cup": [["fixed", "", ""], ["walk", "le trou se promène", "the hole wanders"], ["mole", "une taupe bouche le trou", "a mole plugs the hole"]],
+	"green": [["grass", "", ""], ["ice", "patinoire", "ice rink"], ["slope", "terrain en pente", "sloping ground"], ["night", "golf de nuit", "night golf"]],
+}
+const MOLE := 3.0
+const MOLE_UP := 1.35         # la taupe sort la tête ce temps-là
+const SLOPE := 78.0
+const CLOCK := 75.0
 const PW := 960.0
 const PH := 540.0
 const ART := "res://assets/sprites/zanypolf/"
@@ -65,6 +76,14 @@ var wait := 0.0
 var intro := 2.2
 var trail: Array = []
 
+var rules: Dictionary = {}
+var cup := Vector2.ZERO       # milieu du va-et-vient du trou
+var sway := Vector2.ZERO
+var star := Vector2.INF
+var slope := Vector2.ZERO
+var time_left := CLOCK
+var braked := false
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -75,6 +94,16 @@ func setup(data: LevelData) -> void:
 		var k: String = keys[rng.randi_range(0, keys.size() - 1)]
 		keys.erase(k)
 		course.append([k, rng.randf() < 0.5, rng.randf() < 0.5])
+	rules = data.params.rules
+	match rules.aim:
+		"star":
+			left += 5
+		"clock":
+			left = 99
+	if rules.ball == "bowling":
+		left += 1
+	if rules.cup != "fixed" or rules.green == "ice":
+		left += 1
 	_load(0)
 
 func _load(i: int) -> void:
@@ -149,11 +178,51 @@ func _load(i: int) -> void:
 			var x: int = map[y].find("G")
 			if x >= 0:
 				gate = [O + Vector2(x, y) * C, O + Vector2(x + 2, y + 1) * C]
-	ball = {"p": start, "v": Vector2.ZERO, "tp": 0.0, "hit": -1}
+	_place_rules()
+	ball = new_ball(start, Vector2.ZERO, false)
 	last = start
 	shots = 0
 	state = "aim"
 	intro = 2.2
+
+func new_ball(p: Vector2, v: Vector2, got: bool) -> Dictionary:
+	return {"p": p, "v": v, "tp": 0.0, "hit": -1, "star": got}
+
+func _free(p: Vector2) -> bool:
+	return cell(p) in [".", "s", "S", "H"]
+
+func _place_rules() -> void:
+	cup = hole
+	sway = Vector2.ZERO
+	star = Vector2.INF
+	slope = Vector2.ZERO
+	if rules.cup == "walk":
+		for d in [Vector2(0, 1), Vector2(1, 0)]:
+			if _free(hole + d * C) and _free(hole - d * C):
+				sway = d * C * (1.5 if _free(hole + d * C * 2.0) and _free(hole - d * C * 2.0) else 0.9)
+				break
+		if sway == Vector2.ZERO:
+			for d in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+				if _free(hole + d * C):
+					cup = hole + d * C * 0.5
+					sway = d * C * 0.5
+					break
+	if rules.green == "slope":
+		slope = Vector2.from_angle(rng.randi_range(0, 7) * TAU / 8.0) * SLOPE
+	if rules.aim == "star":
+		var spots: Array = []
+		for y in range(1, 9):
+			for x in range(1, 19):
+				var m := O + (Vector2(x, y) + Vector2(0.5, 0.5)) * C
+				if map[y][x] in [".", "s"] and m.distance_to(start) > 170.0 and m.distance_to(hole) > 170.0:
+					spots.append(m)
+		star = spots[rng.randi_range(0, spots.size() - 1)]
+
+func hole_at(t: float) -> Vector2:
+	return cup + sway * sin(t * 1.1)
+
+func mole_up(t: float) -> bool:
+	return rules.cup == "mole" and kind != "burger" and fposmod(t, MOLE) < MOLE_UP
 
 func cell(p: Vector2) -> String:
 	var q := ((p - O) / C).floor()
@@ -174,6 +243,19 @@ func step_ball(b: Dictionary, dt: float, t: float) -> String:
 	var c := cell(b.p)
 	var drag := 0.55
 	var stop := 120.0
+	var bounce := 0.82
+	var at := hole_at(t)
+	if rules.ball == "rubber":
+		drag = 0.4
+		bounce = 1.0
+	elif rules.ball == "bowling":
+		drag = 0.4
+		bounce = 0.25
+	if rules.green == "ice":
+		drag *= 0.45
+		stop = 62.0
+	if slope != Vector2.ZERO:
+		b.v += slope * dt
 	if c == "s":
 		drag = 3.6
 		stop = 260.0
@@ -190,7 +272,7 @@ func step_ball(b: Dictionary, dt: float, t: float) -> String:
 	for i in n:
 		b.p += b.v * dt / n
 		for s in segs:
-			_wall(b, s[0], s[1], 0.82)
+			_wall(b, s[0], s[1], bounce)
 		if gate.size() > 0 and not gate_open(t):
 			var a: Vector2 = gate[0]
 			var z: Vector2 = gate[1]
@@ -216,18 +298,30 @@ func step_ball(b: Dictionary, dt: float, t: float) -> String:
 				if rel.dot(u) < 0.0:
 					b.v = rel.bounce(u) * 0.8 + w
 		if kind == "burger" and not burger_up(t):
-			var d: Vector2 = b.p - hole
+			var d: Vector2 = b.p - at
 			if d.length() < 44.0 + R:
 				var u := d.normalized() if d.length() > 0.1 else Vector2.LEFT
-				b.p = hole + u * (44.0 + R)
+				b.p = at + u * (44.0 + R)
 				if b.v.dot(u) < 0.0:
 					b.v = b.v.bounce(u) * 0.8
 				elif b.v.length() < 60.0:
 					b.v = u * 200.0
-		if b.p.distance_to(hole) < 17.0 and b.v.length() < 470.0:
-			return "hole"
-		if b.p.distance_to(hole) < 24.0:
-			b.v += (hole - b.p).normalized() * 700.0 * dt / n
+		if mole_up(t):
+			var d: Vector2 = b.p - at
+			if d.length() < 18.0 + R:
+				var u := d.normalized() if d.length() > 0.1 else Vector2.LEFT
+				b.p = at + u * (18.0 + R)
+				if b.v.dot(u) < 0.0:
+					b.v = b.v.bounce(u) * 0.8
+				elif b.v.length() < 60.0:
+					b.v = u * 180.0
+		elif star == Vector2.INF or b.star:
+			if b.p.distance_to(at) < 17.0 and b.v.length() < 470.0:
+				return "hole"
+			if b.p.distance_to(at) < 24.0:
+				b.v += (at - b.p).normalized() * 700.0 * dt / n
+		if not b.star and star != Vector2.INF and b.p.distance_to(star) < 24.0:
+			b.star = true
 	for q in portals:
 		if b.tp <= 0.0:
 			for k in 2:
@@ -257,12 +351,22 @@ func _physics_process(delta: float) -> void:
 	fx.update(delta)
 	queue_redraw()
 	intro = maxf(0.0, intro - delta)
+	if state != "sunk":
+		hole = hole_at(time)
+	if rules.aim == "clock" and not finished:
+		time_left -= delta
+		if time_left <= 0.0:
+			finished = true
+			state = "end"
+			level_lost.emit()
+			return
 	for b in bumps:
 		b.t = maxf(0.0, b.t - delta)
 	match state:
 		"roll":
 			var v0: Vector2 = ball.v
 			var p0: Vector2 = ball.p
+			var had: bool = ball.star
 			var r := step_ball(ball, delta, time)
 			trail.append(ball.p)
 			if trail.size() > 16:
@@ -279,6 +383,10 @@ func _physics_process(delta: float) -> void:
 			elif v0.length() > 160.0 and absf(v0.angle_to(ball.v)) > 0.3:
 				Sfx.play("tap")
 				fx.burst(ball.p, Color("ffe9c0"), 5, 110.0, 3.0)
+			if ball.star and not had:
+				Sfx.play("power")
+				fx.ring(star, Color("ffe066"), 60.0)
+				fx.burst(star, Color("ffe066"), 14, 220.0)
 			if r == "hole":
 				_sunk()
 			elif r == "water":
@@ -295,7 +403,7 @@ func _physics_process(delta: float) -> void:
 		"splash":
 			wait -= delta
 			if wait <= 0.0:
-				ball = {"p": last, "v": Vector2.ZERO, "tp": 0.0, "hit": -1}
+				ball = new_ball(last, Vector2.ZERO, ball.star)
 				_next_shot()
 		"sunk":
 			wait -= delta
@@ -323,13 +431,20 @@ func _sunk() -> void:
 		fx.burst(hole, Color.from_hsv(i / 4.0, 0.6, 1.0), 9, 260.0)
 	if hole_i >= course.size() - 1:
 		finished = true
-		GameManager.add_score(300 + left * 100)
+		GameManager.add_score(300 + mini(left, 12) * 100)
 		level_won.emit()
 
 func _unhandled_input(e: InputEvent) -> void:
 	_pointer(e)
 
 func _pointer(e: InputEvent) -> void:
+	if state == "roll" and rules.ball == "brake" and not braked and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		braked = true
+		ball.v *= 0.06
+		Sfx.play("tick", 0.6)
+		fx.puff(ball.p, Color(1, 1, 1, 0.8), 6)
+		fx.ring(ball.p, Color("ff7a5a"), 34.0)
+		return
 	if finished or state != "aim":
 		drag_from = Vector2.INF
 		pull = Vector2.ZERO
@@ -352,12 +467,14 @@ func get_local_mouse(p: Vector2) -> Vector2:
 
 func shot_speed(d: Vector2) -> Vector2:
 	var k := clampf(d.length() / PULL, 0.0, 1.0)
-	return -d.normalized() * VMAX * (0.08 + 0.92 * k * k * 0.55 + 0.92 * k * 0.45)
+	return -d.normalized() * VMAX * (0.85 if rules.ball == "bowling" else 1.0) * (0.08 + 0.92 * k * k * 0.55 + 0.92 * k * 0.45)
 
 func _shoot(v: Vector2) -> void:
 	ball.v = v
 	shots += 1
-	left -= 1
+	braked = false
+	if rules.aim != "clock":
+		left -= 1
 	state = "roll"
 	intro = 0.0
 	Sfx.play("kick")
@@ -396,9 +513,17 @@ func _draw() -> void:
 		for x in 20:
 			_floor(x, y)
 	_draw_props()
+	_draw_slope()
 	draw_circle(hole + Vector2(0, 1), 17, Color("2c7a3a"))
 	draw_circle(hole, 15, Color("1a1626"))
 	draw_circle(hole + Vector2(0, 3), 12, Color("0d0a14"))
+	if sway != Vector2.ZERO:
+		draw_line(cup - sway, cup + sway, Color(0.1, 0.1, 0.15, 0.25), 4.0, true)
+	if star != Vector2.INF and not ball.star:
+		for k in [0.785, -0.785]:
+			draw_line(hole - Vector2.from_angle(k) * 15.0, hole + Vector2.from_angle(k) * 15.0, Color("ff4a4a"), 5.0, true)
+	if mole_up(time):
+		_draw_mole()
 	for q in portals:
 		for k in 2:
 			draw_circle(q[k], 26 + sin(time * 4.0) * 2.0, Color(q[2], 0.35))
@@ -411,7 +536,9 @@ func _draw() -> void:
 		draw_circle(trail[i], R * 0.7 * i / trail.size(), Color(1, 1, 1, 0.4 * i / trail.size()))
 	if state in ["aim", "roll", "end"]:
 		draw_circle(ball.p + Vector2(3, 5), R, Color(0, 0, 0, 0.25))
-		_mid("ball", ball.p, 24.0, ball.p.x * 0.08)
+		_mid("ball", ball.p, 24.0, ball.p.x * 0.08, {"rubber": Color("ff7ac0"), "bowling": Color("4a4a72")}.get(rules.ball, Color.WHITE))
+		if rules.ball == "brake" and state == "roll":
+			draw_arc(ball.p, 15.0, 0, TAU, 24, Color("ff7a5a") if not braked else Color(0.5, 0.5, 0.5, 0.6), 3.0, true)
 	elif state == "sunk" and wait > 1.4:
 		_mid("ball", hole, 24.0 * (wait - 1.4) / 0.3)
 	if pivot != Vector2.INF:
@@ -423,7 +550,18 @@ func _draw() -> void:
 		_draw_burger()
 	if gate.size() > 0:
 		_draw_mill()
+	if star != Vector2.INF and not ball.star:
+		var pts := PackedVector2Array()
+		var s := 15.0 + sin(time * 5.0) * 2.0
+		for i in 10:
+			pts.append(star + Vector2.from_angle(time + i * PI / 5.0) * (s if i % 2 == 0 else s * 0.48))
+		draw_circle(star, 26.0, Color(1, 0.9, 0.3, 0.3))
+		draw_colored_polygon(pts, Color("ffd52e"))
+		pts.append(pts[0])
+		draw_polyline(pts, Color("1a1626"), 2.5, true)
 	draw_set_transform(Vector2.ZERO)
+	if rules.green == "night":
+		_draw_night()
 	fx.draw(self, fx.offset)
 	_draw_hud()
 
@@ -445,7 +583,9 @@ func _floor(x: int, y: int) -> void:
 		return
 	var p := O + Vector2(x, y) * C
 	var r := Rect2(p, Vector2(C, C))
-	draw_rect(r, Color("5fcf5a") if (x + y) % 2 == 0 else Color("53c04f"))
+	draw_rect(r, (Color("5fcf5a") if (x + y) % 2 == 0 else Color("53c04f")) if rules.green != "ice" else (Color("c8f0ff") if (x + y) % 2 == 0 else Color("b2e4fa")))
+	if rules.green == "ice" and (x * 3 + y * 5) % 4 == 0:
+		draw_line(p + Vector2(10, 32), p + Vector2(30, 12), Color(1, 1, 1, 0.8), 3.0, true)
 	match ch:
 		"s":
 			draw_rect(r, Color("ffe0a0"))
@@ -534,7 +674,7 @@ func _draw_aim() -> void:
 	var k := v.length() / VMAX
 	var col := Color("7dff8a").lerp(Color("ff4a4a"), k)
 	# trajectoire prévue sur un court trajet
-	var g := {"p": ball.p, "v": v, "tp": 0.0, "hit": -1}
+	var g := new_ball(ball.p, v, ball.star)
 	var dist := 0.0
 	var q: Vector2 = g.p
 	for i in 60:
@@ -552,12 +692,46 @@ func _draw_aim() -> void:
 	draw_circle(ball.p + d, 12, Color("1a1626"))
 	draw_circle(ball.p + d, 9, col)
 
+func _draw_slope() -> void:
+	if slope == Vector2.ZERO:
+		return
+	var d := slope.normalized()
+	var n := d.orthogonal()
+	for y in range(1, 9, 2):
+		for x in range(1, 19, 2):
+			if map[y][x] in [".", "S", "H"]:
+				var q := O + (Vector2(x, y) + Vector2(0.5, 0.5)) * C + d * (fposmod(time * 0.5, 1.0) - 0.5) * 20.0
+				draw_polyline(PackedVector2Array([q - d * 7.0 + n * 9.0, q + d * 5.0, q - d * 7.0 - n * 9.0]), Color(1, 1, 1, 0.38), 5.0, true)
+
+func _draw_mole() -> void:
+	var t := fposmod(time, MOLE)
+	var k := clampf(minf(t, MOLE_UP - t) * 7.0, 0.2, 1.0)
+	draw_circle(hole, 21.0 * k, Color("1a1626"))
+	draw_circle(hole, 18.0 * k, Color("8a5a3c"))
+	draw_circle(hole + Vector2(0, 5) * k, 8.0 * k, Color("f0c0a0"))
+	draw_circle(hole + Vector2(0, 1) * k, 4.0 * k, Color("ff6a8a"))
+	for s in [-1.0, 1.0]:
+		draw_circle(hole + Vector2(s * 7, -6) * k, 2.6 * k, Color("1a1626"))
+		draw_circle(hole + Vector2(s * 17, 7) * k, 5.0 * k, Color("f0c0a0"))
+
+## Nuit : une lampe autour de la balle, une loupiote au trou.
+func _draw_night() -> void:
+	var t := Art._texture("zanypolf_dark", [[0.0, Color(0.02, 0.02, 0.12, 0)], [0.07, Color(0.02, 0.02, 0.12, 0.1)], [0.16, Color(0.02, 0.02, 0.12, 0.8)], [1.0, Color(0.02, 0.02, 0.12, 0.82)]], true, Vector2(0.5, 0.5), Vector2(1.0, 0.5), Vector2i(256, 256))
+	draw_texture_rect(t, Rect2(ball.p - Vector2(1250, 1250), Vector2(2500, 2500)), false)
+	draw_circle(hole + Vector2(0, -60), 14.0, Color(1, 0.3, 0.3, 0.35))
+	draw_circle(hole + Vector2(0, -60), 6.0, Color("ff5a5a"))
+	if star != Vector2.INF and not ball.star:
+		draw_circle(star, 20.0, Color(1, 0.9, 0.3, 0.35))
+		draw_circle(star, 8.0, Color("ffe066"))
+
 func _draw_hud() -> void:
 	var fr := SaveSystem.lang == "fr"
 	draw_rect(Rect2(0, 0, PW, 40), Color(0.1, 0.08, 0.15, 0.85))
 	UiTheme.text(self, Vector2(14, 29), ("TROU %d/3" if fr else "HOLE %d/3") % (hole_i + 1), 18, Color("ffe066"))
 	UiTheme.text(self, Vector2(PW / 2, 28), NAMES[kind][0 if fr else 1], 16, Color.WHITE, 0)
-	for i in mini(left, 16):
+	if rules.aim == "clock":
+		UiTheme.text(self, Vector2(PW - 14, 30), "%d s" % ceili(maxf(0.0, time_left)), 22, Color("ff6b5a") if time_left < 15.0 else Color.WHITE, 1)
+	for i in mini(left, 16) if rules.aim != "clock" else 0:
 		_mid("ball", Vector2(PW - 20 - i * 17, 20), 18.0)
 	if left <= 3:
 		UiTheme.text(self, Vector2(PW - 90, 28), ("COUPS" if fr else "STROKES"), 14, Color("ff6b5a"), 1)

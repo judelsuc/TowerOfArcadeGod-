@@ -1,5 +1,6 @@
 extends BotBase
-## Cherche le plus court chemin de case en case vers le joyau le plus proche et le suit prudemment.
+## Cherche le plus court chemin de case en case vers le prochain joyau (ou la base) et le suit prudemment.
+## Évite les boules en patrouille et son propre fantôme, saute ou freine selon la toupie.
 
 var route: Array = []
 
@@ -20,6 +21,9 @@ func _cost(q: Vector2i) -> float:
 	for p in g.props:
 		if Vector2i(p.p.floor()) == q:
 			c += 20.0
+	for b in g.balls:
+		if b.p.distance_to(Vector2(q) + Vector2(0.5, 0.5)) < 1.3:
+			c += 3.0
 	return c
 
 func _plan() -> void:
@@ -31,8 +35,10 @@ func _plan() -> void:
 	var open: Array = [start]
 	var goals := {}
 	for j in g.jewels:
-		if not j.got:
+		if not j.got and g.wanted(j):
 			goals[Vector2i(j.p.floor())] = true
+	if g.heading_home():
+		goals[Vector2i(g.base.floor())] = true
 	while open.size() > 0:
 		var bi := 0
 		for i in open.size():
@@ -70,11 +76,27 @@ func tick(f: int) -> void:
 			to = Vector2(route[i]) + Vector2(0.5, 0.5)
 			break
 	for j in g.jewels:
-		if not j.got and j.p.distance_to(p) < 1.6 and absf(j.z - g.me.z) < 0.7:
+		if not j.got and g.wanted(j) and j.p.distance_to(p) < 1.6 and absf(j.z - g.me.z) < 0.7:
 			to = j.p
-	var want: Vector2 = (to - p).normalized() * 4.2
+	var want: Vector2 = (to - p).normalized() * (4.2 if g.rules.land != "ice" else 3.2)
+	# s'écarte de ce qui barre la route
+	var threats: Array = g.balls.map(func(b: Dictionary) -> Vector2: return b.p)
+	if g.rules.foe == "ghost" and g.path.size() > 100:
+		threats.append(g.path[mini(12, g.path.size() - 1)][1])
+	for t in threats:
+		var d: Vector2 = p - t
+		if d.length() < 1.5 and d.length() > 0.01 and g.time > 3.5:
+			want += d.normalized() * 3.0 * (1.5 - d.length())
 	var e: Vector2 = want - g.me.v
 	var s := Vector2(e.x - e.y, e.x + e.y)
 	axis_x(signf(s.x) if absf(s.x) > 0.7 else 0.0)
 	axis_y(signf(s.y) if absf(s.y) > 0.7 else 0.0)
-	hold("accept", s.length() > 4.5)
+	match g.rules.top:
+		"turbo":
+			hold("accept", s.length() > 4.5)
+		"crazy":
+			hold("accept", g.me.v.length() > 4.8 or g.me.v.dot(want) < 0.0 and g.me.v.length() > 1.5)
+		"jump":
+			for t in threats:
+				if p.distance_to(t) < 1.2 and g.cells.has(Vector2i((p + g.me.v * 0.6).floor())):
+					tap("accept")

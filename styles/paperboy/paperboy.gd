@@ -6,10 +6,20 @@ const INFO := {
 	"title_en": "Extra! Extra! Crash!",
 	"fr": "Flèches : diriger (Haut : pédaler, Bas : freiner)   Espace : lancer un journal",
 	"en": "Arrows: steer (Up: pedal, Down: brake)   Space: throw a paper",
-	"goal_fr": "Livre les maisons marquées d'un journal : vise la boîte ou la porte.",
-	"goal_en": "Deliver to houses marked with a paper: hit the mailbox or the door.",
+	"goal_fr": "Lance tes journaux sur les maisons marquées : la boîte ou la porte.",
+	"goal_en": "Throw your papers at the marked houses: mailbox or door.",
 }
 
+const RULES := {
+	"order": [["both", "", ""], ["mail", "boîte aux lettres seulement", "mailbox only"], ["grudge", "casse leurs vitres !", "no delivery: smash their windows!"]],
+	"paper": [["light", "", ""], ["heavy", "annuaires : lance de près", "phone books: throw from the pavement"], ["few", "journaux comptés, rien à ramasser", "papers are counted, no refills"]],
+	"street": [["calm", "", ""], ["night", "tournée de nuit", "night round"], ["ice", "verglas", "black ice"], ["rush", "heure de pointe", "rush hour"], ["dogs", "tous les chiens sont lâchés", "every dog is loose"], ["wind", "gros vent : vise à côté", "strong wind: aim off"]],
+	"bike": [["fine", "", ""], ["brakeless", "plus de freins", "no brakes"], ["bees", "un essaim te poursuit : ne traîne pas", "a swarm is after you: keep moving"]],
+}
+## Vol d'un journal : vitesse en travers, élan vers le haut, pesanteur.
+const LIGHT := [390.0, 70.0, 190.0]
+const HEAVY := [310.0, 12.0, 300.0]
+const WIND := 190.0
 const PW := 960.0
 const PH := 540.0
 const ART := "res://assets/sprites/paperboy/"
@@ -52,12 +62,28 @@ var objs: Array = []
 var decor: Array = []
 var flying: Array = []
 
+var rules: Dictionary = {}
+var flight: Array = LIGHT
+var wind := 0.0
+var bees := -420.0
+
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	rng.seed = data.seed + 4242
 	quota = int(data.params.get("pb_quota", 10))
+	rules = data.params.rules
+	if rules.order == "mail":
+		quota = int(ceil(quota * 0.8))
+	elif rules.order == "grudge":
+		quota = int(ceil(quota * 0.8))
+	if rules.street == "wind":
+		wind = WIND if rng.randf() < 0.5 else -WIND
+	if rules.paper == "heavy":
+		flight = HEAVY
 	var subs := int(ceil(quota * 1.45))
+	if rules.paper == "few":
+		papers = subs + 4
 	var n := int(ceil(subs * 1.4))
 	length = n * LOT + 500.0
 	time_left = minf(float(data.params.get("pb_time", 90.0)), length / 120.0)
@@ -67,7 +93,7 @@ func setup(data: LevelData) -> void:
 		is_sub.append(int((i + 1) * subs / float(n)) > int(i * subs / float(n)))
 	for i in n:
 		var u := 420.0 + i * LOT
-		houses.append({"u": u, "sub": is_sub[i], "k": ["a", "b", "c", "d"][rng.randi_range(0, 3)] if is_sub[i] else "x", "ok": false, "miss": false, "broken": [], "mail": 0.0})
+		houses.append({"u": u, "sub": is_sub[i], "k": ["a", "b", "c", "d"][rng.randi_range(0, 3)] if is_sub[i] != (rules.order == "grudge") else "x", "ok": false, "miss": false, "broken": [], "mail": 0.0})
 		objs.append({"k": "hedge", "u": u - 60.0, "v": V_HOUSE + 14.0, "t": 0.0})
 		if rng.randf() < 0.8:
 			decor.append({"k": "tree", "s": ["tree_a", "tree_b", "tree_c"][rng.randi_range(0, 2)], "u": u + 225.0, "v": V_HOUSE + rng.randf_range(-40, 12)})
@@ -87,14 +113,20 @@ func setup(data: LevelData) -> void:
 func _hazards(u: float, i: int, n: int) -> void:
 	if i == 0:
 		return
-	if i % 4 == 3:
+	if i % 4 == 3 and rules.paper != "few":
 		objs.append({"k": "bundle", "u": u + 40.0, "v": rng.randf_range(-40, 40), "t": 0.0})
 	var hard := 0.45 + 0.4 * i / float(n)
 	if rng.randf() < hard:
 		objs.append({"k": ["bin", "hydrant", "bin"][rng.randi_range(0, 2)], "u": u + 190.0 + rng.randf_range(0, 60), "v": rng.randf_range(-52, -14), "t": 0.0})
 	if rng.randf() < hard:
 		objs.append({"k": ["drain", "cone"][rng.randi_range(0, 1)], "u": u + rng.randf_range(0, 130), "v": rng.randf_range(30, 160), "t": 0.0})
-	match rng.randi_range(0, 4):
+	var roll := rng.randi_range(0, 4)
+	match rules.street:
+		"rush":
+			roll = 2 + i % 2
+		"dogs":
+			roll = 0
+	match roll:
 		0:
 			objs.append({"k": "dog", "u": u + 20.0, "v": V_HOUSE + 40.0, "t": 0.0, "on": false})
 		1:
@@ -125,6 +157,9 @@ func _physics_process(delta: float) -> void:
 	time_left -= delta
 	inv = maxf(0.0, inv - delta)
 	cd -= delta
+	_bees(delta)
+	if finished:
+		return
 	if crash > 0.0:
 		crash -= delta
 		if crash <= 0.0:
@@ -152,17 +187,30 @@ func _physics_process(delta: float) -> void:
 		finished = true
 		level_lost.emit()
 
+## L'essaim avance sans se fatiguer ; une piqûre coûte une vie et le fait reculer.
+func _bees(delta: float) -> void:
+	if rules.bike != "bees":
+		return
+	bees = maxf(bees + (142.0 if crash <= 0.0 else 40.0) * delta, pu - 470.0)
+	if bees > pu - 24.0:
+		bees = pu - 470.0
+		inv = 0.0
+		crash = 0.0
+		_hit()
+
 func _ride(delta: float) -> void:
 	var want := 170.0
 	if Input.is_action_pressed("ui_up"):
 		want = 275.0
 	elif Input.is_action_pressed("ui_down"):
 		want = 85.0
-	if pv < V_WALK:
+	if rules.bike == "brakeless":
+		want = maxf(want, 225.0)
+	elif pv < V_WALK:
 		want = minf(want, 170.0)
 	speed = move_toward(speed, want, 260.0 * delta)
 	var dir := Input.get_axis("ui_left", "ui_right")
-	lat = move_toward(lat, dir * 165.0, 900.0 * delta)
+	lat = move_toward(lat, dir * 165.0, (300.0 if rules.street == "ice" else 900.0) * delta)
 	pu += speed * delta
 	pv = clampf(pv + lat * delta, V_HOUSE + 40.0, V_ROAD - 8.0)
 	if Input.is_action_just_pressed("ui_accept") and cd <= 0.0:
@@ -170,7 +218,7 @@ func _ride(delta: float) -> void:
 		if papers > 0:
 			papers -= 1
 			cd = 0.22
-			flying.append({"u": pu + 14.0, "v": pv - 10.0, "z": 48.0, "vu": speed * 0.45, "vz": 70.0, "t": 0.0, "rest": 0.0})
+			flying.append({"u": pu + 14.0, "v": pv - 10.0, "z": 48.0, "vu": speed * 0.45, "vz": flight[1], "t": 0.0, "rest": 0.0})
 		else:
 			fx.popup(iso(pu, pv, 110), "PLUS DE JOURNAUX" if SaveSystem.lang == "fr" else "NO PAPERS", Color("ff6b5a"))
 			cd = 0.5
@@ -231,14 +279,15 @@ func _move_papers(delta: float) -> void:
 			continue
 		var v0: float = p.v
 		p.u += p.vu * delta
-		p.v -= 390.0 * delta
+		p.v -= flight[0] * delta
+		p.vu += wind * delta
 		p.z += p.vz * delta
-		p.vz -= 190.0 * delta
+		p.vz -= flight[2] * delta
 		var i := int(floorf((p.u - 420.0 + 60.0) / LOT))
 		if i >= 0 and i < houses.size():
 			var h: Dictionary = houses[i]
 			var x: float = p.u - h.u
-			if v0 > V_MAIL and p.v <= V_MAIL and absf(x - 30.0) < 25.0 and p.z < 75.0 and (h.sub and not h.ok):
+			if v0 > V_MAIL and p.v <= V_MAIL and absf(x - 30.0) < 25.0 and p.z < 75.0 and (h.sub and not h.ok) and rules.order != "grudge":
 				h.mail = 0.5
 				_deliver(h, iso(h.u + 30.0, V_MAIL, 60), 200)
 				p.rest = 9.0
@@ -250,15 +299,23 @@ func _move_papers(delta: float) -> void:
 					p.v = V_HOUSE + 14.0
 					p.z = 9.0
 					p.rest = 0.01
-					if h.sub and not h.ok:
+					if h.sub and not h.ok and rules.order == "both":
 						_deliver(h, wall, 100)
+					elif h.sub and not h.ok:
+						fx.popup(wall, ("LA BOÎTE !" if SaveSystem.lang == "fr" else "MAILBOX!") if rules.order == "mail" else ("LES VITRES !" if SaveSystem.lang == "fr" else "WINDOWS!"), Color("ffb05a"), 16)
 				else:
 					var w := 0 if x < 60.0 else 1
 					if not w in h.broken and (x > 6.0 and x < 60.0 or x > 110.0 and x < 164.0):
 						h.broken.append(w)
 						Sfx.play("glass")
 						fx.burst(iso(h.u + (33.0 if w == 0 else 137.0), V_HOUSE, 52), Color("bfeaff"), 16, 170.0, 5.0)
-						if h.sub:
+						if h.sub and rules.order == "grudge":
+							if not h.ok:
+								_deliver(h, wall, 150)
+						elif h.sub:
+							GameManager.add_score(-50)
+							fx.popup(wall, "-50", Color("ff6b5a"))
+						elif rules.order == "grudge":
 							GameManager.add_score(-50)
 							fx.popup(wall, "-50", Color("ff6b5a"))
 						else:
@@ -357,10 +414,29 @@ func _draw() -> void:
 				_spr(e[2], e[1], e[3] - Vector2(0, 4.0 + absf(sin(time * 4.0)) * 8.0))
 			_:
 				_spr(e[2], e[1], e[3])
+	if rules.bike == "bees":
+		_draw_bees()
+	if rules.street == "night":
+		var t := Art._texture("paperboy_night", [[0.0, Color(0.03, 0.03, 0.2, 0)], [0.1, Color(0.03, 0.03, 0.2, 0.1)], [0.2, Color(0.03, 0.03, 0.2, 0.86)], [1.0, Color(0.03, 0.03, 0.2, 0.9)]], true, Vector2(0.5, 0.5), Vector2(1.0, 0.5), Vector2i(256, 256))
+		draw_texture_rect(t, Rect2(iso(pu + 60.0, pv - 40.0, 30.0) - Vector2(1250, 1250), Vector2(2500, 2500)), false)
+		for d in decor:
+			if d.k == "lamp" and absf(d.u - cam_u) < 800.0:
+				Art.glow(self, iso(d.u, d.v, 92), 74, Color(1, 0.9, 0.5, 0.75))
+		for o in objs:
+			if o.k == "car" and absf(o.u - cam_u) < 800.0:
+				var front := iso(o.u + (118.0 if o.vu > 0.0 else -6.0), o.v + 26.0, 20.0)
+				Art.glow(self, front, 46, Color(1, 1, 0.7, 0.9))
+			elif o.k in ["dog", "skater"] and absf(o.u - cam_u) < 800.0:
+				Art.glow(self, iso(o.u, o.v, 16), 22, Color(0.6, 1, 0.5, 0.9))
 	for h in houses:
 		if h.sub and absf(h.u - cam_u - 100.0) < 800.0:
 			var at := iso(h.u + 30.0, V_MAIL, 100.0 + (sin(time * 5.0 + h.u) * 5.0 if not h.ok and not h.miss else 0.0))
 			draw_texture_rect(_tex("done" if h.ok else ("miss" if h.miss else "want")), Rect2(at - Vector2(21, 40), Vector2(42, 42)), false)
+	if wind != 0.0:
+		for i in 12:
+			var u := cam_u - 500.0 + fposmod(i * 211.0 + time * 420.0 * signf(wind) - cam_u, 1300.0)
+			var q := iso(u, -250.0 + i * 47.0, 60.0)
+			draw_line(q, q + Vector2(50, -29) * signf(wind), Color(1, 1, 1, 0.55), 3.0, true)
 	draw_set_transform(Vector2.ZERO)
 	fx.draw(self, fx.offset)
 	_draw_hud()
@@ -369,6 +445,15 @@ func _shadow(at: Vector2, r: float) -> void:
 	draw_set_transform(at + fx.offset, 0.0, Vector2(1, 0.45))
 	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.25))
 	draw_set_transform(fx.offset)
+
+func _draw_bees() -> void:
+	_shadow(iso(bees, pv), 30.0)
+	for i in 16:
+		var a := time * (5.0 + i % 4) + i * 1.7
+		var q := iso(bees, pv, 50.0) + Vector2(cos(a) * (14.0 + i * 2.2), sin(a * 1.3) * (10.0 + i * 1.6))
+		draw_circle(q + Vector2(0, -4), 4.5, Color(1, 1, 1, 0.55))
+		draw_circle(q, 5.0, Color("1a1626"))
+		draw_circle(q, 3.6, Color("ffd02e"))
 
 func _draw_house(h: Dictionary) -> void:
 	_quad(h.u + 66.0, h.u + 104.0, V_HOUSE + 18.0, V_WALK, Color("d9cbb0") if h.sub else Color("a39a8f"))
@@ -416,7 +501,13 @@ func _draw_ground() -> void:
 		u += 56.0
 	_quad(a, b, 0.0, 8.0, Color("f2eef4"))
 	_quad(a, b, 8.0, 14.0, Color("8d8795"))
-	_quad(a, b, 14.0, V_ROAD, Color("5b5f70"))
+	_quad(a, b, 14.0, V_ROAD, Color("5b5f70") if rules.street != "ice" else Color("9cc8e4"))
+	if rules.street == "ice":
+		var g := floorf(a / 90.0) * 90.0
+		while g < b:
+			for k in 3:
+				_quad(g + k * 31.0, g + k * 31.0 + 26.0, 34.0 + fposmod(g * 0.37 + k * 57.0, 130.0), 38.0 + fposmod(g * 0.37 + k * 57.0, 130.0), Color(1, 1, 1, 0.65))
+			g += 90.0
 	_quad(a, b, V_ROAD, V_ROAD + 8.0, Color("f2eef4"))
 	_quad(a, b, 22.0, 25.0, Color("6c7184"))
 	u = floorf(a / 112.0) * 112.0
