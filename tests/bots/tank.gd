@@ -17,7 +17,7 @@ func _path(from: Vector2i, to: Vector2i) -> Vector2i:
 		var c: Vector2i = todo.pop_front()
 		for d in g.DIRS:
 			var n: Vector2i = c + d
-			if g.at(n) == 2 or n == g.BASE or n == g.BASE + Vector2i(0, -1):
+			if g.at(n) in [2, 5] or n == g.BASE or n == g.BASE + Vector2i(0, -1):
 				continue
 			var k: int = dist[c] + (4 if g.at(n) in [1, 4] else 1)
 			if k < dist.get(n, 999):
@@ -55,8 +55,10 @@ func tick(f: int) -> void:
 			if c < bc:
 				bc = c
 				best = ec
+		if g.rules.goal == "steal" and bc > -18.0:
+			best = g.BASE if g.carry else g.loot
 		if best != null and best != here:
-			if (best.x == here.x or best.y == here.y) and _free(here, best):
+			if (best.x == here.x or best.y == here.y) and _free(here, best) and best != g.BASE and not (g.rules.goal == "steal" and best == g.loot):
 				move = Vector2i(signi(best.x - here.x), signi(best.y - here.y))
 				shoot = true
 			else:
@@ -79,5 +81,7 @@ func tick(f: int) -> void:
 		var to: Vector2 = next - s.p
 		if not s.mine and move != Vector2i.ZERO and absf(Vector2(move).dot(s.d)) < 0.1 and to.dot(s.d) > -10.0 and to.dot(s.d) < 190.0 and absf(to.dot(s.d.orthogonal())) < 26.0:
 			move = Vector2i.ZERO
+	if g.rules.map == "ice" and shoot and g.me.d == move:
+		move = Vector2i.ZERO
 	go(Vector2(move))
 	hold("accept", shoot and (g.me.d == move or move == Vector2i.ZERO))
