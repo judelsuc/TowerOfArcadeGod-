@@ -202,12 +202,15 @@ static func generate(style_id: int, level_seed: int, floor: int) -> LevelData:
 		"mrd_target": 15 + rng.randi_range(0, 15),
 		"mrd_time": 120.0 + rng.randf() * 60.0,
 	}
+	data.params["rules"] = Variants.pick(style_id, level_seed)
 	var anecdotes := LoreDB.get_lore(style_id)
 	for i in 3:
 		rng.randi()  # anciens tirages du nom du dieu, gardés pour que les étages ne changent pas
 	data.god_name = LoreDB.god(style_id)
 	data.challenge = LoreDB.random_challenge(rng, data.god_name.get_slice(",", 0))
-	data.anecdote = "%s\n%s" % [anecdotes[rng.randi_range(0, anecdotes.size() - 1)], LoreDB.random_variant(rng)]
+	data.anecdote = anecdotes[rng.randi_range(0, anecdotes.size() - 1)]
+	if data.params.rules.is_empty():
+		data.anecdote += "\n" + LoreDB.random_variant(rng)
 	data.intro_text = "Étage %d\n%s\n%s\n%s" % [floor, data.god_name, data.challenge, data.anecdote]
 	return data
 

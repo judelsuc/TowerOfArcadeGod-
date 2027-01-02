@@ -60,3 +60,26 @@ rectangles, cercles ou traits pour ses personnages, ennemis, décors et objets.
 
 - `"sides": true` dans `INFO` : un gros bouton à gauche et un à droite au lieu du joystick (flipper, jonglage).
 - `TouchControls.vibrate(ms)` : retour haptique. Les boutons, le joystick et les sons de `Sfx.BUZZ` vibrent déjà.
+
+## Variations : 100 façons de jouer
+
+Promesse du jeu : 100 variations par jeu, et chacune change **la façon de jouer**, pas seulement le décor ou les couleurs.
+
+- Le jeu déclare `const RULES := {"axe": [["option", "texte fr", "English text"], …]}` (voir `core/variants.gd`) et lit
+  `data.params.rules.axe` dans `setup()`. Modèles : `styles/punchout/punchout.gd` et `styles/kickoff/kickoff.gd`.
+- Au moins 100 combinaisons permises, par exemple 4 ou 5 axes de 2 à 6 options. Texte vide = cas ordinaire.
+- Chaque option change une décision du joueur : une règle, un pouvoir, un danger, un comportement d'ennemi, la forme du parcours,
+  l'objectif. Un simple réglage (+10 % de vitesse, 5 s de plus, autre couleur) ne compte pas comme option.
+- Idées : bords (mur, sortie, traversée), physique (glace, lune, vent), arme ou pouvoir de départ, bonus différents,
+  ennemis de types et d'attitudes différents, séquences fixes à apprendre, obscurité, objectif (survivre, escorter, tout ramasser,
+  battre le chef, finir avec X), contrainte (une vie mais bouclier, munitions comptées), plateau ou parcours d'une autre forme.
+- Jeux de tir : décor qui joue (astéroïdes, tunnel, nuages qui cachent), types d'ennemis, densité et formations, parcours à faire,
+  bonus et armes.
+- On doit sentir la variation en moins de 10 secondes de jeu, et la voir à l'écran. Deux ou trois options surprenantes ou drôles par jeu.
+- Textes : courts, concrets, drôles si possible ; toutes les options réunies tiennent en 140 caractères. Si une option contredit
+  `goal_fr` ou les touches, reformuler ceux-ci.
+- Combinaison injouable ou absurde : `const RULES_OUT := [{"axe": "option", "autre": "option"}]`, ou mieux, la rendre jouable.
+- Le hasard des règles ne passe pas par `rng` : la difficulté ne monte pas avec l'étage (choix de l'auteur), elle varie.
+- Vérifier : `tests/variants.tscn` (100 différentes, textes) ; `tests/sweep.py <famille> 100 2` : le robot gagne au moins 95 variations
+  sur 100, l'immobile aucune. Rejouer et comprendre chaque défaite : niveau injouable = à corriger, robot maladroit = améliorer le robot.
+  Regarder des images d'au moins une variation par option.
