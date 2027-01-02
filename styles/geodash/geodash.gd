@@ -12,10 +12,10 @@ const INFO := {
 
 const RULES := {
 	"form": [["cube", "", ""], ["double", "double saut en l'air", "double jump in the air"], ["robot", "appui long = saut haut", "long press = high jump"],
-		["ball", "balle : Espace retourne la gravité", "ball: Space flips gravity"], ["ship", "fusée : appuyer pour monter", "rocket: hold to climb"]],
-	"extra": [["none", "", ""], ["saws", "scies qui montent et descendent", "saws going up and down"], ["rings", "anneaux : Espace en plein vol", "rings: Space in mid-air"],
+		["ball", "balle : Espace inverse la gravité", "ball: Space flips gravity"], ["ship", "fusée : appuyer pour monter", "rocket: hold to climb"]],
+	"extra": [["none", "", ""], ["saws", "scies mobiles", "saws going up and down"], ["rings", "anneaux : Espace en plein vol", "rings: Space in mid-air"],
 		["flip", "portails de plafond", "ceiling portals"]],
-	"pace": [["steady", "", ""], ["gears", "zones rapides et lentes", "fast and slow zones"]],
+	"pace": [["steady", "", ""], ["gears", "zones turbo et lentes", "fast and slow zones"]],
 	"view": [["normal", "", ""], ["mirror", "on court vers la gauche", "running to the left"], ["turn", "l'écran se retourne aux drapeaux", "flags turn the screen over"], ["dark", "panne de lumière", "lights out"]],
 	"goal": [["flags", "", ""], ["stars", "le portail se paie en étoiles", "the portal costs stars"], ["sprint", "court, mais sans drapeau", "short, but no flags"]],
 }
