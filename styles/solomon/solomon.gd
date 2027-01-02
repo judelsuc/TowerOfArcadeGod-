@@ -11,6 +11,17 @@ const INFO := {
 	"goal_en": "Grab the key, then reach the door by making and breaking orange blocks.",
 }
 
+const RULES := {
+	"wand": [["plain", "", ""], ["fade", "tes blocs fondent vite", "your blocks melt fast"], ["mana", "magie limitée, elle se recharge", "limited magic, it recharges"]],
+	"foes": [["mix", "", ""], ["hunters", "fantômes traqueurs : un coup de baguette les chasse", "hunting ghosts: zap them away"], ["portal", "un portail crache des gobelins", "a portal spits goblins"], ["heads", "gargouilles cracheuses : abrite-toi derrière un bloc", "spitting gargoyles: hide behind blocks"]],
+	"room": [["plain", "", ""], ["dark", "nuit noire", "pitch dark"], ["lava", "lave au sol", "lava floor"]],
+	"goal": [["key", "2 clés à la suite", "2 keys in a row"], ["keys", "4 clés à la suite", "4 keys in a row"], ["shy", "la porte change de place", "the door moves around"], ["hour", "les gemmes donnent du temps", "gems give you time"]],
+}
+const RULES_OUT := [{"foes": "portal", "room": "lava"}]   # le bas de la salle serait infranchissable
+const MANA := 8
+const MELT := 6.0
+const SHY := 20.0         # secondes avant que la porte déménage
+
 const COLS := 16
 const ROWS := 11
 const CELL := 48.0
@@ -47,13 +58,33 @@ var man := StickMan.new()
 var lives := 3
 var safe_t := 0.0  # intouchable après un coup
 var home := Vector2i.ZERO
+var rules: Dictionary = {}
+var made := {}            # bloc créé -> temps avant de fondre
+var mana := MANA
+var mana_t := 0.0
+var lava := {}            # colonnes brûlantes
+var keys_left := 1
+var shy_t := SHY
+var portal := Vector2i.ZERO
+var portal_t := 9.0
+var heads: Array = []     # {c, dir, t}
+var shots: Array = []     # {pos, dir}
 
 func setup(data: LevelData) -> void:
 	super.setup(data)
 	rng.seed = data.seed + 4242
+	rules = data.params.rules
 	time_max = data.params.get("solomon_time", 80.0) + 40.0
+	if rules.goal == "hour":
+		time_max = 42.0
+	elif rules.goal == "keys":
+		time_max += 40.0
+		keys_left = 4
+	else:
+		time_max += 15.0
+		keys_left = 2
 	time_left = time_max
-	_generate(data.params.get("solomon_blocks", 5), data.params.get("solomon_spikes", 3))
+	_generate(data.params.get("solomon_blocks", 5) + (4 if rules.goal == "hour" else 0), data.params.get("solomon_spikes", 3))
 
 func _generate(n_gems: int, n_enemies: int) -> void:
 	for y in ROWS:
@@ -84,8 +115,22 @@ func _generate(n_gems: int, n_enemies: int) -> void:
 	for i in n_gems:
 		gems[_spot([start, key, door] + gems.keys(), 2.0, ROWS - 2)] = true
 	var used := [start, key, door]
-	for i in mini(4, 1 + n_enemies / 2):
+	if rules.room == "lava":
+		for i in 7:
+			var x := rng.randi_range(1, COLS - 2)
+			# Jamais sous un plafond bas : il faut pouvoir passer par-dessus.
+			if absi(x - start.x) > 1 and range(x - 1, x + 2).all(func(q): return cell(Vector2i(q, ROWS - 3)) != STONE or q in [0, COLS - 1]) and cell(Vector2i(x, ROWS - 3)) == EMPTY:
+				lava[x] = true
+	if rules.foes == "portal":
+		portal = Vector2i(COLS - 1 - start.x + (3 if start.x > 8 else -3), ROWS - 2)
+	elif rules.foes == "heads":
+		for i in 4:
+			var at_left := i % 2 == 0
+			heads.append({"c": Vector2i(0 if at_left else COLS - 1, [2, 4, 6, 8][i]), "dir": 1 if at_left else -1, "t": 1.5 + i * 0.9})
+	for i in {"hunters": 2, "portal": 1, "heads": 1}.get(rules.foes, mini(4, 1 + n_enemies / 2)):
 		var kind := "ghost" if i % 2 == 1 else "goblin"
+		if rules.foes == "hunters":
+			kind = "hunter"
 		var c := _spot(used, 5.0, ROWS - 2) if i < 2 else _spot([start], 6.0, ROWS - 2)
 		if kind == "goblin":
 			while cell(c + Vector2i.DOWN) == EMPTY:
@@ -132,17 +177,29 @@ func _physics_process(delta: float) -> void:
 		_end(false)
 		return
 	safe_t = maxf(0.0, safe_t - delta)
+	_rules(delta)
 	_move_player(delta)
 	if Input.is_action_just_pressed("ui_accept"):
 		_cast()
 	var c := here()
 	if c == key and not has_key:
-		has_key = true
+		keys_left -= 1
+		has_key = keys_left == 0
 		Sfx.play("ok")
 		fx.burst(_center(key), Color("ffd23f"), 24)
 		fx.popup(_center(key), "+100")
 		GameManager.add_score(100)
+		if not has_key:
+			key = _spot([c, door, home], 7.0, ROWS - 4)
+	if lava.has(c.x) and c.y == ROWS - 2 and on_ground and safe_t <= 0.0:
+		_caught()
 	if gems.erase(c):
+		if rules.goal == "hour":
+			time_left = minf(time_max, time_left + 12.0)
+			Sfx.play("power")
+			fx.popup(_center(c) + Vector2(0, -22), "+12 s", Color("ffe066"))
+		if rules.wand == "mana":
+			mana = MANA
 		fx.burst(_center(c), Color("7dffcf"), 12)
 		fx.popup(_center(c), "+50")
 		GameManager.add_score(50)
@@ -153,6 +210,50 @@ func _physics_process(delta: float) -> void:
 		_move_enemy(e, delta)
 		var gap: Vector2 = (e.pos - feet + Vector2(0, BODY_H / 2)).abs()
 		if not finished and safe_t <= 0.0 and e in enemies and gap.x < 26 and gap.y < 34:
+			_caught()
+
+func _rules(delta: float) -> void:
+	for c in made.keys():
+		made[c] -= delta
+		if made[c] <= 0.0 or cell(c) != ORANGE:
+			made.erase(c)
+			if cell(c) == ORANGE:
+				_break(c)
+	if mana < MANA:
+		mana_t += delta
+		if mana_t > 1.8:
+			mana_t = 0.0
+			mana += 1
+	if rules.goal == "shy":
+		shy_t -= delta
+		if shy_t <= 0.0 and Vector2(door - here()).length() > 1.6:
+			shy_t = SHY
+			fx.burst(_center(door), Color("c58bff"), 18)
+			door = _spot([here(), door], 5.0, ROWS - 3)
+			grid[door.y][door.x] = EMPTY
+			Sfx.play("vanish")
+			fx.ring(_center(door), Color("c58bff"), 60.0)
+	if rules.foes == "portal":
+		portal_t -= delta
+		if portal_t <= 0.0:
+			portal_t = 9.0
+			if enemies.filter(func(e): return e.kind == "goblin").size() < 4 and cell(portal) == EMPTY:
+				enemies.append({"kind": "goblin", "pos": (Vector2(portal) + Vector2(0.5, 0.5)) * CELL, "dir": 1 if feet.x > portal.x * CELL else -1, "vy": 0.0, "fall": 0.0})
+				fx.ring(_center(portal), Color("7dff8a"), 50.0)
+				Sfx.play("slime")
+	for h in heads:
+		h.t -= delta
+		if h.t <= 0.0:
+			h.t = 3.8
+			shots.append({"pos": (Vector2(h.c) + Vector2(0.5 + h.dir * 0.6, 0.5)) * CELL, "dir": h.dir})
+			Sfx.play("swish", 0.8)
+	for s in shots.duplicate():
+		s.pos.x += s.dir * 165.0 * delta
+		if cell(cell_of(s.pos)) != EMPTY:
+			shots.erase(s)
+			fx.burst(ORIGIN + s.pos, Color("ff9a4a"), 8)
+		elif safe_t <= 0.0 and absf(s.pos.x - feet.x) < 20 and absf(s.pos.y - feet.y + BODY_H / 2) < 27:
+			shots.erase(s)
 			_caught()
 
 func _move_player(delta: float) -> void:
@@ -207,11 +308,26 @@ func target_cell() -> Vector2i:
 func _cast() -> void:
 	man.play("punch", false)
 	var c := target_cell()
+	for e in enemies:
+		if e.kind == "hunter" and absf(e.pos.y - feet.y + 20) < 50 and (e.pos.x - feet.x) * face > -12 and absf(e.pos.x - feet.x) < 92:
+			fx.burst(ORIGIN + e.pos, Color("bfe0ff"), 20)
+			e.pos = Vector2(1.5 if feet.x > COLS * CELL / 2 else COLS - 1.5, 1.5) * CELL
+			e.fall = 1.5  # il reprend ses esprits
+			Sfx.play("vanish")
+			GameManager.add_score(20)
+			return
 	if cell(c) == ORANGE:
 		_break(c)
 	elif cell(c) == EMPTY and c != door and (c != key or has_key):
 		if enemies.any(func(e): return cell_of(e.pos) == c):
 			return
+		if rules.wand == "mana":
+			if mana <= 0:
+				Sfx.play("error")
+				return
+			mana -= 1
+		elif rules.wand == "fade":
+			made[c] = MELT
 		grid[c.y][c.x] = ORANGE
 		if _blocked(feet):
 			# Le bloc tient compte du corps du joueur : on le pousse sur le côté.
@@ -227,6 +343,12 @@ func _break(c: Vector2i) -> void:
 
 func _move_enemy(e: Dictionary, delta: float) -> void:
 	var c := cell_of(e.pos)
+	if e.kind == "hunter":
+		e.fall = maxf(0.0, e.fall - delta)
+		if e.fall <= 0.0:
+			e.pos += (feet - Vector2(0, BODY_H / 2) - e.pos).limit_length(1.0) * 44.0 * delta
+			e.dir = 1 if feet.x > e.pos.x else -1
+		return
 	if e.kind == "goblin":
 		var floor_y := (c.y + 1) * CELL - CELL / 2
 		if cell(c + Vector2i.DOWN) == EMPTY or e.pos.y < floor_y:
@@ -321,7 +443,31 @@ func _draw() -> void:
 				_sprite("bricks_grey", _center(c), CELL, (x * 7 + y * 3) % 2 == 0, Color(0.55, 0.58, 0.78) if edge else Color(0.85, 0.88, 1.0))
 			elif grid[y][x] == ORANGE:
 				_sprite("bricks_brown", _center(c), CELL)
+	for x in lava:
+		var p := _center(Vector2i(x, ROWS - 1))
+		_sprite("bricks_grey", p, CELL, false, Color(2.0, 0.55, 0.2))
+		draw_rect(Rect2(p - Vector2(24, 24), Vector2(48, 9)), Color("ff8a2a"))
+		for i in 3:
+			draw_circle(p + Vector2(-16 + i * 16, -23 - 5 * absf(sin(anim_t * 3.0 + x + i * 1.3))), 5, Color("ffc24a"))
+	for c in made:
+		if made[c] < 2.0 and fposmod(made[c], 0.3) < 0.15:
+			draw_rect(Rect2(_center(c) - Vector2(23, 23), Vector2(46, 46)), Color(1, 1, 1, 0.5))
+	if rules.foes == "portal":
+		for i in 4:
+			draw_arc(_center(portal), 8.0 + i * 5.0, anim_t * (3.0 - i) + i, anim_t * (3.0 - i) + i + 4.2, 16, Color("7dff8a", 0.9 - i * 0.15), 4.0)
+	for h in heads:
+		var p := _center(h.c)
+		_sprite("bricks_grey", p, CELL, false, Color(1.3, 0.8, 0.6) if h.t > 0.8 else Color(2.2, 0.8, 0.5))
+		draw_circle(p + Vector2(h.dir * 12, 6), 9, Color("20101a"))
+		for s in [-1, 1]:
+			draw_circle(p + Vector2(h.dir * 4 + s * 8, -10), 4, Color("ffd23f"))
+	for s in shots:
+		Kit.glow(self, ORIGIN + s.pos, 30, Color(1, 0.5, 0.2, 0.7))
+		draw_circle(ORIGIN + s.pos, 9, Color("ff7a2a"))
+		draw_circle(ORIGIN + s.pos, 5, Color("ffe9a8"))
 	var dc := _center(door)
+	if rules.goal == "shy" and shy_t < 3.0:
+		dc += Vector2(sin(anim_t * 50.0) * 3.0, 0)
 	if has_key:
 		Kit.glow(self, dc, 80.0 + sin(anim_t * 5.0) * 6.0, Color(1.0, 0.9, 0.5, 0.8))
 	_sprite("door_open_top" if has_key else "door_closed_top", dc, CELL)
@@ -337,6 +483,15 @@ func _draw() -> void:
 		if e.kind == "goblin":
 			var img := "slime_block_jump" if e.vy > 10.0 else ("slime_block_walk_a" if beat else "slime_block_walk_b")
 			_sprite(img, p + Vector2(0, 1), CELL - 2, e.dir > 0)
+		elif e.kind == "hunter":
+			var fade := 0.45 if e.fall > 0.0 else 0.85
+			Kit.glow(self, p, 50, Color(0.6, 0.8, 1, 0.5))
+			draw_circle(p + Vector2(0, -6), 16, Color(0.85, 0.93, 1, fade))
+			draw_rect(Rect2(p + Vector2(-16, -6), Vector2(32, 18)), Color(0.85, 0.93, 1, fade))
+			for i in 3:
+				draw_circle(p + Vector2(-11 + i * 11, 13 + 2 * sin(anim_t * 8.0 + i)), 6, Color(0.85, 0.93, 1, fade))
+			for s in [-5, 5]:
+				draw_circle(p + Vector2(s + e.dir * 3, -7), 4, Color("1a1c3a"))
 		else:
 			_sprite("fly_a" if fposmod(anim_t * 14.0, 2.0) < 1.0 else "fly_b", p + Vector2(0, sin(anim_t * 5.0) * 3.0), CELL, e.dir > 0)
 	if not finished:
@@ -347,12 +502,29 @@ func _draw() -> void:
 			draw_rect(q, Color(0.7, 0.9, 1.0, 0.5), false, 2.0)
 	if safe_t <= 0.0 or fposmod(safe_t, 0.2) < 0.12:
 		_hero()
+	if rules.room == "dark":
+		var c := ORIGIN + feet + Vector2(0, -20)
+		var night := Color(0.02, 0.02, 0.08, 0.93)
+		draw_arc(c, 1000, 0, TAU, 64, night, 1660.0)
+		for i in 5:
+			draw_arc(c, 164 - i * 12, 0, TAU, 48, Color(night, 0.78 - i * 0.16), 12.0)
+		Kit.glow(self, dc if has_key else _center(key), 40, Color(1, 0.9, 0.4, 0.6))
+		for e in enemies:
+			for s in [-5, 5]:
+				draw_circle(ORIGIN + e.pos + Vector2(s, -5), 2.5, Color("ff6a6a"))
 	fx.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	var fr := SaveSystem.lang == "fr"
 	UiTheme.text(self, Vector2(14, 34), "Temps" if fr else "Time", 12, Color("b8d4ff"))
 	UiTheme.bar(self, Rect2(16, 46, 134, 14), time_left / time_max, Color("ff6655") if time_left < 20 else Color("4cc9f0"))
 	Kit.hearts(self, Vector2(30, 150), lives)
+	if rules.goal == "keys":
+		for i in 4 - keys_left:
+			_sprite("key_yellow", Vector2(28 + i * 32, 222), 34)
+	if rules.wand == "mana":
+		for i in MANA:
+			draw_circle(Vector2(26 + i * 20, 190), 8, Color("171a3a"))
+			draw_circle(Vector2(26 + i * 20, 190), 6, Color("7ad0ff") if i < mana else Color(1, 1, 1, 0.15))
 	if has_key:
 		_sprite("key_yellow", Vector2(38, 92), 52)
 		UiTheme.text(self, Vector2(66, 98), "Porte !" if fr else "Door!", 12, Color("ffe066"))
